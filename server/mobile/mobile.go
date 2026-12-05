@@ -24,13 +24,13 @@ type Server struct {
 	s *server.Server
 }
 
-// NewServer はサーバーを作る。npu が nil なら CPU 版だけで動く。
-func NewServer(port int, npu TickEngine) *Server {
+// NewServer はサーバーを作る。npu が nil なら CPU 版だけで動く。worldDir はワールドの保存先(空なら保存しない)。
+func NewServer(port int, worldDir string, npu TickEngine) *Server {
 	var e engine.Engine
 	if npu != nil {
 		e = npu
 	}
-	return &Server{s: server.New(server.Config{Port: port, Seed: 1}, e)}
+	return &Server{s: server.New(server.Config{Port: port, Seed: 1, WorldDir: worldDir}, e)}
 }
 
 func (m *Server) Start() error  { return m.s.Start() }

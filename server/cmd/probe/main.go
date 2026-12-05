@@ -39,6 +39,7 @@ func main() {
 	out := flag.String("out", "", "記録先のディレクトリ(空なら記録しない)")
 	secs := flag.Int("seconds", 8, "プレイ中に何秒記録するか")
 	user := flag.String("name", "Probe", "名前")
+	walk := flag.Float64("walk", 0, "プレイ中に東(+x)へ毎秒何ブロック歩くか(チャンクの送受信の確認用)")
 	flag.Parse()
 
 	c, err := net.Dial("tcp", *addr)
@@ -70,7 +71,15 @@ func main() {
 	seq := 0
 	counts := map[string]int{}
 	var deadline time.Time
+	var px, py, pz float64
+	var walking bool
+	lastMove := time.Now()
 	for {
+		if walking && time.Since(lastMove) > 50*time.Millisecond {
+			px += *walk * time.Since(lastMove).Seconds()
+			lastMove = time.Now()
+			send("play", "move_player_pos", func(w *proto.W) { w.F64(px); w.F64(py); w.F64(pz); w.U8(1) })
+		}
 		if !deadline.IsZero() {
 			c.SetReadDeadline(deadline)
 		}
@@ -122,6 +131,8 @@ func main() {
 			br.F64()
 			br.F64()
 			yaw, pitch := br.F32(), br.F32()
+			px, py, pz = x, y, z
+			walking = *walk > 0
 			send("play", "accept_teleportation", func(w *proto.W) {
 				w.VarInt(tp)
 				w.F64(x)

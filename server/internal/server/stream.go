@@ -1,0 +1,357 @@
+package server
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
+)
+
+const (
+	ChunksPerTick = 16   // 1 tick に送るチャンクの数(1人あたり)
+	UnloadEvery   = 100  // 使われていないチャンクを外す間隔(tick)
+	SaveEvery     = 1200 // 自動保存の間隔(tick)
+)
+
+var itemNames = func() map[int32]string {
+	m := map[int32]string{}
+	for name, id := range vanilla.Registries["minecraft:item"] {
+		m[id] = name
+	}
+	return m
+}()
+
+func itemID(name string) int32 {
+	id, ok := vanilla.Registries["minecraft:item"]["minecraft:"+name]
+	if !ok {
+		panic("アイテムが見つからない: " + name)
+	}
+	return id
+}
+
+func stateName(v uint16) string {
+	s := &blockstate.States[v]
+	return strings.TrimPrefix(s.Block, "minecraft:")
+}
+
+// --- 参加 ---
+
+func (s *Server) spawnPoint() (float64, float64, float64) {
+	h := s.level.Height(0, 0)
+	if h < level.SeaLevel {
+		h = level.SeaLevel
+	}
+	return 0.5, float64(h + 1), 0.5
+}
+
+func (s *Server) join(p *Player) {
+	p.eid = s.nextEID
+	s.nextEID++
+	p.x, p.y, p.z = s.spawnPoint()
+	s.players[p.eid] = p
+
+	lg := proto.NewPacket(proto.PLogin)
+	lg.I32(p.eid)
+	lg.Bool(false) // ハードコア
+	lg.VarInt(1)
+	lg.String("minecraft:overworld")
+	lg.VarInt(20)
+	lg.VarInt(int32(s.cfg.ViewDistance))
+	lg.VarInt(int32(s.cfg.ViewDistance))
+	lg.Bool(false)
+	lg.Bool(true)
+	lg.Bool(false)
+	lg.VarInt(registry.OverworldIndex)
+	lg.String("minecraft:overworld")
+	lg.I64(s.cfg.Seed)
+	lg.I8(1) // クリエイティブ
+	lg.I8(0)
+	lg.Bool(false)
+	lg.Bool(false)
+	lg.Bool(false)
+	lg.VarInt(0)
+	lg.VarInt(level.SeaLevel + 1)
+	lg.Bool(false)
+	lg.Bool(false)
+	p.send(lg.Frame())
+
+	ab := proto.NewPacket(proto.PAbilities)
+	ab.I8(0x0D)
+	ab.F32(0.05)
+	ab.F32(0.1)
+	p.send(ab.Frame())
+
+	sp := proto.NewPacket(proto.PSpawnPosition)
+	sp.String("minecraft:overworld")
+	sp.Position(0, int(p.y), 0)
+	sp.F32(0)
+	sp.F32(0)
+	p.send(sp.Frame())
+
+	gs := proto.NewPacket(proto.PGameState)
+	gs.U8(13) // チャンク待ち開始
+	gs.F32(0)
+	p.send(gs.Frame())
+
+	p.centerX, p.centerZ = chunkOf(p.x), chunkOf(p.z)
+	s.recenter(p)
+	s.sendChunks(p, 64) // 足元を先に
+
+	p.teleport()
+	hp := proto.NewPacket(proto.PUpdateHealth)
+	hp.F32(20)
+	hp.VarInt(20)
+	hp.F32(5)
+	p.send(hp.Frame())
+	p.sendInventory()
+
+	for _, o := range s.players {
+		p.send(infoPacket(o))
+		if o != p {
+			o.send(infoPacket(p))
+			p.send(spawnPacket(o))
+			o.send(spawnPacket(p))
+		}
+	}
+	p.joined = true
+	s.Logs.Info("%s が参加しました(%s)", p.name, p.addr)
+	s.chat(fmt.Sprintf("%s が参加しました", p.name), "yellow")
+}
+
+func chunkOf(v float64) int { return int(floor(v)) >> 4 }
+
+// recenter は中心のチャンクを伝え、送るチャンクの順番待ちを作り直し、範囲外を破棄させる。
+func (s *Server) recenter(p *Player) {
+	vp := proto.NewPacket(proto.PViewPosition)
+	vp.VarInt(int32(p.centerX))
+	vp.VarInt(int32(p.centerZ))
+	p.send(vp.Frame())
+
+	r := s.cfg.ViewDistance
+	in := func(cx, cz int) bool {
+		dx, dz := cx-p.centerX, cz-p.centerZ
+		return dx >= -r && dx <= r && dz >= -r && dz <= r
+	}
+	for k := range p.chunks {
+		if !in(k[0], k[1]) {
+			fg := proto.NewPacket(proto.PForgetChunk)
+			fg.I64(int64(uint64(uint32(k[1]))<<32 | uint64(uint32(k[0])))) // ChunkPos: z が上位
+			p.send(fg.Frame())
+			delete(p.chunks, k)
+		}
+	}
+	p.queue = p.queue[:0]
+	for dz := -r; dz <= r; dz++ {
+		for dx := -r; dx <= r; dx++ {
+			k := [2]int{p.centerX + dx, p.centerZ + dz}
+			if !p.chunks[k] {
+				p.queue = append(p.queue, k)
+			}
+		}
+	}
+	sort.Slice(p.queue, func(i, j int) bool {
+		a, b := p.queue[i], p.queue[j]
+		da := (a[0]-p.centerX)*(a[0]-p.centerX) + (a[1]-p.centerZ)*(a[1]-p.centerZ)
+		db := (b[0]-p.centerX)*(b[0]-p.centerX) + (b[1]-p.centerZ)*(b[1]-p.centerZ)
+		return da < db
+	})
+}
+
+func (s *Server) sendChunks(p *Player, max int) {
+	if len(p.queue) == 0 {
+		return
+	}
+	n := min(max, len(p.queue))
+	t0 := time.Now()
+	p.send(proto.NewPacket(proto.PChunkBatchStart).Frame())
+	for _, k := range p.queue[:n] {
+		c := s.level.Column(k[0], k[1])
+		p.send(c.Packet(proto.PMapChunk, registry.PlainsIndex))
+		p.chunks[k] = true
+	}
+	bd := proto.NewPacket(proto.PChunkBatchDone)
+	bd.VarInt(int32(n))
+	p.send(bd.Frame())
+	p.queue = p.queue[n:]
+	s.stats.chunkSend(n, time.Since(t0))
+}
+
+// --- 1 tick ---
+
+func (s *Server) step() {
+	s.tick++
+	t0 := time.Now()
+	for _, p := range s.players {
+		if !p.joined {
+			continue
+		}
+		if cx, cz := chunkOf(p.x), chunkOf(p.z); cx != p.centerX || cz != p.centerZ {
+			p.centerX, p.centerZ = cx, cz
+			s.recenter(p)
+		}
+		s.sendChunks(p, ChunksPerTick)
+	}
+	if s.tick%UnloadEvery == 0 {
+		r := s.cfg.ViewDistance + 2
+		if err := s.level.Unload(func(cx, cz int) bool {
+			for _, p := range s.players {
+				if dx, dz := cx-p.centerX, cz-p.centerZ; dx >= -r && dx <= r && dz >= -r && dz <= r {
+					return true
+				}
+			}
+			return false
+		}); err != nil {
+			s.Logs.Err("チャンクの保存に失敗: %v", err)
+		}
+	}
+	if s.tick%SaveEvery == 0 {
+		if n, err := s.level.SaveAll(); err != nil {
+			s.Logs.Err("自動保存に失敗: %v", err)
+		} else if n > 0 {
+			s.Logs.Info("自動保存: チャンク %d 個", n)
+		}
+	}
+	if s.tick%KeepAliveEvery == 0 {
+		for _, p := range s.players {
+			p.keepAlive()
+		}
+	}
+	s.syncPlayers()
+	s.stats.sendTime(time.Since(t0))
+}
+
+// --- ブロック操作 ---
+
+var faces = [6][3]int{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
+
+var (
+	stAir      = uint16(0)
+	stWater, _ = blockstate.ID("minecraft:water", map[string]string{"level": "0"})
+	stLava, _  = blockstate.ID("minecraft:lava", map[string]string{"level": "0"})
+	stFarm, _  = blockstate.ID("minecraft:farmland", nil)
+)
+
+// blockUpdate は1ブロックの今の状態と、そのチャンクの光を、チャンクを持っている全員に送る。
+func (s *Server) blockUpdate(x, y, z int, c *chunk.Column) {
+	pk := proto.NewPacket(proto.PBlockChange)
+	pk.Position(x, y, z)
+	pk.VarInt(int32(s.level.Get(x, y, z)))
+	frame := pk.Frame()
+	lp := proto.NewPacket(proto.PUpdateLight)
+	lp.VarInt(int32(c.X))
+	lp.VarInt(int32(c.Z))
+	c.WriteLight(lp)
+	light := lp.Frame()
+	k := [2]int{x >> 4, z >> 4}
+	for _, p := range s.players {
+		if p.joined && p.chunks[k] {
+			p.send(frame)
+			p.send(light)
+		}
+	}
+}
+
+func (s *Server) dig(p *Player, x, y, z int) {
+	old := s.level.Get(x, y, z)
+	c := s.level.Set(x, y, z, stAir)
+	s.stats.edit()
+	s.Logs.Info("%s が %s を壊しました (%d, %d, %d)", p.name, stateName(old), x, y, z)
+	s.blockUpdate(x, y, z, c)
+}
+
+func (s *Server) place(p *Player, x, y, z, face int) {
+	defer func() {
+		c := s.level.Column(x>>4, z>>4)
+		s.blockUpdate(x, y, z, c)
+	}()
+	item := itemNames[p.hotbar[p.held]]
+	name := strings.TrimPrefix(item, "minecraft:")
+	cur := s.level.Get(x, y, z)
+	if strings.HasSuffix(name, "_hoe") { // クワで耕す
+		if b := stateName(cur); b == "grass_block" || b == "dirt" || b == "dirt_path" {
+			s.level.Set(x, y, z, uint16(stFarm))
+		}
+		return
+	}
+	if face < 0 || face > 5 {
+		return
+	}
+	tx, ty, tz := x+faces[face][0], y+faces[face][1], z+faces[face][2]
+	if blockstate.States[cur].Replaceable { // 草などは置き換える
+		tx, ty, tz = x, y, z
+	}
+	if ty < chunk.MinY || ty >= chunk.MinY+chunk.Height {
+		return
+	}
+	var v int32 = -1
+	switch name {
+	case "water_bucket":
+		v = stWater
+	case "lava_bucket":
+		v = stLava
+	default:
+		if id, ok := blockstate.ID(item, nil); ok {
+			v = id
+		} else if id, ok := blockstate.ID(itemToBlockName(item), nil); ok {
+			v = id
+		}
+	}
+	if v < 0 {
+		return
+	}
+	if !blockstate.States[s.level.Get(tx, ty, tz)].Replaceable {
+		s.blockUpdate(tx, ty, tz, s.level.Column(tx>>4, tz>>4))
+		return
+	}
+	c := s.level.Set(tx, ty, tz, uint16(v))
+	s.stats.edit()
+	s.Logs.Info("%s が %s を置きました (%d, %d, %d)", p.name, stateName(uint16(v)), tx, ty, tz)
+	s.blockUpdate(tx, ty, tz, c)
+}
+
+// itemToBlockName はアイテム名とブロック名が違うもの(種など)の対応。
+func itemToBlockName(item string) string {
+	switch item {
+	case "minecraft:redstone":
+		return "minecraft:redstone_wire"
+	case "minecraft:wheat_seeds":
+		return "minecraft:wheat"
+	case "minecraft:string":
+		return "minecraft:tripwire"
+	}
+	return item
+}
+
+// --- 統計 ---
+
+func (s *Server) publish() {
+	a := s.stats
+	st := Stats{
+		Running: true, Port: s.cfg.Port, Version: proto.Version, Tick: s.tick,
+		Engine: "未接続(M1 で区画バッチ方式に作り替え中)", EngineIsCPU: true, SendMs: a.lastSend,
+		EditsTotal: a.edits, Cells: s.level.Count() * 16 * chunk.Height * 16,
+		LoadedChunks: s.level.Count(), GeneratedChunks: s.level.Generated, ReadChunks: s.level.Loaded,
+		ChunksSent: a.chunksSent, ChunkMs: a.chunkMs,
+	}
+	if n := len(a.tickStamps); n > 1 {
+		if span := a.tickStamps[n-1].Sub(a.tickStamps[0]).Seconds(); span > 0 {
+			st.TPS = float64(n-1) / span
+		}
+	}
+	st.MSPT = avg(a.tickTimes)
+	st.HistoryMSPT = append([]float64(nil), a.tickTimes...)
+	for _, p := range s.players {
+		st.Players = append(st.Players, PlayerInfo{p.name, p.addr, p.x, p.y, p.z, int(p.ping.Load())})
+	}
+	sort.Slice(st.Players, func(i, j int) bool { return st.Players[i].Name < st.Players[j].Name })
+	s.snapMu.Lock()
+	s.snap = st
+	s.snapMu.Unlock()
+}

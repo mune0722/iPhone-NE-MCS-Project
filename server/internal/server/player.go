@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
-	"github.com/mune0722/iphone-ne-mcs-project/server/internal/world"
 )
 
 type Player struct {
@@ -31,6 +30,13 @@ type Player struct {
 	hotbar     [9]int32
 	tpID       int32
 
+	// 送ったチャンクと、これから送るチャンク
+	chunks       map[[2]int]bool
+	centerX      int
+	centerZ      int
+	queue        [][2]int
+	needRecenter bool
+
 	out       chan []byte
 	closeOnce sync.Once
 	closed    chan struct{}
@@ -43,8 +49,9 @@ func newPlayer(s *Server, c net.Conn, r *bufio.Reader, name string, uuid [16]byt
 	return &Player{
 		s: s, conn: c, r: r, name: name, uuid: uuid,
 		out: make(chan []byte, 8192), closed: make(chan struct{}),
-		hotbar: [9]int32{world.ItemStone, world.ItemDirt, world.ItemGlass, world.ItemTorch,
-			world.ItemRedstone, world.ItemRedstoneBlk, world.ItemLamp, world.ItemSeeds, world.ItemWaterBucket},
+		hotbar: [9]int32{itemID("stone"), itemID("oak_planks"), itemID("glass"), itemID("torch"),
+			itemID("redstone"), itemID("redstone_block"), itemID("redstone_lamp"), itemID("oak_stairs"), itemID("water_bucket")},
+		chunks: map[[2]int]bool{},
 	}
 }
 
@@ -164,7 +171,8 @@ func (p *Player) sendInventory() {
 	pk.VarInt(0)
 	pk.VarInt(0)
 	pk.VarInt(46)
-	extra := map[int]int32{9: world.ItemGlowstone, 10: world.ItemLeaves, 11: world.ItemGrass, 12: world.ItemDiamondHoe}
+	extra := map[int]int32{9: itemID("glowstone"), 10: itemID("oak_leaves"), 11: itemID("grass_block"), 12: itemID("diamond_hoe"),
+		13: itemID("oak_log"), 14: itemID("cobblestone"), 15: itemID("sand"), 16: itemID("lava_bucket"), 17: itemID("white_wool")}
 	for slot := 0; slot < 46; slot++ {
 		switch {
 		case slot >= 36 && slot <= 44:

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/server"
@@ -14,8 +15,10 @@ import (
 func main() {
 	port := flag.Int("port", 25565, "待ち受けポート")
 	stats := flag.Duration("stats", 0, "統計を表示する間隔(0で表示しない)")
+	worldDir := flag.String("world", "world", "ワールドの保存先(Anvil 形式、空なら保存しない)")
+	view := flag.Int("view", 8, "描画距離(チャンク)")
 	flag.Parse()
-	s := server.New(server.Config{Port: *port, Seed: 1}, nil)
+	s := server.New(server.Config{Port: *port, Seed: 1, WorldDir: *worldDir, ViewDistance: *view}, nil)
 	s.Logs.Echo = func(e server.LogEntry) {
 		fmt.Printf("%s [%s] %s\n", time.UnixMilli(e.Time).Format("15:04:05"), e.Level, e.Msg)
 	}
@@ -31,7 +34,7 @@ func main() {
 		}()
 	}
 	c := make(chan os.Signal, 1)
-	signal.Notify(c, os.Interrupt)
+	signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 	<-c
 	s.Stop()
 }

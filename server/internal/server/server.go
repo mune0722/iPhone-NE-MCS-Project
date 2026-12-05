@@ -12,18 +12,16 @@ import (
 	"fmt"
 	"math/rand"
 	"net"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/engine"
-	"github.com/mune0722/iphone-ne-mcs-project/server/internal/palette"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
-	"github.com/mune0722/iphone-ne-mcs-project/server/internal/world"
 )
 
 const (
@@ -40,6 +38,10 @@ type Config struct {
 	Port int
 	MOTD string
 	Seed int64
+	// WorldDir はワールドの保存先(Anvil 形式)。空なら保存しない
+	WorldDir string
+	// ViewDistance は送るチャンクの半径(既定 8)
+	ViewDistance int
 }
 
 type Server struct {
@@ -54,7 +56,7 @@ type Server struct {
 	events chan func()
 
 	// 以下は tick ループの中だけで触る
-	world      *world.World
+	level      *level.Level
 	main       engine.Engine
 	cpu        *engine.CPU
 	useCPU     bool
@@ -63,9 +65,6 @@ type Server struct {
 	nextEID    int32
 	tick       int64
 	rnd        *rand.Rand
-	inBuf      []byte
-	prevSky    []byte
-	prevBlock  []byte
 	stats      *statsAcc
 	snapMu     sync.Mutex
 	snap       Stats
@@ -76,15 +75,17 @@ func New(cfg Config, main engine.Engine) *Server {
 	if cfg.Port == 0 {
 		cfg.Port = 25565
 	}
+	if cfg.ViewDistance == 0 {
+		cfg.ViewDistance = 8
+	}
 	if cfg.MOTD == "" {
 		cfg.MOTD = "iPhone Neural Engine Server"
 	}
-	cpu := engine.NewCPU(world.Shape)
+	cpu := engine.NewCPU(engine.Shape{Y: 64, Z: 48, X: 48}) // M1 で区画バッチ方式に作り替えるまでの仮
 	s := &Server{
 		cfg: cfg, Logs: NewLogBuf(2000), events: make(chan func(), 4096),
-		world: world.New(cfg.Seed), main: main, cpu: cpu, players: map[int32]*Player{},
+		level: level.New(cfg.WorldDir, cfg.Seed), main: main, cpu: cpu, players: map[int32]*Player{},
 		nextEID: 1, rnd: rand.New(rand.NewSource(cfg.Seed + 1)),
-		prevSky: make([]byte, world.Shape.N()), prevBlock: make([]byte, world.Shape.N()),
 		stats: newStatsAcc(),
 	}
 	if main == nil {
@@ -108,11 +109,9 @@ func (s *Server) Start() error {
 	s.running.Store(true)
 	s.Logs.Info("サーバー起動 ポート %d / Minecraft %s / エンジン: %s", s.cfg.Port, proto.Version, s.current().Name())
 
-	// 最初の1回を回して光などを埋めてから受け付ける
-	s.step()
-	s.world.MarkAllSent()
-	copy(s.prevSky, s.world.SkyLight)
-	copy(s.prevBlock, s.world.BlockLight)
+	if s.cfg.WorldDir != "" {
+		s.Logs.Info("ワールドの保存先: %s", s.cfg.WorldDir)
+	}
 
 	s.wg.Add(2)
 	go s.acceptLoop()
@@ -132,6 +131,11 @@ func (s *Server) Stop() {
 		p.close()
 	}
 	s.players = map[int32]*Player{}
+	if n, err := s.level.SaveAll(); err != nil {
+		s.Logs.Err("ワールドの保存に失敗: %v", err)
+	} else {
+		s.Logs.Info("チャンク %d 個を保存しました", n)
+	}
 	s.Logs.Info("サーバー停止")
 }
 
@@ -202,99 +206,6 @@ func (s *Server) tickLoop() {
 			s.publish()
 		}
 	}
-}
-
-// step は1tickぶん進める。
-func (s *Server) step() {
-	s.tick++
-	w := s.world
-	n := world.Shape.N()
-	players := make([]byte, n)
-	for _, p := range s.players {
-		x, y, z := int(floor(p.x)), int(floor(p.y)), int(floor(p.z))
-		if world.InRegion(x, y, z) {
-			players[world.Idx(x, y, z)] = 1
-		}
-	}
-	s.inBuf = w.EngineInput(s.rnd, players, s.inBuf)
-
-	eng := s.current()
-	t0 := time.Now()
-	out, err := eng.Tick(s.inBuf)
-	engTime := time.Since(t0)
-	if err != nil {
-		s.Logs.Err("%s でエラー: %v → CPU 版に切り替えます", eng.Name(), err)
-		s.useCPU = true
-		eng = s.cpu
-		t0 = time.Now()
-		out, err = s.cpu.Tick(s.inBuf)
-		engTime = time.Since(t0)
-		if err != nil {
-			s.Logs.Err("CPU 版でもエラー: %v", err)
-			return
-		}
-	}
-	s.engineName = eng.Name()
-	s.stats.engine(engTime, eng == engine.Engine(s.cpu))
-
-	if s.compare && eng != engine.Engine(s.cpu) && s.tick%CompareEvery == 0 {
-		t1 := time.Now()
-		ref, err := s.cpu.Tick(s.inBuf)
-		cpuTime := time.Since(t1)
-		if err == nil {
-			bad := 0
-			for i := range ref {
-				if ref[i] != out[i] {
-					bad++
-				}
-			}
-			s.stats.compared(cpuTime, bad)
-			if bad > 0 {
-				s.Logs.Warn("比較: NPU と CPU の結果が %d セル違います", bad)
-			}
-		}
-	}
-
-	w.ApplyOutput(out, s.tick%WaterEvery == 0)
-
-	t2 := time.Now()
-	pkts, changed := w.DiffPackets()
-	for _, pk := range pkts {
-		s.broadcast(pk)
-	}
-	if s.tick%LightEvery == 0 {
-		s.sendLightChanges()
-	}
-	s.stats.changes(changed)
-	s.stats.sendTime(time.Since(t2))
-
-	if s.tick%KeepAliveEvery == 0 {
-		for _, p := range s.players {
-			p.keepAlive()
-		}
-	}
-	s.syncPlayers()
-}
-
-func (s *Server) sendLightChanges() {
-	w := s.world
-	changed := map[[2]int]bool{}
-	for y := 0; y < world.SizeY; y++ {
-		for z := 0; z < world.SizeZ; z++ {
-			for x := 0; x < world.SizeX; x++ {
-				i := world.Idx(x, y, z)
-				if w.SkyLight[i] != s.prevSky[i] || w.BlockLight[i] != s.prevBlock[i] {
-					changed[[2]int{x >> 4, z >> 4}] = true
-				}
-			}
-		}
-	}
-	for c := range changed {
-		s.broadcast(w.LightPacket(c[0], c[1]))
-	}
-	// 最後に送った光として覚えておく(間の tick の変化も取りこぼさない)
-	copy(s.prevSky, w.SkyLight)
-	copy(s.prevBlock, w.BlockLight)
 }
 
 func (s *Server) broadcast(pk []byte) {
@@ -457,96 +368,6 @@ func (s *Server) handleLogin(c net.Conn, r *bufio.Reader, addr string) {
 	p.readLoop()
 }
 
-func (s *Server) join(p *Player) {
-	w := s.world
-	p.eid = s.nextEID
-	s.nextEID++
-	sy := float64(w.Surface(SpawnBX, SpawnBZ) + 1)
-	p.x, p.y, p.z = SpawnX, sy, SpawnZ
-	s.players[p.eid] = p
-
-	lg := proto.NewPacket(proto.PLogin)
-	lg.I32(p.eid)
-	lg.Bool(false) // ハードコア
-	lg.VarInt(1)
-	lg.String("minecraft:overworld")
-	lg.VarInt(20) // 最大人数
-	lg.VarInt(8)  // 描画距離
-	lg.VarInt(8)  // シミュレーション距離
-	lg.Bool(false)
-	lg.Bool(true) // リスポーン画面
-	lg.Bool(false)
-	// spawnInfo
-	lg.VarInt(registry.OverworldIndex)
-	lg.String("minecraft:overworld")
-	lg.I64(0)
-	lg.I8(1) // クリエイティブ
-	lg.I8(0) // 前のゲームモード(バニラと同じ値)
-	lg.Bool(false)
-	lg.Bool(true)
-	lg.Bool(false) // 死亡地点なし
-	lg.VarInt(0)
-	lg.VarInt(63)
-	lg.Bool(false) // onlineMode
-	lg.Bool(false) // enforcesSecureChat
-	p.send(lg.Frame())
-
-	ab := proto.NewPacket(proto.PAbilities)
-	ab.I8(0x0D)
-	ab.F32(0.05)
-	ab.F32(0.1)
-	p.send(ab.Frame())
-
-	gs := proto.NewPacket(proto.PGameState)
-	gs.U8(13)
-	gs.F32(0)
-	p.send(gs.Frame())
-
-	vp := proto.NewPacket(proto.PViewPosition)
-	vp.VarInt(1)
-	vp.VarInt(1)
-	p.send(vp.Frame())
-
-	t0 := time.Now()
-	p.send(proto.NewPacket(proto.PChunkBatchStart).Frame())
-	chunks := world.AllChunks()
-	for _, c := range chunks {
-		p.send(w.ChunkPacket(c[0], c[1]))
-	}
-	bd := proto.NewPacket(proto.PChunkBatchDone)
-	bd.VarInt(int32(len(chunks)))
-	p.send(bd.Frame())
-
-	sp := proto.NewPacket(proto.PSpawnPosition)
-	sp.String("minecraft:overworld")
-	sp.Position(SpawnBX, int(sy), SpawnBZ)
-	sp.F32(0)
-	sp.F32(0)
-	p.send(sp.Frame())
-
-	p.teleport()
-	hp := proto.NewPacket(proto.PUpdateHealth)
-	hp.F32(20)
-	hp.VarInt(20)
-	hp.F32(5)
-	p.send(hp.Frame())
-	p.sendInventory()
-
-	// タブリストと他プレイヤーの表示
-	for _, o := range s.players {
-		p.send(infoPacket(o))
-		if o != p {
-			o.send(infoPacket(p))
-			p.send(spawnPacket(o))
-			o.send(spawnPacket(p))
-		}
-	}
-	p.joined = true
-	s.Logs.Info("%s が参加しました(%s)チャンク %d 個を %.0fms で送信", p.name, p.addr, len(chunks), msf(time.Since(t0)))
-	s.chat(fmt.Sprintf("%s が参加しました", p.name), "yellow")
-	p.systemMsg("この世界は iPhone の Neural Engine で計算されています。/help でコマンド一覧", "aqua")
-}
-
 func (s *Server) leave(p *Player) {
 	if _, ok := s.players[p.eid]; !ok {
 		return
@@ -636,87 +457,6 @@ func spawnPacket(p *Player) []byte {
 	return pk.Frame()
 }
 
-// --- ブロック操作 ---
-
-var faces = [6][3]int{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
-
-var itemToBlock = map[int32]byte{
-	world.ItemStone: palette.Stone, world.ItemDirt: palette.Dirt, world.ItemGrass: palette.Grass,
-	world.ItemGlass: palette.Glass, world.ItemLeaves: palette.Leaves, world.ItemTorch: palette.Torch,
-	world.ItemGlowstone: palette.Glowstone, world.ItemRedstoneBlk: palette.RedstoneBlock,
-	world.ItemRedstone: palette.RedstoneDust, world.ItemLamp: palette.RedstoneLamp,
-	world.ItemSeeds: palette.Wheat, world.ItemWaterBucket: palette.WaterSource,
-}
-
-// resend は1ブロックの今の状態を全員に送る(クライアントの予測を正す)。
-func (s *Server) resend(x, y, z int) {
-	w := s.world
-	pk := proto.NewPacket(proto.PBlockChange)
-	pk.Position(x, y, z)
-	pk.VarInt(w.StateAt(x, y, z))
-	s.broadcast(pk.Frame())
-}
-
-func (s *Server) setBlock(x, y, z int, b byte) {
-	w := s.world
-	i := world.Idx(x, y, z)
-	w.Block[i] = b
-	w.Crop[i] = 0
-	if b == palette.WaterSource {
-		w.Water[i] = 8
-	} else if b != palette.Air {
-		w.Water[i] = 0
-	}
-	s.stats.edit()
-}
-
-func (s *Server) dig(p *Player, x, y, z int) {
-	if world.InRegion(x, y, z) {
-		old := s.world.Block[world.Idx(x, y, z)]
-		s.setBlock(x, y, z, palette.Air)
-		s.Logs.Info("%s が %s を壊しました (%d, %d, %d)", p.name, palette.Names[old], x, y, z)
-	} else {
-		p.systemMsg("ここは計算範囲の外なので変更できません", "red")
-	}
-	s.resend(x, y, z)
-}
-
-func (s *Server) place(p *Player, x, y, z, face int) {
-	w := s.world
-	item := p.hotbar[p.held]
-	defer s.resend(x, y, z)
-	// クワで耕す
-	if item == world.ItemDiamondHoe {
-		if world.InRegion(x, y, z) {
-			b := w.Block[world.Idx(x, y, z)]
-			if b == palette.Grass || b == palette.Dirt {
-				s.setBlock(x, y, z, palette.Farmland)
-			}
-		}
-		return
-	}
-	b, ok := itemToBlock[item]
-	if !ok || face < 0 || face > 5 {
-		return
-	}
-	tx, ty, tz := x+faces[face][0], y+faces[face][1], z+faces[face][2]
-	defer s.resend(tx, ty, tz)
-	if !world.InRegion(tx, ty, tz) {
-		p.systemMsg("ここは計算範囲の外なので置けません", "red")
-		return
-	}
-	cur := w.Block[world.Idx(tx, ty, tz)]
-	if cur != palette.Air {
-		return
-	}
-	if b == palette.Wheat && (ty == 0 || w.Block[world.Idx(tx, ty-1, tz)] != palette.Farmland) {
-		p.systemMsg("種は耕した土(クワで右クリック)の上に植えてください", "gray")
-		return
-	}
-	s.setBlock(tx, ty, tz, b)
-	s.Logs.Info("%s が %s を置きました (%d, %d, %d)", p.name, palette.Names[b], tx, ty, tz)
-}
-
 func (s *Server) command(p *Player, cmd string) {
 	s.Logs.Info("%s がコマンド: /%s", p.name, cmd)
 	f := strings.Fields(cmd)
@@ -786,6 +526,11 @@ type Stats struct {
 	WaterCells      int          `json:"water_cells"`
 	PathCells       int          `json:"path_cells"`
 	Players         []PlayerInfo `json:"players"`
+	LoadedChunks    int          `json:"loaded_chunks"`
+	GeneratedChunks int64        `json:"generated_chunks"`
+	ReadChunks      int64        `json:"read_chunks"`
+	ChunksSent      int64        `json:"chunks_sent"`
+	ChunkMs         float64      `json:"chunk_ms"`
 }
 
 func msf(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
@@ -801,6 +546,13 @@ type statsAcc struct {
 	cmpBad            int
 	cmpRuns           int64
 	tickStamps        []time.Time
+	chunksSent        int64
+	chunkMs           float64
+}
+
+func (a *statsAcc) chunkSend(n int, d time.Duration) {
+	a.chunksSent += int64(n)
+	a.chunkMs = msf(d) / float64(n)
 }
 
 func newStatsAcc() *statsAcc { return &statsAcc{} }
@@ -848,69 +600,6 @@ func avg(a []float64) float64 {
 		t += v
 	}
 	return t / float64(len(a))
-}
-
-func (s *Server) publish() {
-	a := s.stats
-	w := s.world
-	st := Stats{
-		Running: true, Port: s.cfg.Port, Version: proto.Version, Tick: s.tick,
-		Engine: s.engineName, EngineIsCPU: a.engCPU, EngineMs: a.lastEng, SendMs: a.lastSend,
-		Cells: world.Shape.N(), EditsTotal: a.edits, Compare: s.compare,
-		CompareCPUMs: a.cmpCPU, CompareMismatch: a.cmpBad, CompareRuns: a.cmpRuns,
-	}
-	if n := len(a.tickStamps); n > 1 {
-		span := a.tickStamps[n-1].Sub(a.tickStamps[0]).Seconds()
-		if span > 0 {
-			st.TPS = float64(n-1) / span
-		}
-	}
-	st.MSPT = avg(a.tickTimes)
-	for _, v := range a.engTimes {
-		if v > st.EngineMsMax {
-			st.EngineMsMax = v
-		}
-	}
-	if st.MSPT > 0 {
-		st.EngineShare = avg(a.engTimes) / st.MSPT
-	}
-	st.CellsPerSec = float64(st.Cells) * st.TPS
-	tot := 0
-	for _, c := range a.changesWin {
-		tot += c
-	}
-	if len(a.changesWin) > 0 {
-		st.ChangesPerSec = float64(tot) / float64(len(a.changesWin)) * TickRate
-	}
-	st.History = append([]float64(nil), a.engTimes...)
-	st.HistoryMSPT = append([]float64(nil), a.tickTimes...)
-	if s.tick%10 == 0 {
-		for i := range w.Lamp {
-			if w.Lamp[i] > 0 {
-				st.LitLamps++
-			}
-			if w.Redstone[i] > 0 {
-				st.PoweredDust++
-			}
-			if w.Water[i] > 0 {
-				st.WaterCells++
-			}
-			if w.Path[i] > 0 {
-				st.PathCells++
-			}
-		}
-	} else {
-		s.snapMu.Lock()
-		st.LitLamps, st.PoweredDust, st.WaterCells, st.PathCells = s.snap.LitLamps, s.snap.PoweredDust, s.snap.WaterCells, s.snap.PathCells
-		s.snapMu.Unlock()
-	}
-	for _, p := range s.players {
-		st.Players = append(st.Players, PlayerInfo{p.name, p.addr, p.x, p.y, p.z, int(p.ping.Load())})
-	}
-	sort.Slice(st.Players, func(i, j int) bool { return st.Players[i].Name < st.Players[j].Name })
-	s.snapMu.Lock()
-	s.snap = st
-	s.snapMu.Unlock()
 }
 
 func (s *Server) snapshot() Stats {

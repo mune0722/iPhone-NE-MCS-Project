@@ -90,12 +90,18 @@ final class ServerModel: ObservableObject {
     private let metrics = DeviceMetrics()
 
     var running: Bool { server?.running() ?? false }
+
+    /// ワールドの保存先(アプリの書類フォルダの world。バニラと同じ Anvil 形式)
+    static var worldDir: String {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return docs.appendingPathComponent("world").path
+    }
     let shape: [Int]
 
     init() {
         shape = MobileWorldShape().split(separator: ",").compactMap { Int($0) }
         engine = NPUEngine(shape: shape)
-        server = MobileNewServer(25565, engine)
+        server = MobileNewServer(25565, ServerModel.worldDir, engine)
         refreshAddresses()
         Task { await reloadPlan() }
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
