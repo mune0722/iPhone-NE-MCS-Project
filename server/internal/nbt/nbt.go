@@ -187,6 +187,34 @@ func Read(r io.Reader) (map[string]any, error) {
 
 // --- 書き込み ---
 
+// Mixed は型の混ざったリストを NBT に書ける形にする(1.21.5 からの書き方)。
+// 全部同じ型ならそのまま、混ざっていればコンパウンド以外を {"": 値} に包む。
+func Mixed(list []any) []any {
+	if len(list) == 0 {
+		return list
+	}
+	t0, _ := tagOf(list[0])
+	same := true
+	for _, v := range list[1:] {
+		if t, _ := tagOf(v); t != t0 {
+			same = false
+			break
+		}
+	}
+	if same {
+		return list
+	}
+	out := make([]any, len(list))
+	for i, v := range list {
+		if m, ok := v.(map[string]any); ok {
+			out[i] = m
+		} else {
+			out[i] = map[string]any{"": v}
+		}
+	}
+	return out
+}
+
 func tagOf(v any) (byte, error) {
 	switch v.(type) {
 	case int8:
