@@ -221,6 +221,8 @@ func (s *Server) step() {
 		}
 		s.sendChunks(p, ChunksPerTick)
 	}
+	s.fl.Tick()
+	s.flushFluid()
 	s.lightStep()
 	if s.tick%UnloadEvery == 0 {
 		r := s.cfg.ViewDistance + 2
@@ -355,12 +357,39 @@ func (s *Server) blockUpdate(x, y, z int, c *chunk.Column) {
 	}
 }
 
+// fluidWorld は Level を液体の計算が使う形にする。
+type fluidWorld struct{ l *level.Level }
+
+func (w fluidWorld) Get(x, y, z int) uint16    { return w.l.Get(x, y, z) }
+func (w fluidWorld) Set(x, y, z int, v uint16) { w.l.Set(x, y, z, v) }
+func (w fluidWorld) IsLoaded(cx, cz int) bool  { return w.l.Peek(cx, cz) != nil }
+
+// flushFluid は、液体の計算や設置・破壊でブロックが変わった場所を、チャンクを持っている全員に送る。
+func (s *Server) flushFluid() {
+	if len(s.flChanged) == 0 {
+		return
+	}
+	seen := make(map[[3]int]bool, len(s.flChanged))
+	for _, p := range s.flChanged {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		s.blockUpdate(p[0], p[1], p[2], nil)
+	}
+	s.flChanged = s.flChanged[:0]
+}
+
 func (s *Server) dig(p *Player, x, y, z int) {
 	old := s.level.Get(x, y, z)
-	c := s.level.Set(x, y, z, stAir)
+	if blockstate.States[old].Liquid { // 水・溶岩はそのまま(バケツで取る処理は未実装)
+		s.blockUpdate(x, y, z, nil)
+		return
+	}
+	s.fl.Destroy(x, y, z) // 水を含むブロックなら水が残る。周りに液体ティックを予約する
 	s.stats.edit()
 	s.Logs.Info("%s が %s を壊しました (%d, %d, %d)", p.name, stateName(old), x, y, z)
-	s.blockUpdate(x, y, z, c)
+	s.flushFluid()
 }
 
 func (s *Server) place(p *Player, x, y, z, face int) {
@@ -407,10 +436,10 @@ func (s *Server) place(p *Player, x, y, z, face int) {
 		s.blockUpdate(tx, ty, tz, s.level.Column(tx>>4, tz>>4))
 		return
 	}
-	c := s.level.Set(tx, ty, tz, uint16(v))
+	s.fl.SetBlock(tx, ty, tz, uint16(v)) // 隣の液体に知らせ、水・溶岩なら流れ始める
 	s.stats.edit()
 	s.Logs.Info("%s が %s を置きました (%d, %d, %d)", p.name, stateName(uint16(v)), tx, ty, tz)
-	s.blockUpdate(tx, ty, tz, c)
+	s.flushFluid()
 }
 
 // itemToBlockName はアイテム名とブロック名が違うもの(種など)の対応。
@@ -434,6 +463,7 @@ func (s *Server) publish() {
 		Running: true, Port: s.cfg.Port, Version: proto.Version, Tick: s.tick,
 		Engine: s.engineName, EngineIsCPU: a.engCPU, EngineMs: a.lastEng, SendMs: a.lastSend,
 		Compare: s.compare, CompareCPUMs: a.cmpCPU, CompareMismatch: a.cmpBad, CompareRuns: a.cmpRuns,
+		FluidPending: s.fl.Pending(), FluidTicks: s.fl.Stats.Ticks,
 		LightSections: s.lastLight.Sections, LightPending: s.lastLight.Pending, LightBatches: s.lastLight.Batches,
 		LightBatchSize: s.batch,
 		EditsTotal:     a.edits, Cells: s.level.Count() * 16 * chunk.Height * 16,

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/fluid"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/lightnet"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
@@ -61,6 +62,8 @@ type Server struct {
 
 	// 以下は tick ループの中だけで触る
 	level      *level.Level
+	fl         *fluid.Engine   // 水と溶岩の流れ
+	flChanged  [][3]int        // 液体の計算でブロックが変わった場所(送信待ち)
 	main       lightnet.Engine // 光の計算(iOS では Core ML / Neural Engine)
 	cpu        lightnet.Engine
 	batch      int
@@ -105,6 +108,8 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 		nextEID: 1, rnd: rand.New(rand.NewSource(cfg.Seed + 1)),
 		stats: newStatsAcc(),
 	}
+	s.fl = fluid.New(fluidWorld{s.level})
+	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
 	if main == nil {
 		s.main = cpu
 		s.useCPU = true
@@ -523,6 +528,8 @@ type Stats struct {
 	Players         []PlayerInfo `json:"players"`
 	LightSections   int          `json:"light_sections"`
 	LightPending    int          `json:"light_pending"`
+	FluidPending    int          `json:"fluid_pending"` // 予約されている液体ティック
+	FluidTicks      int64        `json:"fluid_ticks"`   // 処理した液体ティックの合計
 	LightBatches    int          `json:"light_batches"`
 	LightBatchSize  int          `json:"light_batch_size"`
 	LoadedChunks    int          `json:"loaded_chunks"`
