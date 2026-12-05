@@ -25,6 +25,9 @@ type Player struct {
 	yaw, pitch float32
 	sneak      bool
 	onGround   bool
+	digging    bool   // 採掘中(サバイバル)
+	digPos     [3]int // 採掘中のブロック
+	digStart   int64  // 採掘を始めた tick
 	moved      bool
 	joined     bool
 	held       int
@@ -224,9 +227,7 @@ func (p *Player) readLoop() {
 			r.I8()
 			seq := r.VarInt()
 			s.enqueue(func() {
-				if status == 0 || status == 2 {
-					s.dig(p, x, y, z)
-				}
+				s.digAction(p, status, x, y, z)
 				ack := proto.NewPacket(proto.PAckDigging)
 				ack.VarInt(seq)
 				p.send(ack.Frame())

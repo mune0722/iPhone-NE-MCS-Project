@@ -12,7 +12,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/mune0722/iphone-ne-mcs-project/server/internal/rng"
+	rng "github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
 )
 
 //go:embed data.json.gz
@@ -70,7 +70,10 @@ type Context struct {
 }
 
 // HasTable はそのブロックにルートテーブルがあるか。
-func HasTable(block string) bool { _, ok := d.Blocks["minecraft:blocks/"+strings.TrimPrefix(block, "minecraft:")]; return ok }
+func HasTable(block string) bool {
+	_, ok := d.Blocks["minecraft:blocks/"+strings.TrimPrefix(block, "minecraft:")]
+	return ok
+}
 
 // SequenceName はそのブロックのルートテーブルの乱数列の名前。
 func SequenceName(block string) string {

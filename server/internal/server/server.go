@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/loot"
 	"math/rand"
 	"net"
 	"sync"
@@ -62,9 +64,11 @@ type Server struct {
 
 	// 以下は tick ループの中だけで触る
 	level      *level.Level
-	fl         *fluid.Engine   // 水と溶岩の流れ
-	flChanged  [][3]int        // 液体の計算でブロックが変わった場所(送信待ち)
-	main       lightnet.Engine // 光の計算(iOS では Core ML / Neural Engine)
+	fl         *fluid.Engine          // 水と溶岩の流れ
+	items      map[int32]*entity.Item // 落ちているアイテム
+	lootSeq    *loot.Sequences        // ルートテーブルの乱数列(ワールドのシード由来)
+	flChanged  [][3]int               // 液体の計算でブロックが変わった場所(送信待ち)
+	main       lightnet.Engine        // 光の計算(iOS では Core ML / Neural Engine)
 	cpu        lightnet.Engine
 	batch      int
 	useCPU     bool
@@ -109,6 +113,8 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 		stats: newStatsAcc(),
 	}
 	s.fl = fluid.New(fluidWorld{s.level})
+	s.items = map[int32]*entity.Item{}
+	s.lootSeq = loot.NewSequences(cfg.Seed)
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
 	if main == nil {
 		s.main = cpu

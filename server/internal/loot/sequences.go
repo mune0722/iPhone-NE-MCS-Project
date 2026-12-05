@@ -1,6 +1,6 @@
 package loot
 
-import "github.com/mune0722/iphone-ne-mcs-project/server/internal/rng"
+import rng "github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
 
 // Sequences はバニラの RandomSequences(ワールドごとの、名前付きの乱数列)。
 // ルートテーブルは random_sequence の名前の乱数列を使い、使うたびに状態が進む。

@@ -568,3 +568,6 @@ func Encode(m Msg) []byte {
 	}
 	return []byte(b.String())
 }
+
+// MaxStack はアイテム番号の最大スタック数(バニラの max_stack_size。表にないものは 64)。
+func MaxStack(id int32) int32 { return maxStack(id) }

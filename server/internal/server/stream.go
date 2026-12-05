@@ -88,7 +88,7 @@ func (s *Server) join(p *Player) {
 	p.sendEntityEvent(24 + p.opLevel)
 
 	ab := proto.NewPacket(proto.PAbilities)
-	ab.I8(0x0D)
+	ab.I8(abilitiesFor(p.gamemode))
 	ab.F32(0.05)
 	ab.F32(0.1)
 	p.send(ab.Frame())
@@ -126,6 +126,7 @@ func (s *Server) join(p *Player) {
 			o.send(spawnPacket(p))
 		}
 	}
+	s.sendItems(p)
 	p.joined = true
 	s.Logs.Info("%s が参加しました(%s)", p.name, p.addr)
 	s.chat(fmt.Sprintf("%s が参加しました", p.name), "yellow")
@@ -224,6 +225,7 @@ func (s *Server) step() {
 	}
 	s.fl.Tick()
 	s.flushFluid()
+	s.tickItems()
 	s.lightStep()
 	if s.tick%UnloadEvery == 0 {
 		r := s.cfg.ViewDistance + 2
@@ -387,7 +389,8 @@ func (s *Server) dig(p *Player, x, y, z int) {
 		s.blockUpdate(x, y, z, nil)
 		return
 	}
-	s.fl.Destroy(x, y, z) // 水を含むブロックなら水が残る。周りに液体ティックを予約する
+	s.dropBlockLoot(p, x, y, z, old) // サバイバルなら、壊す前の状態でドロップを決める
+	s.fl.Destroy(x, y, z)            // 水を含むブロックなら水が残る。周りに液体ティックを予約する
 	s.stats.edit()
 	s.Logs.Info("%s が %s を壊しました (%d, %d, %d)", p.name, stateName(old), x, y, z)
 	s.flushFluid()

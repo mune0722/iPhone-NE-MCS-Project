@@ -146,6 +146,8 @@ func main() {
 			os.Exit(1)
 		}
 		if w == 0 {
+			// 前の実行で進んだ乱数列を、ワールド作成直後と同じ状態に戻す(こちらは毎回最初から引く)
+			fmt.Println("random reset:", strings.TrimSpace(rc.Cmd("random reset *")))
 			rc.Cmd(fmt.Sprintf("forceload add 100 100 %d 110", 100+4**workers))
 			time.Sleep(3 * time.Second)
 		}
@@ -232,3 +234,4 @@ func main() {
 		os.Exit(1)
 	}
 }
+

@@ -231,3 +231,39 @@ func (r *R) Rest() []byte {
 	r.b = nil
 	return v
 }
+
+// LpVec3 はバニラの LpVec3.write(速度などの小さいベクトルの詰め込み形式)。
+func (w *W) LpVec3(x, y, z float64) {
+	san := func(v float64) float64 {
+		if math.IsNaN(v) {
+			return 0
+		}
+		return math.Max(-1.7179869183e10, math.Min(1.7179869183e10, v))
+	}
+	x, y, z = san(x), san(y), san(z)
+	absMax := func(a, b float64) float64 {
+		if math.Abs(a) >= math.Abs(b) {
+			return math.Abs(a)
+		}
+		return math.Abs(b)
+	}
+	m := absMax(x, absMax(y, z))
+	if m < 3.051944088384301e-5 {
+		w.U8(0)
+		return
+	}
+	scale := int64(math.Ceil(m))
+	cont := scale&3 != scale
+	head := scale
+	if cont {
+		head = scale&3 | 4
+	}
+	pack := func(v float64) int64 { return int64(math.Floor((v/float64(scale)*0.5+0.5)*32766.0 + 0.5)) }
+	v := head | pack(x)<<3 | pack(y)<<18 | pack(z)<<33
+	w.U8(uint8(v))
+	w.U8(uint8(v >> 8))
+	w.I32(int32(v >> 16))
+	if cont {
+		w.VarInt(int32(scale >> 2))
+	}
+}
