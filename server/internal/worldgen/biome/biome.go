@@ -225,6 +225,28 @@ func Overworld() *List {
 	return &List{root: build(append([]*rnode(nil), owLeaves...))}
 }
 
+// Names はこの表の葉に現れるバイオーム名(namespace つき、重複なし、辞書順)。
+func (l *List) Names() []string {
+	seen := map[string]bool{}
+	var out []string
+	var walk func(n *rnode)
+	walk = func(n *rnode) {
+		if len(n.children) == 0 {
+			if !seen[n.value] {
+				seen[n.value] = true
+				out = append(out, n.value)
+			}
+			return
+		}
+		for _, c := range n.children {
+			walk(c)
+		}
+	}
+	walk(l.root)
+	sort.Strings(out)
+	return out
+}
+
 // Find は findValue(target)。target は量子化済み [温度, 湿度, 大陸性, 侵食, 深さ, 奇妙さ]。
 func (l *List) Find(t [6]int64) string {
 	var a [dims]int64

@@ -54,6 +54,7 @@ type System struct {
 
 	// 状態の分類(blockstate.States の添字ごと)。
 	isAir, hasFluid, isStoneBlock, isWaterBlock []bool
+	isBedrock, isGrassOrMycelium, isDirt        []bool
 	airID, stoneID, waterID, lavaID             uint16
 	snowBlock, packedIce                        uint16
 	frozenTemp                                  *frozenTemp
@@ -106,12 +107,16 @@ func New(comp *density.Compiler, seed int64) *System {
 	n := len(blockstate.States)
 	s.isAir, s.hasFluid = make([]bool, n), make([]bool, n)
 	s.isStoneBlock, s.isWaterBlock = make([]bool, n), make([]bool, n)
+	s.isBedrock, s.isGrassOrMycelium, s.isDirt = make([]bool, n), make([]bool, n), make([]bool, n)
 	for i := range blockstate.States {
 		st := &blockstate.States[i]
 		s.isAir[i] = st.Air
 		s.hasFluid[i] = st.Fluid != nil
 		s.isStoneBlock[i] = st.Block == "minecraft:stone"
 		s.isWaterBlock[i] = st.Block == "minecraft:water"
+		s.isBedrock[i] = st.Block == "minecraft:bedrock" // BlockTags.UNCARVABLE(データは bedrock だけ)
+		s.isGrassOrMycelium[i] = st.Block == "minecraft:grass_block" || st.Block == "minecraft:mycelium"
+		s.isDirt[i] = st.Block == "minecraft:dirt"
 	}
 	s.airID = s.state("minecraft:air")
 	s.stoneID = s.state("minecraft:stone")
@@ -257,6 +262,15 @@ func (b *build) set(lx, lz int, y int32, st uint16) {
 	if y < s.minY || y > s.maxY {
 		return
 	}
+	b.put(lx, lz, y, st)
+	if s.hasFluid[st] {
+		b.post = append(b.post, int32(int(y-s.minY)*256+lz*16+lx))
+	}
+}
+
+// put は ProtoChunk.setBlockState(状態の書き込みと WORLD_SURFACE_WG の更新だけ。後処理の予約はしない)。
+func (b *build) put(lx, lz int, y int32, st uint16) {
+	s := b.s
 	idx := int(y-s.minY)*256 + lz*16 + lx
 	b.states[idx] = st
 	c := lz*16 + lx
@@ -277,9 +291,6 @@ func (b *build) set(lx, lz int, y int32, st uint16) {
 			}
 			b.first[c] = nf
 		}
-	}
-	if s.hasFluid[st] {
-		b.post = append(b.post, int32(idx))
 	}
 }
 

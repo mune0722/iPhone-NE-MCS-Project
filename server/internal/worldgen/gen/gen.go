@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/biome"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/carve"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/data"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/density"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/surface"
@@ -28,6 +29,8 @@ type Generator struct {
 	terr   *terrain.Generator // 遅延(Surface を呼んだとき)
 	surf   *surface.System
 	stored map[[2]int32]*[Sections][64]string // 地表が読むチャンクごとの保存バイオーム
+
+	carvers []carve.Carver // 彫りのバイオームの carvers(オーバーワールドの全バイオームで同じ。gen_test で確認)
 }
 
 func New(seed int64) *Generator {
@@ -96,9 +99,41 @@ func (g *Generator) noiseBiome(qx, qy, qz int32) string {
 func (g *Generator) Surface(cx, cz int32) *surface.Chunk {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	sc, _ := g.surfaceLocked(cx, cz)
+	return sc
+}
+
+func (g *Generator) surfaceLocked(cx, cz int32) (*surface.Chunk, *terrain.Chunk) {
 	if g.terr == nil {
 		g.terr = terrain.New(g.Seed)
 		g.surf = surface.New(g.terr.Compiler(), g.Seed)
 	}
-	return g.surf.Build(g.terr.Fill(cx, cz), g.noiseBiome)
+	tc := g.terr.Fill(cx, cz)
+	return g.surf.Build(tc, g.noiseBiome), tc
+}
+
+// Carved は carvers 段階を終えたチャンク。
+type Carved struct {
+	*surface.Chunk
+	// Mask は CarvingMask(周囲 8 チャンクの洞窟・峡谷が彫った位置。彫らなかった(null の)位置も含む)。
+	Mask *carve.Mask
+}
+
+// Carve は Surface の結果に洞窟・峡谷の彫り(NoiseBasedChunkGenerator.generateCarvers: 周囲 8 チャンクの
+// carvers で CarvingMask を作り、applyCarvingMask で空気・水・溶岩に置き換え、草/菌糸の直下の土を地表の規則で置き直す)をかける。
+func (g *Generator) Carve(cx, cz int32) *Carved {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	sc, tc := g.surfaceLocked(cx, cz)
+	if g.carvers == nil {
+		for _, n := range carve.BiomeCarvers("plains") {
+			g.carvers = append(g.carvers, carve.Load(n))
+		}
+	}
+	m := carve.NewMask()
+	carve.Generate(g.Seed, cx, cz, g.carvers, m)
+	if !m.Empty() {
+		g.surf.ApplyCarving(sc, tc, m.Visit)
+	}
+	return &Carved{Chunk: sc, Mask: m}
 }

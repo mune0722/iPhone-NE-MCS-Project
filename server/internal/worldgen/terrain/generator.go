@@ -38,7 +38,16 @@ type Chunk struct {
 	// Scheduled は流体の更新を予約すべきブロックの Blocks 添字
 	// (doFill の shouldScheduleFluidUpdate && 流体あり → markPosForPostProcessing)。
 	Scheduled []int32
+
+	aq *aquifer // NoiseChunk.aquifer()(彫りの段階が computeSubstance(x, y, z, 0.0) を引く)
 }
+
+// Substance は applyCarvingMask の Aquifer.computeSubstance(x, y, z, 0.0)(x,z は絶対座標)。
+// 第 2 戻り値が false なら null(彫らない)。直後に ScheduleFluid で流体の更新予約の要否を読む。
+func (c *Chunk) Substance(x, y, z int32) (Block, bool) { return c.aq.computeSubstance(x, y, z, 0.0) }
+
+// ScheduleFluid は直前の Substance の Aquifer.shouldScheduleFluidUpdate。
+func (c *Chunk) ScheduleFluid() bool { return c.aq.schedule }
 
 // At は チャンク内座標 (x,z は 0..15、y は絶対座標)のブロック。
 func (c *Chunk) At(x, y, z int) Block { return c.Blocks[(y-MinY)*256+z*16+x] }
@@ -124,7 +133,7 @@ func (g *Generator) Fill(cx, cz int32) *Chunk {
 	g.comp.EndVolume()
 
 	aq := newAquifer(g, minX, g.minY, minZ, g.height)
-	ch := &Chunk{CX: cx, CZ: cz, Blocks: make([]Block, len(dens))}
+	ch := &Chunk{CX: cx, CZ: cz, Blocks: make([]Block, len(dens)), aq: aq}
 	for z := int32(0); z < 16; z++ {
 		for x := int32(0); x < 16; x++ {
 			for y := g.height - 1; y >= 0; y-- {
