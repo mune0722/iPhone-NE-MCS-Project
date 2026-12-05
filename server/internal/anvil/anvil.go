@@ -82,6 +82,9 @@ func ToColumn(cx, cz int, root map[string]any) (*chunk.Column, error) {
 		if si < 0 || si >= chunk.Sections {
 			continue
 		}
+		if b := readBiomes(sm["biomes"]); b != nil {
+			c.Biomes[si] = b
+		}
 		bs, _ := sm["block_states"].(map[string]any)
 		palList, _ := bs["palette"].([]any)
 		if len(palList) == 0 {

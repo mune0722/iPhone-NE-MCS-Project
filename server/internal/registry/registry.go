@@ -8,6 +8,8 @@ package registry
 import (
 	_ "embed"
 	"encoding/binary"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
 
 //go:embed config26.bin
@@ -51,3 +53,68 @@ const (
 	OverworldIndex = 0  // minecraft:dimension_type の minecraft:overworld
 	PlainsIndex    = 41 // minecraft:worldgen/biome の minecraft:plains
 )
+
+// Entries は config26.bin の registry_data から、レジストリごとの登録順(=クライアント側の番号)を取り出したもの。
+// 例: Entries["minecraft:worldgen/biome"]["minecraft:plains"] == 41。
+var Entries = map[string]map[string]int32{}
+
+func init() {
+	b := Config
+	for len(b) > 0 {
+		n, k := binary.Uvarint(b)
+		if k <= 0 || int(n) > len(b)-k {
+			return
+		}
+		pkt := b[k : k+int(n)]
+		b = b[k+int(n):]
+		id, k2 := binary.Uvarint(pkt)
+		if int32(id) != registryDataID() {
+			continue
+		}
+		parseRegistryData(pkt[k2:])
+	}
+}
+
+func readStr(b []byte) (string, []byte, bool) {
+	n, k := binary.Uvarint(b)
+	if k <= 0 || int(n) > len(b)-k {
+		return "", nil, false
+	}
+	return string(b[k : k+int(n)]), b[k+int(n):], true
+}
+
+func parseRegistryData(b []byte) {
+	reg, b, ok := readStr(b)
+	if !ok {
+		return
+	}
+	cnt, k := binary.Uvarint(b)
+	b = b[k:]
+	m := map[string]int32{}
+	for i := 0; i < int(cnt); i++ {
+		var name string
+		name, b, ok = readStr(b)
+		if !ok || len(b) == 0 {
+			return
+		}
+		has := b[0] != 0
+		b = b[1:]
+		m[name] = int32(i)
+		if has {
+			// known pack(core)を使うので中身は送られていない前提。来たら以降は読めないので止める。
+			Entries[reg] = m
+			return
+		}
+	}
+	Entries[reg] = m
+}
+
+func registryDataID() int32 { return vanilla.Packet("configuration", "clientbound", "registry_data") }
+
+// BiomeID はバイオーム名(minecraft:plains)のクライアント側の番号。知らない名前は plains。
+func BiomeID(name string) int32 {
+	if v, ok := Entries["minecraft:worldgen/biome"][name]; ok {
+		return v
+	}
+	return PlainsIndex
+}

@@ -24,7 +24,7 @@ func FromColumn(c *chunk.Column, biome string) map[string]any {
 		y := int8(si + chunk.MinY/16)
 		sec := map[string]any{
 			"Y":      y,
-			"biomes": map[string]any{"palette": []any{biome}},
+			"biomes": biomesNBT(c.Biomes[si], biome),
 		}
 		if s == nil {
 			sec["block_states"] = map[string]any{"palette": []any{"minecraft:air"}}

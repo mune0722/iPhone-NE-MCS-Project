@@ -19,3 +19,16 @@ func TestCommandsPacketID(t *testing.T) {
 		}
 	}
 }
+
+func TestEntries(t *testing.T) {
+	if got := Entries["minecraft:worldgen/biome"]["minecraft:plains"]; got != PlainsIndex {
+		t.Fatalf("plains = %d", got)
+	}
+	if got := Entries["minecraft:dimension_type"]["minecraft:overworld"]; got != OverworldIndex {
+		t.Fatalf("overworld = %d", got)
+	}
+	if n := len(Entries["minecraft:worldgen/biome"]); n < 60 {
+		t.Fatalf("biomes = %d", n)
+	}
+	t.Logf("%d registries, %d biomes", len(Entries), len(Entries["minecraft:worldgen/biome"]))
+}

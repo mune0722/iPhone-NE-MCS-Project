@@ -8,6 +8,8 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/anvil"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/gen"
 )
 
 const Biome = "minecraft:plains"
@@ -21,6 +23,15 @@ type Level struct {
 	dirty map[SecKey]bool // 光を計算し直す区画
 
 	Loaded, Generated int64 // 統計
+
+	genOnce sync.Once
+	gen     *gen.Generator
+}
+
+// Gen はバニラ準拠の生成器(初回にノイズ等を組み立てる)。
+func (l *Level) Gen() *gen.Generator {
+	l.genOnce.Do(func() { l.gen = gen.New(l.Seed) })
+	return l.gen
 }
 
 func New(dir string, seed int64) *Level {
@@ -204,6 +215,15 @@ func (l *Level) Height(x, z int) int {
 
 func (l *Level) generate(cx, cz int) *chunk.Column {
 	c := chunk.New(cx, cz)
+	// バイオームはバニラと同じ(地形はまだ仮)
+	bs := l.Gen().Biomes(cx, cz)
+	for si := range bs {
+		b := &[64]uint16{}
+		for i, name := range bs[si] {
+			b[i] = uint16(registry.BiomeID(name))
+		}
+		c.Biomes[si] = b
+	}
 	for lz := 0; lz < 16; lz++ {
 		for lx := 0; lx < 16; lx++ {
 			x, z := cx*16+lx, cz*16+lz

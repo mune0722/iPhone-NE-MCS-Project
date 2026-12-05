@@ -57,8 +57,14 @@ func (s *Section) SetLight(x, y, z int, sky, block byte) {
 type Column struct {
 	X, Z     int
 	Sections [Sections]*Section
-	Dirty    bool // 保存が必要
+	// Biomes は区画ごとの 4×4×4 のバイオーム番号(クライアント側のレジストリ番号、並びは y<<4|z<<2|x)。
+	// nil の区画は Packet に渡した既定のバイオーム。
+	Biomes [Sections]*[64]uint16
+	Dirty  bool // 保存が必要
 }
+
+// BiomeBits はバイオームの直接表現のビット数(レジストリ 67 個 → 7)。
+var BiomeBits = 7
 
 func New(x, z int) *Column { return &Column{X: x, Z: z} }
 
@@ -243,11 +249,11 @@ func (c *Column) WriteLight(p *proto.W) {
 	}
 }
 
-// Packet は level_chunk_with_light パケット(枠付き)。biome はバイオームの番号(今は全部同じ)。
+// Packet は level_chunk_with_light パケット(枠付き)。biome は Biomes が無い区画のバイオーム番号。
 func (c *Column) Packet(id int32, biome int32) []byte {
 	data := &proto.W{}
 	air := make([]uint16, 4096)
-	for _, s := range c.Sections {
+	for si, s := range c.Sections {
 		vals := air
 		nonAir, fluids := 0, 0
 		if s != nil {
@@ -262,8 +268,12 @@ func (c *Column) Packet(id int32, biome int32) []byte {
 		data.I16(int16(nonAir))
 		data.I16(int16(fluids))
 		writePaletted(data, vals, 4, 8, stateBits)
-		data.U8(0)
-		data.VarInt(biome)
+		if b := c.Biomes[si]; b != nil {
+			writePaletted(data, b[:], 1, 3, BiomeBits)
+		} else {
+			data.U8(0)
+			data.VarInt(biome)
+		}
 	}
 	p := proto.NewPacket(id)
 	p.I32(int32(c.X))
