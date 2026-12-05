@@ -18,9 +18,37 @@ import (
 var itemsGz []byte
 
 type info struct {
-	Max  int32  `json:"max"`
-	Slot string `json:"slot"`
-	Dmg  int32  `json:"dmg"`
+	Max  int32   `json:"max"`
+	Slot string  `json:"slot"`
+	Dmg  int32   `json:"dmg"`
+	Food []any   `json:"food"` // [nutrition, saturation, can_always_eat]
+	Use  float64 `json:"use"`  // consume_seconds(consumable がなければ 0)
+	Rem  string  `json:"rem"`  // use_remainder
+}
+
+// Food は minecraft:food(なければ ok=false)。
+func Food(id int32) (nutrition int32, saturation float32, always bool, ok bool) {
+	f := byName[names[id]].Food
+	if len(f) != 3 {
+		return 0, 0, false, false
+	}
+	n, _ := f[0].(float64)
+	sat, _ := f[1].(float64)
+	a, _ := f[2].(bool)
+	return int32(n), float32(sat), a, true
+}
+
+// UseTicks は Consumable.consumeTicks((int)(秒×20))。食べ物・飲み物でなければ 0。
+func UseTicks(id int32) int {
+	return int(float32(byName[names[id]].Use) * 20)
+}
+
+// UseRemainder は使い終わったあとに残る物(シチューのボウルなど、なければ 0)。
+func UseRemainder(id int32) int32 {
+	if r := byName[names[id]].Rem; r != "" {
+		return itemIDs[r]
+	}
+	return 0
 }
 
 var (

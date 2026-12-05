@@ -259,6 +259,10 @@ func (s *Server) sendItems(p *Player) {
 // サバイバルは 1 tick で壊れるもの以外、掘り終わり(STOP)で進み具合を確かめてから壊す。
 // 未対応の補正: 効率エンチャント・採掘速度上昇/低下・水中(水中採掘なし)。空中(足場なし)は 1/5。
 func (s *Server) digAction(p *Player, status int32, x, y, z int) {
+	if status == 5 { // RELEASE_USE_ITEM(食べるのをやめた)
+		p.stopUsing()
+		return
+	}
 	switch p.gamemode {
 	case 1:
 		if status == 0 {

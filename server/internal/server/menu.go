@@ -727,3 +727,20 @@ func (s *Server) dropFromPlayer(p *Player, st stack, thrown bool) {
 	s.items[it.ID] = it
 	s.broadcastJoined(s.itemSpawnPackets(it)...)
 }
+
+// dropFromPlayerRandom は Player.drop(stack, throwRandomly=true)(死んだときのばらまき)。
+func (s *Server) dropFromPlayerRandom(p *Player, st stack) {
+	if st.empty() {
+		return
+	}
+	it := &entity.Item{
+		ID: s.nextEID, X: p.x, Y: p.y + 1.62 - 0.3, Z: p.z,
+		Stack: entity.Stack{Item: item.Name(st.id), Count: int(st.n)}, PickupDelay: 40, MaxStack: int(item.MaxStack(st.id)),
+	}
+	f := mrand.Float64() * 0.5
+	a := mrand.Float64() * 2 * math.Pi
+	it.VX, it.VY, it.VZ = -math.Sin(a)*f, 0.2, math.Cos(a)*f
+	s.nextEID++
+	s.items[it.ID] = it
+	s.broadcastJoined(s.itemSpawnPackets(it)...)
+}

@@ -25,11 +25,12 @@ type Player struct {
 	yaw, pitch float32
 	sneak      bool
 	onGround   bool
-	menu       *menu  // 開いている画面
-	carried    stack  // カーソルで持っているアイテム
-	digging    bool   // 採掘中(サバイバル)
-	digPos     [3]int // 採掘中のブロック
-	digStart   int64  // 採掘を始めた tick
+	sv         survival // 体力・空腹など
+	menu       *menu    // 開いている画面
+	carried    stack    // カーソルで持っているアイテム
+	digging    bool     // 採掘中(サバイバル)
+	digPos     [3]int   // 採掘中のブロック
+	digStart   int64    // 採掘を始めた tick
 	moved      bool
 	joined     bool
 	held       int
@@ -54,12 +55,18 @@ type Player struct {
 }
 
 func newPlayer(s *Server, c net.Conn, r *bufio.Reader, name string, uuid [16]byte) *Player {
+	mode := 1 // テストで Server なしのときはクリエイティブ
+	if s != nil {
+		mode = s.cfg.GameMode
+	}
 	p := &Player{
-		s: s, conn: c, r: r, name: name, uuid: uuid, gamemode: 1,
+		s: s, conn: c, r: r, name: name, uuid: uuid, gamemode: mode, sv: newSurvival(),
 		out: make(chan []byte, 8192), closed: make(chan struct{}),
 		chunks: map[[2]int]bool{},
 	}
-	p.initInventory()
+	if p.gamemode == 1 {
+		p.initInventory() // 試験用の持ち物(バニラは空。クリエイティブのときだけ)
+	}
 	return p
 }
 
@@ -205,13 +212,19 @@ func (p *Player) readLoop() {
 		case proto.SPPosition:
 			x, y, z := r.F64(), r.F64(), r.F64()
 			g := r.U8()&1 != 0
-			s.enqueue(func() { p.x, p.y, p.z, p.onGround, p.moved = x, y, z, g, true })
+			s.enqueue(func() {
+				dx, dy, dz, was := x-p.x, y-p.y, z-p.z, p.onGround
+				p.x, p.y, p.z, p.onGround, p.moved = x, y, z, g, true
+				s.afterMove(p, dx, dy, dz, was, g)
+			})
 		case proto.SPPositionLook:
 			x, y, z := r.F64(), r.F64(), r.F64()
 			yaw, pitch := r.F32(), r.F32()
 			g := r.U8()&1 != 0
 			s.enqueue(func() {
+				dx, dy, dz, was := x-p.x, y-p.y, z-p.z, p.onGround
 				p.x, p.y, p.z, p.yaw, p.pitch, p.onGround, p.moved = x, y, z, yaw, pitch, g, true
+				s.afterMove(p, dx, dy, dz, was, g)
 			})
 		case proto.SPLook:
 			yaw, pitch := r.F32(), r.F32()
@@ -251,7 +264,7 @@ func (p *Player) readLoop() {
 		case proto.SPHeldItem:
 			slot := int(r.I16())
 			if slot >= 0 && slot < 9 {
-				s.enqueue(func() { p.held = slot })
+				s.enqueue(func() { p.held = slot; p.stopUsing() })
 			}
 		case pContainerClick:
 			cid := r.VarInt()
@@ -260,6 +273,27 @@ func (p *Player) readLoop() {
 			button := int(int8(r.U8()))
 			kind := int(r.VarInt())
 			s.enqueue(func() { p.handleClick(cid, slot, button, kind) })
+		case pUseItem:
+			hand := r.VarInt()
+			seq := r.VarInt()
+			s.enqueue(func() {
+				s.useItem(p, hand)
+				ack := proto.NewPacket(proto.PAckDigging)
+				ack.VarInt(seq)
+				p.send(ack.Frame())
+			})
+		case pClientCmd:
+			if r.VarInt() == 0 { // PERFORM_RESPAWN
+				s.enqueue(func() { s.respawn(p) })
+			}
+		case pPlayerCmd:
+			r.VarInt()
+			switch r.VarInt() {
+			case 1:
+				s.enqueue(func() { p.sv.sprinting = true })
+			case 2:
+				s.enqueue(func() { p.sv.sprinting = false })
+			}
 		case pContainerClose:
 			cid := r.VarInt()
 			s.enqueue(func() {

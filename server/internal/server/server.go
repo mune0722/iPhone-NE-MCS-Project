@@ -49,6 +49,8 @@ type Config struct {
 	OpLevel int
 	// OpsFile は OP の一覧(バニラと同じ ops.json の形。既定 "ops.json")
 	OpsFile string
+	// GameMode は新しく入ったプレイヤーのゲームモード(server.properties の gamemode。0 サバイバル(既定)、1 クリエイティブ、2 アドベンチャー、3 スペクテイター)
+	GameMode int
 }
 
 type Server struct {

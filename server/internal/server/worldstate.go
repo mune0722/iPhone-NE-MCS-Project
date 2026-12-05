@@ -335,6 +335,11 @@ func (s *Server) tickWorld() {
 	for _, b := range w.tickWeather() {
 		s.broadcastJoined(b)
 	}
+	for _, p := range s.players {
+		if p.joined {
+			s.tickSurvival(p)
+		}
+	}
 	if s.tick%20 == 0 { // MinecraftServer: 20 tick ごとに時刻を送る(時計はクライアントが進める)
 		s.broadcastJoined(w.setTimePacket(nil))
 	}

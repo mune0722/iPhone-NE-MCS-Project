@@ -71,16 +71,7 @@ func (s *Server) join(p *Player) {
 	lg.Bool(false)
 	lg.Bool(true)
 	lg.Bool(false)
-	lg.VarInt(registry.OverworldIndex)
-	lg.String("minecraft:overworld")
-	lg.I64(s.cfg.Seed)
-	lg.I8(1) // クリエイティブ
-	lg.I8(0)
-	lg.Bool(false)
-	lg.Bool(false)
-	lg.Bool(false)
-	lg.VarInt(0)
-	lg.VarInt(level.SeaLevel + 1)
+	s.writeSpawnInfo(lg, p)
 	lg.Bool(false)
 	lg.Bool(false)
 	p.send(lg.Frame())
@@ -131,6 +122,7 @@ func (s *Server) join(p *Player) {
 		p.send(b)
 	}
 	s.sendItems(p)
+	p.sendHealth()
 	p.joined = true
 	s.Logs.Info("%s が参加しました(%s)", p.name, p.addr)
 	s.chat(fmt.Sprintf("%s が参加しました", p.name), "yellow")
@@ -397,6 +389,7 @@ func (s *Server) dig(p *Player, x, y, z int) {
 		s.blockUpdate(x, y, z, nil)
 		return
 	}
+	p.addExhaustion(0.005)           // Block.playerDestroy の空腹
 	s.dropBlockLoot(p, x, y, z, old) // サバイバルなら、壊す前の状態でドロップを決める
 	s.fl.Destroy(x, y, z)            // 水を含むブロックなら水が残る。周りに液体ティックを予約する
 	s.stats.edit()

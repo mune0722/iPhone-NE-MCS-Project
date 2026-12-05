@@ -17,6 +17,13 @@ for f in sorted(os.listdir(comp)):
         e['slot'] = c['minecraft:equippable']['slot']
     if 'minecraft:max_damage' in c:
         e['dmg'] = c['minecraft:max_damage']
+    if 'minecraft:food' in c:
+        fd = c['minecraft:food']
+        e['food'] = [fd['nutrition'], fd['saturation'], fd.get('can_always_eat', False)]
+    if 'minecraft:consumable' in c:
+        e['use'] = c['minecraft:consumable'].get('consume_seconds', 1.6)
+    if 'minecraft:use_remainder' in c:
+        e['rem'] = c['minecraft:use_remainder']['id']
     items['minecraft:' + f[:-5]] = e
 
 tagdir = os.path.join(data, 'tags/item')
