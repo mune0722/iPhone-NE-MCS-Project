@@ -34,9 +34,10 @@ func ComputeLight(c *chunk.Column) {
 		for x := 0; x < 16; x++ {
 			lv := int8(15)
 			for y := H - 1; y >= 0; y-- {
-				s := &blockstate.States[c.Get(x, y+chunk.MinY, z)]
-				if !s.SkyDown {
-					lv -= int8(s.Damp)
+				// 区画バッチ方式と同じ規則: 減らずに落ちるのは 15 のときだけ(本当の値以下になるように)
+				v := c.Get(x, y+chunk.MinY, z)
+				if lv < 15 || skyDownOf[v] == 0 {
+					lv -= int8(attenOf[v])
 					if lv < 0 {
 						lv = 0
 					}

@@ -71,6 +71,18 @@ func (c *Column) Get(x, y, z int) uint16 {
 	return c.Sections[si].Get(x, y, z)
 }
 
+// EnsureSection は区画がなければ作る(全部空気、空の光 15)。
+func (c *Column) EnsureSection(si int) *Section {
+	if c.Sections[si] == nil {
+		s := &Section{}
+		for i := range s.Sky {
+			s.Sky[i] = 0xFF
+		}
+		c.Sections[si] = s
+	}
+	return c.Sections[si]
+}
+
 func (c *Column) Set(x, y, z int, v uint16) {
 	si := (y - MinY) >> 4
 	if si < 0 || si >= Sections {

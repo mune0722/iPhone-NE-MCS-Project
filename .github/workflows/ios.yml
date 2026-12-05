@@ -21,14 +21,14 @@ jobs:
           python-version: "3.12"
       - name: Python の依存
         run: pip install numpy "torch==2.7.0" "coremltools>=9.0"
-      - name: tick モデルの答え合わせ
-        run: python -m tests.test_equivalence
+      - name: 光のモデルの答え合わせ(Go の CPU 版と一致するか)
+        run: python -m tests.test_light_batch
       - name: Core ML に変換
         run: |
-          python -m tools.export_coreml
+          python -m tools.export_light 32
           mkdir -p ios/Model
-          rm -rf ios/Model/Tick.mlpackage
-          cp -R build/Tick_64x48x48.mlpackage ios/Model/Tick.mlpackage
+          rm -rf ios/Model/Light.mlpackage
+          cp -R build/Light.mlpackage ios/Model/Light.mlpackage
 
       - uses: actions/setup-go@v5
         with:

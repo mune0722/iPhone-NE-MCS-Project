@@ -1,6 +1,6 @@
 // Package server は Minecraft Java 版 1.21.4 の最小限のサーバー本体。
 //
-// ワールドの計算はすべて engine.Engine に任せ(iOS では Neural Engine)、
+// ワールドの計算(今は光)は lightnet.Engine に任せ(iOS では Neural Engine)、
 // ここでは通信・プレイヤー操作の反映・差分の送信だけをする。
 package server
 
@@ -17,8 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mune0722/iphone-ne-mcs-project/server/internal/engine"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/lightnet"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
@@ -57,8 +57,9 @@ type Server struct {
 
 	// 以下は tick ループの中だけで触る
 	level      *level.Level
-	main       engine.Engine
-	cpu        *engine.CPU
+	main       lightnet.Engine // 光の計算(iOS では Core ML / Neural Engine)
+	cpu        lightnet.Engine
+	batch      int
 	useCPU     bool
 	compare    bool
 	players    map[int32]*Player
@@ -69,9 +70,11 @@ type Server struct {
 	snapMu     sync.Mutex
 	snap       Stats
 	engineName string
+	lastLight  level.LightStats
 }
 
-func New(cfg Config, main engine.Engine) *Server {
+// New はサーバーを作る。main は光の計算エンジン(nil なら CPU 版)、batch はその1回あたりの区画数。
+func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	if cfg.Port == 0 {
 		cfg.Port = 25565
 	}
@@ -81,10 +84,13 @@ func New(cfg Config, main engine.Engine) *Server {
 	if cfg.MOTD == "" {
 		cfg.MOTD = "iPhone Neural Engine Server"
 	}
-	cpu := engine.NewCPU(engine.Shape{Y: 64, Z: 48, X: 48}) // M1 で区画バッチ方式に作り替えるまでの仮
+	cpu := lightnet.CPU{}
+	if batch <= 0 {
+		batch = 32
+	}
 	s := &Server{
 		cfg: cfg, Logs: NewLogBuf(2000), events: make(chan func(), 4096),
-		level: level.New(cfg.WorldDir, cfg.Seed), main: main, cpu: cpu, players: map[int32]*Player{},
+		level: level.New(cfg.WorldDir, cfg.Seed), main: main, cpu: cpu, batch: batch, players: map[int32]*Player{},
 		nextEID: 1, rnd: rand.New(rand.NewSource(cfg.Seed + 1)),
 		stats: newStatsAcc(),
 	}
@@ -141,7 +147,7 @@ func (s *Server) Stop() {
 
 func (s *Server) Running() bool { return s.running.Load() }
 
-func (s *Server) current() engine.Engine {
+func (s *Server) current() lightnet.Engine {
 	if s.useCPU {
 		return s.cpu
 	}
@@ -526,6 +532,10 @@ type Stats struct {
 	WaterCells      int          `json:"water_cells"`
 	PathCells       int          `json:"path_cells"`
 	Players         []PlayerInfo `json:"players"`
+	LightSections   int          `json:"light_sections"`
+	LightPending    int          `json:"light_pending"`
+	LightBatches    int          `json:"light_batches"`
+	LightBatchSize  int          `json:"light_batch_size"`
 	LoadedChunks    int          `json:"loaded_chunks"`
 	GeneratedChunks int64        `json:"generated_chunks"`
 	ReadChunks      int64        `json:"read_chunks"`

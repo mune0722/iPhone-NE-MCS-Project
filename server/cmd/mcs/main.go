@@ -18,7 +18,7 @@ func main() {
 	worldDir := flag.String("world", "world", "ワールドの保存先(Anvil 形式、空なら保存しない)")
 	view := flag.Int("view", 8, "描画距離(チャンク)")
 	flag.Parse()
-	s := server.New(server.Config{Port: *port, Seed: 1, WorldDir: *worldDir, ViewDistance: *view}, nil)
+	s := server.New(server.Config{Port: *port, Seed: 1, WorldDir: *worldDir, ViewDistance: *view}, nil, 32)
 	s.Logs.Echo = func(e server.LogEntry) {
 		fmt.Printf("%s [%s] %s\n", time.UnixMilli(e.Time).Format("15:04:05"), e.Level, e.Msg)
 	}

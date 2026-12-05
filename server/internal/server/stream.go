@@ -198,6 +198,7 @@ func (s *Server) step() {
 		}
 		s.sendChunks(p, ChunksPerTick)
 	}
+	s.lightStep()
 	if s.tick%UnloadEvery == 0 {
 		r := s.cfg.ViewDistance + 2
 		if err := s.level.Unload(func(cx, cz int) bool {
@@ -227,6 +228,85 @@ func (s *Server) step() {
 	s.stats.sendTime(time.Since(t0))
 }
 
+// --- 光(区画バッチ) ---
+
+const (
+	LightBudget     = 25 * time.Millisecond // 1 tick で光に使う時間の目安
+	LightMaxBatches = 8
+)
+
+func (s *Server) lightStep() {
+	eng := s.current()
+	t0 := time.Now()
+	var changed [][2]int
+	var total level.LightStats
+	for b := 0; b < LightMaxBatches && s.level.PendingLight() > 0; b++ {
+		tb := time.Now()
+		ch, st, err := s.level.LightStep(eng, s.batch, 1)
+		if err != nil {
+			s.Logs.Err("%s でエラー: %v → CPU 版に切り替えます", eng.Name(), err)
+			s.useCPU = true
+			return
+		}
+		s.stats.engine(time.Since(tb), eng == s.cpu)
+		changed = append(changed, ch...)
+		total.Sections += st.Sections
+		total.Batches += st.Batches
+		if time.Since(t0) > LightBudget {
+			break
+		}
+	}
+	total.Pending = s.level.PendingLight()
+	s.lastLight = total
+	s.engineName = eng.Name()
+	// 比較モード: 同じ入力を CPU 版でも計算して結果と速さを比べる
+	if s.compare && eng != s.cpu && s.tick%CompareEvery == 0 {
+		in := s.level.SampleLightInput(s.batch)
+		if in != nil {
+			o1, err1 := eng.Tick(in)
+			tc := time.Now()
+			o2, err2 := s.cpu.Tick(in)
+			cpuTime := time.Since(tc)
+			if err1 == nil && err2 == nil {
+				bad := 0
+				for i := range o1 {
+					if o1[i] != o2[i] {
+						bad++
+					}
+				}
+				s.stats.compared(cpuTime, bad)
+				if bad > 0 {
+					s.Logs.Warn("比較: NE と CPU の光が %d セル違います", bad)
+				}
+			}
+		}
+	}
+	if len(changed) == 0 {
+		return
+	}
+	seen := map[[2]int]bool{}
+	for _, k := range changed {
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		c := s.level.Peek(k[0], k[1])
+		if c == nil {
+			continue
+		}
+		lp := proto.NewPacket(proto.PUpdateLight)
+		lp.VarInt(int32(k[0]))
+		lp.VarInt(int32(k[1]))
+		c.WriteLight(lp)
+		frame := lp.Frame()
+		for _, p := range s.players {
+			if p.joined && p.chunks[k] {
+				p.send(frame)
+			}
+		}
+	}
+}
+
 // --- ブロック操作 ---
 
 var faces = [6][3]int{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
@@ -244,16 +324,10 @@ func (s *Server) blockUpdate(x, y, z int, c *chunk.Column) {
 	pk.Position(x, y, z)
 	pk.VarInt(int32(s.level.Get(x, y, z)))
 	frame := pk.Frame()
-	lp := proto.NewPacket(proto.PUpdateLight)
-	lp.VarInt(int32(c.X))
-	lp.VarInt(int32(c.Z))
-	c.WriteLight(lp)
-	light := lp.Frame()
 	k := [2]int{x >> 4, z >> 4}
 	for _, p := range s.players {
 		if p.joined && p.chunks[k] {
 			p.send(frame)
-			p.send(light)
 		}
 	}
 }
@@ -335,8 +409,11 @@ func (s *Server) publish() {
 	a := s.stats
 	st := Stats{
 		Running: true, Port: s.cfg.Port, Version: proto.Version, Tick: s.tick,
-		Engine: "未接続(M1 で区画バッチ方式に作り替え中)", EngineIsCPU: true, SendMs: a.lastSend,
-		EditsTotal: a.edits, Cells: s.level.Count() * 16 * chunk.Height * 16,
+		Engine: s.engineName, EngineIsCPU: a.engCPU, EngineMs: a.lastEng, SendMs: a.lastSend,
+		Compare: s.compare, CompareCPUMs: a.cmpCPU, CompareMismatch: a.cmpBad, CompareRuns: a.cmpRuns,
+		LightSections: s.lastLight.Sections, LightPending: s.lastLight.Pending, LightBatches: s.lastLight.Batches,
+		LightBatchSize: s.batch,
+		EditsTotal:     a.edits, Cells: s.level.Count() * 16 * chunk.Height * 16,
 		LoadedChunks: s.level.Count(), GeneratedChunks: s.level.Generated, ReadChunks: s.level.Loaded,
 		ChunksSent: a.chunksSent, ChunkMs: a.chunkMs,
 	}
@@ -346,6 +423,14 @@ func (s *Server) publish() {
 		}
 	}
 	st.MSPT = avg(a.tickTimes)
+	for _, v := range a.engTimes {
+		st.EngineMsMax = max(st.EngineMsMax, v)
+	}
+	if st.MSPT > 0 {
+		st.EngineShare = avg(a.engTimes) * float64(max(1, s.lastLight.Batches)) / st.MSPT
+	}
+	st.CellsPerSec = float64(s.lastLight.Sections*4096) * st.TPS
+	st.History = append([]float64(nil), a.engTimes...)
 	st.HistoryMSPT = append([]float64(nil), a.tickTimes...)
 	for _, p := range s.players {
 		st.Players = append(st.Players, PlayerInfo{p.name, p.addr, p.x, p.y, p.z, int(p.ping.Load())})

@@ -18,7 +18,7 @@ targets:
     platform: iOS
     sources:
       - path: App
-      - path: Model/Tick.mlpackage
+      - path: Model/Light.mlpackage
         type: file
         buildPhase: sources
     dependencies:

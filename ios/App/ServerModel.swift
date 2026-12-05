@@ -42,6 +42,15 @@ struct ServerStats: Decodable {
     var water_cells = 0
     var path_cells = 0
     var players: [PlayerInfo]? = []
+    var loaded_chunks = 0
+    var generated_chunks: Int64 = 0
+    var read_chunks: Int64 = 0
+    var chunks_sent: Int64 = 0
+    var chunk_ms = 0.0
+    var light_sections = 0
+    var light_pending = 0
+    var light_batches = 0
+    var light_batch_size = 0
 }
 
 struct LogLine: Decodable, Identifiable {
@@ -99,8 +108,8 @@ final class ServerModel: ObservableObject {
     let shape: [Int]
 
     init() {
-        shape = MobileWorldShape().split(separator: ",").compactMap { Int($0) }
-        engine = NPUEngine(shape: shape)
+        engine = NPUEngine()
+        shape = engine.shape
         server = MobileNewServer(25565, ServerModel.worldDir, engine)
         refreshAddresses()
         Task { await reloadPlan() }

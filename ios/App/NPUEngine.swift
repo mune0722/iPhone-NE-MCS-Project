@@ -1,19 +1,20 @@
+import Accelerate
 import CoreML
 import Foundation
 import Mcs
 
-/// Go のサーバーから呼ばれる tick エンジン。Core ML(Neural Engine)で計算する。
+/// Go のサーバーから呼ばれる光の計算エンジン。Core ML(Neural Engine)で区画バッチを計算する。
 final class NPUEngine: NSObject, MobileTickEngineProtocol {
-    static let inputNames = ["block_id", "water", "crop_age", "rand", "players"]
-    static let outputNames = ["block_light", "sky_light", "redstone", "lamp_lit", "water_next", "crop_next", "path_reach"]
-
-    let shape: [Int]          // [Y, Z, X]
-    var count: Int { shape[0] * shape[1] * shape[2] }
+    static let modelName = "Light"
+    static let inputNames = ["emit", "atten", "skydown", "blk_in", "sky_in"]
+    static let outputNames = ["blk_out", "sky_out"]
 
     private let lock = NSLock()
     private var model: MLModel?
     private var units: MLComputeUnits = .cpuAndNeuralEngine
     private var inputs: [MLMultiArray] = []
+    private(set) var shape: [Int] = [32, 18, 18, 18]   // [B, Y, Z, X]
+    var count: Int { shape.reduce(1, *) }
 
     // 計測(画面表示用)
     private(set) var lastConvertInMs = 0.0
@@ -23,9 +24,8 @@ final class NPUEngine: NSObject, MobileTickEngineProtocol {
 
     let modelURL: URL?
 
-    init(shape: [Int]) {
-        self.shape = shape
-        self.modelURL = Bundle.main.url(forResource: "Tick", withExtension: "mlmodelc")
+    override init() {
+        modelURL = Bundle.main.url(forResource: Self.modelName, withExtension: "mlmodelc")
         super.init()
         load(units: .cpuAndNeuralEngine)
     }
@@ -47,30 +47,35 @@ final class NPUEngine: NSObject, MobileTickEngineProtocol {
         let cfg = MLModelConfiguration()
         cfg.computeUnits = units
         model = try? MLModel(contentsOf: url, configuration: cfg)
-        let dims = [1] + shape
+        if let s = model?.modelDescription.inputDescriptionsByName[Self.inputNames[0]]?.multiArrayConstraint?.shape {
+            shape = s.map { $0.intValue }
+        }
         inputs = Self.inputNames.map { _ in
-            try! MLMultiArray(shape: dims.map { NSNumber(value: $0) }, dataType: .float16)
+            try! MLMultiArray(shape: shape.map { NSNumber(value: $0) }, dataType: .float16)
         }
     }
 
-    func name() -> String { "Core ML (\(unitsLabel))" }
+    func name() -> String { "光: Core ML (\(unitsLabel))" }
+
+    func batch() -> Int { shape[0] }
 
     func tick(_ data: Data?) throws -> Data {
         lock.lock(); defer { lock.unlock() }
         guard let model else {
-            throw NSError(domain: "NPUEngine", code: 1, userInfo: [NSLocalizedDescriptionKey: "モデル(Tick.mlmodelc)が読み込めていません"])
-        }
-        guard let data, data.count == count * Self.inputNames.count else {
-            throw NSError(domain: "NPUEngine", code: 2, userInfo: [NSLocalizedDescriptionKey: "入力の大きさが違います"])
+            throw NSError(domain: "NPUEngine", code: 1, userInfo: [NSLocalizedDescriptionKey: "モデル(\(Self.modelName).mlmodelc)が読み込めていません"])
         }
         let n = count
+        guard let data, data.count == n * Self.inputNames.count else {
+            throw NSError(domain: "NPUEngine", code: 2, userInfo: [NSLocalizedDescriptionKey: "入力の大きさが違います"])
+        }
         let t0 = CFAbsoluteTimeGetCurrent()
+        var tmp = [Float](repeating: 0, count: n)
         data.withUnsafeBytes { raw in
             let src = raw.bindMemory(to: UInt8.self)
             for (k, arr) in inputs.enumerated() {
-                let dst = arr.dataPointer.bindMemory(to: Float16.self, capacity: n)
-                let base = k * n
-                for i in 0..<n { dst[i] = Float16(src[base + i]) }
+                // uint8 → float32 → float16(Accelerate でまとめて)
+                vDSP_vfltu8(src.baseAddress! + k * n, 1, &tmp, 1, vDSP_Length(n))
+                Self.toHalf(&tmp, arr.dataPointer, n)
             }
         }
         var dict: [String: MLFeatureValue] = [:]
@@ -87,7 +92,7 @@ final class NPUEngine: NSObject, MobileTickEngineProtocol {
             let dst = raw.bindMemory(to: UInt8.self)
             for (k, name) in Self.outputNames.enumerated() {
                 guard let arr = result.featureValue(for: name)?.multiArrayValue else { continue }
-                Self.copyOut(arr, to: dst, offset: k * n, shape: shape)
+                Self.copyOut(arr, &tmp, dst.baseAddress! + k * n, n)
             }
         }
         let t3 = CFAbsoluteTimeGetCurrent()
@@ -98,30 +103,43 @@ final class NPUEngine: NSObject, MobileTickEngineProtocol {
         return out
     }
 
-    /// 出力(Float16、ストライドあり)を uint8 に。
-    private static func copyOut(_ arr: MLMultiArray, to dst: UnsafeMutableBufferPointer<UInt8>, offset: Int, shape: [Int]) {
-        let st = arr.strides.map { $0.intValue }
-        let (Y, Z, X) = (shape[0], shape[1], shape[2])
-        func clampByte(_ v: Float) -> UInt8 { UInt8(max(0, min(255, v.rounded()))) }
-        switch arr.dataType {
-        case .float16:
-            let p = arr.dataPointer.bindMemory(to: Float16.self, capacity: arr.count)
-            var i = offset
-            for y in 0..<Y { for z in 0..<Z { for x in 0..<X {
-                dst[i] = clampByte(Float(p[y * st[1] + z * st[2] + x * st[3]])); i += 1
-            } } }
-        case .float32:
-            let p = arr.dataPointer.bindMemory(to: Float.self, capacity: arr.count)
-            var i = offset
-            for y in 0..<Y { for z in 0..<Z { for x in 0..<X {
-                dst[i] = clampByte(p[y * st[1] + z * st[2] + x * st[3]]); i += 1
-            } } }
-        default:
-            var i = offset
-            for y in 0..<Y { for z in 0..<Z { for x in 0..<X {
-                dst[i] = clampByte(arr[[0, y, z, x] as [NSNumber]].floatValue); i += 1
-            } } }
+    private static func toHalf(_ src: inout [Float], _ dst: UnsafeMutableRawPointer, _ n: Int) {
+        src.withUnsafeMutableBytes { s in
+            var a = vImage_Buffer(data: s.baseAddress, height: 1, width: vImagePixelCount(n), rowBytes: n * 4)
+            var b = vImage_Buffer(data: dst, height: 1, width: vImagePixelCount(n), rowBytes: n * 2)
+            vImageConvert_PlanarFtoPlanar16F(&a, &b, 0)
         }
+    }
+
+    /// 出力(Float16)を uint8 に。詰まった並びなら Accelerate、そうでなければ1つずつ。
+    private static func copyOut(_ arr: MLMultiArray, _ tmp: inout [Float], _ dst: UnsafeMutablePointer<UInt8>, _ n: Int) {
+        let shape = arr.shape.map { $0.intValue }
+        let st = arr.strides.map { $0.intValue }
+        var contiguous = true
+        var expect = 1
+        for i in stride(from: shape.count - 1, through: 0, by: -1) {
+            if st[i] != expect { contiguous = false }
+            expect *= shape[i]
+        }
+        if contiguous && arr.dataType == .float16 {
+            tmp.withUnsafeMutableBytes { t in
+                var a = vImage_Buffer(data: arr.dataPointer, height: 1, width: vImagePixelCount(n), rowBytes: n * 2)
+                var b = vImage_Buffer(data: t.baseAddress, height: 1, width: vImagePixelCount(n), rowBytes: n * 4)
+                vImageConvert_Planar16FtoPlanarF(&a, &b, 0)
+            }
+            // 値は 0〜15 の整数なので 0.5 足して切り捨て
+            var half: Float = 0.5
+            vDSP_vsadd(tmp, 1, &half, &tmp, 1, vDSP_Length(n))
+            vDSP_vfixu8(tmp, 1, dst, 1, vDSP_Length(n))
+            return
+        }
+        // 4 次元 [B, Y, Z, X] をストライドに沿って読む
+        var i = 0
+        for b in 0..<shape[0] { for y in 0..<shape[1] { for z in 0..<shape[2] { for x in 0..<shape[3] {
+            let v = arr[[b, y, z, x] as [NSNumber]].floatValue
+            dst[i] = UInt8(max(0, min(255, v.rounded())))
+            i += 1
+        } } } }
     }
 }
 
@@ -152,7 +170,6 @@ enum ComputePlanReader {
                 }
                 var costNE = 0.0, costAll = 0.0
                 for op in main.block.operations {
-                    // 定数は数えない(計算しないため)
                     if op.operatorName == "const" { continue }
                     s.total += 1
                     let cost = plan.estimatedCost(of: op)?.weight ?? 0

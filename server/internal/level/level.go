@@ -16,14 +16,15 @@ type Level struct {
 	Dir  string
 	Seed int64
 
-	mu   sync.Mutex
-	cols map[[2]int]*chunk.Column
+	mu    sync.Mutex
+	cols  map[[2]int]*chunk.Column
+	dirty map[SecKey]bool // 光を計算し直す区画
 
 	Loaded, Generated int64 // 統計
 }
 
 func New(dir string, seed int64) *Level {
-	return &Level{Dir: dir, Seed: seed, cols: map[[2]int]*chunk.Column{}}
+	return &Level{Dir: dir, Seed: seed, cols: map[[2]int]*chunk.Column{}, dirty: map[SecKey]bool{}}
 }
 
 // Column はチャンクを返す。メモリになければ保存から読み、なければ生成する。
@@ -56,6 +57,7 @@ func (l *Level) column(cx, cz int) *chunk.Column {
 		l.Generated++
 	}
 	l.cols[k] = c
+	l.markChunkDirty(cx, cz) // 境目の光を隣とつなぐ
 	return c
 }
 
@@ -70,11 +72,13 @@ func (l *Level) Get(x, y, z int) uint16 {
 	return l.Column(x>>4, z>>4).Get(x&15, y, z&15)
 }
 
-// Set はブロックを置き換え、そのチャンクの光を計算し直す。
+// Set はブロックを置き換え、周りの光を計算し直す印を付ける(光の計算は LightStep で)。
 func (l *Level) Set(x, y, z int, v uint16) *chunk.Column {
 	c := l.Column(x>>4, z>>4)
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	c.Set(x&15, y, z&15, v)
-	ComputeLight(c)
+	l.resetLight(x, y, z)
 	return c
 }
 

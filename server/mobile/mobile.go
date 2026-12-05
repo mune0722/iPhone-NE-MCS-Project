@@ -1,22 +1,22 @@
 // Package mobile は iOS アプリから使う入口(gomobile bind 用)。
 //
-// Swift 側は TickEngine を実装して Core ML(Neural Engine)で tick を計算する。
+// Swift 側は TickEngine を実装して Core ML(Neural Engine)で光の区画バッチを計算する。
 package mobile
 
 import (
-	"fmt"
 	"net"
 	"strings"
 
-	"github.com/mune0722/iphone-ne-mcs-project/server/internal/engine"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/lightnet"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/server"
-	"github.com/mune0722/iphone-ne-mcs-project/server/internal/world"
 )
 
-// TickEngine は Swift 側で実装する計算エンジン。
-// in は入力5面(uint8)、戻り値は出力7面(uint8)。並びは [面][y][z][x]。
+// TickEngine は Swift 側で実装する計算エンジン(光の区画バッチ)。
+// in は入力5面、戻り値は出力2面(どちらも uint8、並びは [面][バッチ][y][z][x]、1区画 18×18×18)。
 type TickEngine interface {
 	Name() string
+	// Batch は1回に計算する区画の数(モデルの形で決まる)。
+	Batch() int
 	Tick(in []byte) ([]byte, error)
 }
 
@@ -26,11 +26,13 @@ type Server struct {
 
 // NewServer はサーバーを作る。npu が nil なら CPU 版だけで動く。worldDir はワールドの保存先(空なら保存しない)。
 func NewServer(port int, worldDir string, npu TickEngine) *Server {
-	var e engine.Engine
+	var e lightnet.Engine
+	batch := 32
 	if npu != nil {
 		e = npu
+		batch = npu.Batch()
 	}
-	return &Server{s: server.New(server.Config{Port: port, Seed: 1, WorldDir: worldDir}, e)}
+	return &Server{s: server.New(server.Config{Port: port, Seed: 1, WorldDir: worldDir}, e, batch)}
 }
 
 func (m *Server) Start() error  { return m.s.Start() }
@@ -45,11 +47,6 @@ func (m *Server) Logs(after int64) string { return m.s.Logs.Since(after) }
 
 // SetMode は計算エンジン(useCPU)と比較モードの切り替え。
 func (m *Server) SetMode(useCPU, compare bool) { m.s.SetMode(useCPU, compare) }
-
-// WorldShape は "Y,Z,X"。
-func WorldShape() string {
-	return fmt.Sprintf("%d,%d,%d", world.SizeY, world.SizeZ, world.SizeX)
-}
 
 // LocalIPs は同じネットワークから接続するための IPv4 アドレス(カンマ区切り)。
 func LocalIPs() string {

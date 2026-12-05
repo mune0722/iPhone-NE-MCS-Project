@@ -20,6 +20,7 @@ func TestGenerateSaveLoad(t *testing.T) {
 	torch, _ := blockstate.ID("minecraft:torch", nil)
 	h := l.Height(5, 5)
 	l.Set(5, h+1, 5, uint16(torch))
+	settle(t, l)
 	c := l.Column(0, 0)
 	s := c.Sections[(h+1+64)>>4]
 	if _, b := s.Light(5, h+1, 5); b != 14 {

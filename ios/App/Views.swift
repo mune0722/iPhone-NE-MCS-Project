@@ -166,7 +166,7 @@ struct DashboardView: View {
                     Metric(label: "計算セル", value: compact(s.cells_per_sec), unit: "/秒")
                 }
             }
-            Row(label: "1 tick のセル数", value: "\(s.cells)(\(m.shape.map(String.init).joined(separator: "×")))")
+            Row(label: "1 バッチの形", value: m.shape.map(String.init).joined(separator: "×"))
             Row(label: "エンジン最大", value: "\(fmt(s.engine_ms_max, 2))ms")
             Row(label: "tick", value: "\(s.tick)")
         }
@@ -245,13 +245,15 @@ struct DashboardView: View {
 
     private var worldCard: some View {
         let s = m.stats
-        return Card(title: "ワールド(NE が計算した結果)") {
-            Row(label: "点灯しているランプ", value: "\(s.lit_lamps)")
-            Row(label: "信号の入ったダスト", value: "\(s.powered_dust)")
-            Row(label: "水のセル", value: "\(s.water_cells)")
-            Row(label: "経路の距離場(プレイヤーから 32 ブロック)", value: "\(s.path_cells)")
-            Row(label: "変化したブロック", value: "\(fmt(s.changes_per_sec, 0))/秒")
+        return Card(title: "ワールドと光(区画バッチ)") {
+            Row(label: "メモリにあるチャンク", value: "\(s.loaded_chunks)")
+            Row(label: "生成 / 保存から読み込み", value: "\(s.generated_chunks) / \(s.read_chunks)")
+            Row(label: "送ったチャンク", value: "\(s.chunks_sent)(1個 \(fmt(s.chunk_ms, 2))ms)")
+            Row(label: "この tick に光を計算した区画", value: "\(s.light_sections)(\(s.light_batches) バッチ × \(s.light_batch_size))")
+            Row(label: "光の計算待ちの区画", value: "\(s.light_pending)", tint: s.light_pending > 0 ? Theme.warn : .primary)
             Row(label: "プレイヤーの編集", value: "\(s.edits_total) 回")
+            Text("16×16×16 の区画にふち1ブロックを付けた 18×18×18 を、まとめて1回の NE 呼び出しで計算しています。")
+                .font(.caption2).foregroundStyle(.tertiary)
         }
     }
 
@@ -353,7 +355,7 @@ struct InfoView: View {
                             .font(.subheadline)
                     }
                     Card(title: "Neural Engine がやっていること") {
-                        Text("ワールドを \(m.shape.map(String.init).joined(separator: "×")) のテンソルとして持ち、1 tick ごとに 1 回だけ Core ML のモデルを呼び出して、光(ブロック・空)、レッドストーンとランプ、水の流れ、作物の成長、プレイヤーへの経路の距離場をまとめて計算しています。通信やプレイヤーの操作は Go 製のサーバーが担当します。")
+                        Text("変化があった 16×16×16 の区画に、周り1ブロックのふちを付けて、\(m.shape.first ?? 32) 個ずつまとめて Core ML のモデルで光(ブロックの光・空の光)を計算しています。区画の境目を越える光は、次の tick で隣の区画に伝わります。計算に使う値(発光・減衰・空の光を通すか)はバニラ 26.3 のものです。")
                             .font(.subheadline)
                     }
                     Card(title: "コマンド(ゲーム内)") {
