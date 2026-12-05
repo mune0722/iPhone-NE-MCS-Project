@@ -408,6 +408,14 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 	item := itemNames[p.inv[36+p.held].id]
 	name := strings.TrimPrefix(item, "minecraft:")
 	cur0 := s.level.Get(x, y, z)
+	// ブロックを使う(useWithoutItem):しゃがんで何か持っているとき以外
+	if !(p.sneak && !p.inv[36+p.held].empty()) {
+		switch stateName(cur0) {
+		case "crafting_table":
+			p.openCraftingTable()
+			return
+		}
+	}
 	if strings.HasSuffix(name, "_hoe") { // クワで耕す
 		if b := stateName(cur0); b == "grass_block" || b == "dirt" || b == "dirt_path" {
 			s.level.Set(x, y, z, uint16(stFarm))

@@ -1,0 +1,52 @@
+"""アイテムの性質・アイテムタグ・作業台のレシピをバニラのデータから埋め込み用にまとめる。
+
+  python3 tools/gen_items.py /home/claude/vanilla server/internal/item/items.json.gz
+入力: <v>/gen/reports/minecraft/components/item/*.json、<v>/gen-data/data/minecraft/{tags/item,recipe}
+"""
+import gzip, json, os, sys
+
+root, out = sys.argv[1], sys.argv[2]
+comp = os.path.join(root, 'gen/reports/minecraft/components/item')
+data = os.path.join(root, 'gen-data/data/minecraft')
+
+items = {}
+for f in sorted(os.listdir(comp)):
+    c = json.load(open(os.path.join(comp, f)))['components']
+    e = {'max': c.get('minecraft:max_stack_size', 64)}
+    if 'minecraft:equippable' in c:
+        e['slot'] = c['minecraft:equippable']['slot']
+    if 'minecraft:max_damage' in c:
+        e['dmg'] = c['minecraft:max_damage']
+    items['minecraft:' + f[:-5]] = e
+
+tagdir = os.path.join(data, 'tags/item')
+def load_tag(name, seen=()):
+    vals = json.load(open(os.path.join(tagdir, name.split(':', 1)[1] + '.json')))['values']
+    res = []
+    for v in vals:
+        if isinstance(v, dict):
+            v = v['id']
+        if v.startswith('#'):
+            if v not in seen:
+                res += load_tag(v[1:], seen + (v,))
+        else:
+            res.append(v)
+    return res
+tags = {}
+for r, _, fs in os.walk(tagdir):
+    for f in fs:
+        n = 'minecraft:' + os.path.relpath(os.path.join(r, f), tagdir)[:-5].replace(os.sep, '/')
+        tags[n] = sorted(set(load_tag(n)))
+
+recipes = []
+rdir = os.path.join(data, 'recipe')
+for f in sorted(os.listdir(rdir)):
+    if not f.endswith('.json'):
+        continue
+    d = json.load(open(os.path.join(rdir, f)))
+    if d['type'] in ('minecraft:crafting_shaped', 'minecraft:crafting_shapeless', 'minecraft:crafting_transmute'):
+        d['id'] = 'minecraft:' + f[:-5]
+        recipes.append(d)
+with gzip.GzipFile(out, 'wb', mtime=0) as g:
+    g.write(json.dumps({'items': items, 'tags': tags, 'recipes': recipes}, sort_keys=True, separators=(',', ':')).encode())
+print(len(items), 'items', len(tags), 'tags', len(recipes), 'recipes')

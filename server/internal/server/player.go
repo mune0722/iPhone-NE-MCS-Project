@@ -25,6 +25,8 @@ type Player struct {
 	yaw, pitch float32
 	sneak      bool
 	onGround   bool
+	menu       *menu  // 開いている画面
+	carried    stack  // カーソルで持っているアイテム
 	digging    bool   // 採掘中(サバイバル)
 	digPos     [3]int // 採掘中のブロック
 	digStart   int64  // 採掘を始めた tick
@@ -251,6 +253,20 @@ func (p *Player) readLoop() {
 			if slot >= 0 && slot < 9 {
 				s.enqueue(func() { p.held = slot })
 			}
+		case pContainerClick:
+			cid := r.VarInt()
+			r.VarInt() // stateId(クライアントの予想。こちらは毎回すべて送り直す)
+			slot := int(r.I16())
+			button := int(int8(r.U8()))
+			kind := int(r.VarInt())
+			s.enqueue(func() { p.handleClick(cid, slot, button, kind) })
+		case pContainerClose:
+			cid := r.VarInt()
+			s.enqueue(func() {
+				if cid == p.cur().id {
+					p.closeMenu(true)
+				}
+			})
 		case proto.SPCreativeSlot:
 			slot := int(r.I16())
 			count := r.VarInt()
@@ -259,7 +275,13 @@ func (p *Player) readLoop() {
 				item = r.VarInt()
 			}
 			if slot >= 0 && slot < 46 {
-				s.enqueue(func() { p.setSlot(slot, item, count) })
+				s.enqueue(func() {
+					p.setSlot(slot, item, count)
+					if slot >= 1 && slot <= 4 && !p.cur().table {
+						p.updateResult()
+						p.sendInventory()
+					}
+				})
 			}
 		case proto.SPChatMessage:
 			msg := r.String()
