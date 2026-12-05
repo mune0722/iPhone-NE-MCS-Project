@@ -20,7 +20,28 @@ CPU は通信とモデルの呼び出しだけを担当し、ワールドの計�
 使う演算は slice / concat / max / relu / 四則演算 / 1x1 conv だけ。if 文はマスクの掛け算に置き換え、比較演算も使わない。
 入出力はすべて 0〜255 の整数(uint8)なので、fp16 でも誤差が出ない。
 
-## 使い方(Mac 不要)
+## iPhone に入れる(Mac 不要)
+
+1. GitHub の Actions →「iOS アプリ(未署名 IPA)」の最新の実行を開き、`NEServer-ipa` をダウンロードして解凍する
+2. Windows の [Sideloadly](https://sideloadly.io/) に `NEServer.ipa` をドラッグし、自分の Apple ID で署名して iPhone に入れる
+3. iPhone の 設定 → 一般 → VPN とデバイス管理 で自分の Apple ID を信頼する
+4. アプリで「起動」→ 表示された `IP:25565` に、同じネットワークの PC の Minecraft Java 版 1.21.4 から接続する
+
+無料の Apple ID の場合、7日ごとに Sideloadly で入れ直しが必要です。
+
+## 構成
+
+| 場所 | 中身 |
+|---|---|
+| `npumc/` | tick モデル(PyTorch → Core ML)と答え合わせ用の参照実装 |
+| `server/` | Go 製のサーバー本体(プロトコル 769)。`internal/engine` に CPU 版エンジン |
+| `server/mobile/` | iOS から呼ぶ入口(gomobile)。Swift が `TickEngine` を実装して Core ML で計算 |
+| `ios/` | SwiftUI のアプリ(ダッシュボード・ログ) |
+| `tools/bot_test.js` | mineflayer のボットで接続・ブロック操作・チャットを確認 |
+
+PC で確認するとき: `cd server && go run ./cmd/mcs`(CPU 版エンジンで起動)
+
+## モデルの作り方(Mac 不要)
 
 ```
 pip install -r requirements.txt
@@ -37,7 +58,7 @@ python -m tools.export_coreml        # build/Tick_64x48x48.mlpackage を作る
 
 ## 進め方
 
-1. テンソル版の tick モデル + 答え合わせ ← 今ここ
-2. iPhone 実機で NPU / GPU / CPU の速度を比較(GitHub Actions の macOS でビルドして Sideloadly で入れる)
-3. go-mc で書いた最小限の Java 版サーバーとつなぐ(同じネットワークの PC から接続)
+1. テンソル版の tick モデル + 答え合わせ ✅
+2. Go 製サーバー + iOS アプリ(NE / GPU / CPU の切り替えと比較)✅
+3. 簡略化している処理をバニラ準拠に置き換える ← 次
 4. エンティティ・アイテムなども NPU に移す
