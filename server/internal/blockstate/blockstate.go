@@ -215,3 +215,38 @@ func EdgeBlocked(lo, hi uint16, axis int) bool {
 
 // ShapeFree は、このブロック状態が形による遮りを持たない(どの面も空)なら true。
 func ShapeFree(s uint16) bool { return States[s].OccCls == [6]uint8{} }
+// Parse は "minecraft:oak_stairs[facing=north,half=top]" の形の文字列を状態の番号にする。
+// "minecraft:" を省いてもよい。足りないプロパティは既定の値。
+func Parse(s string) (int32, bool) {
+	name, rest, _ := strings.Cut(s, "[")
+	if !strings.Contains(name, ":") {
+		name = "minecraft:" + name
+	}
+	var props map[string]string
+	rest = strings.TrimSuffix(rest, "]")
+	if rest != "" {
+		props = map[string]string{}
+		for _, kv := range strings.Split(rest, ",") {
+			k, v, _ := strings.Cut(kv, "=")
+			props[k] = v
+		}
+	}
+	return ID(name, props)
+}
+
+// Format は状態を Parse できる文字列にする(プロパティは名前順)。
+func Format(id int32) string {
+	s := &States[id]
+	if len(s.Props) == 0 {
+		return s.Block
+	}
+	ks := make([]string, 0, len(s.Props))
+	for k := range s.Props {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	for i, k := range ks {
+		ks[i] = k + "=" + s.Props[k]
+	}
+	return s.Block + "[" + strings.Join(ks, ",") + "]"
+}
