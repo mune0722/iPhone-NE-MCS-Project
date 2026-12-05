@@ -297,7 +297,7 @@ func (l *Level) release(w *genWorker) {
 	}
 }
 
-// generate はバニラ準拠の noise 段階・地表の段階とバイオームまで。洞窟の彫り・地物はまだ。
+// generate はバニラ準拠の noise 段階・地表・洞窟と峡谷の彫りとバイオームまで。地物・構造物はまだ。
 func (w *genWorker) generate(cx, cz int) *chunk.Column {
 	c := chunk.New(cx, cz)
 	bs := w.gen.Biomes(cx, cz)
@@ -308,7 +308,7 @@ func (w *genWorker) generate(cx, cz int) *chunk.Column {
 		}
 		c.Biomes[si] = b
 	}
-	sf := w.gen.Surface(int32(cx), int32(cz))
+	sf := w.gen.Carve(int32(cx), int32(cz))
 	for i, v := range sf.States {
 		if v == 0 {
 			continue
