@@ -47,7 +47,7 @@ struct DashboardView: View {
                 .padding(.bottom, 24)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("NE Server")
+            .navigationTitle("NE CraftServer")
         }
     }
 
