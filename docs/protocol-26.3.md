@@ -26,3 +26,9 @@
 `recipe_book_settings` → `recipe_book_add` → `player_position` → `server_data` → `player_info_update` × 2 → `initialize_border` →
 `set_time` → `set_default_spawn_position` → `game_event`(チャンク待ち開始)→ `ticking_state` → `ticking_step` →
 `set_chunk_cache_center` → `post_effects` → `container_set_content` →(以降チャンクのバッチ、エンティティなど)
+
+## 保存形式(Anvil)の 26.x での違い
+
+- 場所: `world/dimensions/minecraft/overworld/region/r.X.Z.mca`(1.21 までは `world/region/`)
+- ブロック状態のパレット: プロパティなしは名前の文字列だけ、ありは `{id, properties}`。
+  NBT のリストに違う型が混ざると、文字列は `{"": 名前}` に包まれる(1.21.5 から)。旧形式は `{Name, Properties}`
