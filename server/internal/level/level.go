@@ -61,6 +61,15 @@ func (l *Level) column(cx, cz int) *chunk.Column {
 	return c
 }
 
+// Adopt は作ってあるチャンクをそのまま入れる(答え合わせ用)。光は ComputeLight の値から計算し直す。
+func (l *Level) Adopt(c *chunk.Column) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	ComputeLight(c)
+	l.cols[[2]int{c.X, c.Z}] = c
+	l.markChunkDirty(c.X, c.Z)
+}
+
 // Peek はメモリにあるチャンクだけ返す(読み込み・生成はしない)。
 func (l *Level) Peek(cx, cz int) *chunk.Column {
 	l.mu.Lock()

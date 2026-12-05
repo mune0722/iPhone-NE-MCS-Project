@@ -69,3 +69,15 @@ func TestEdgeBlocked(t *testing.T) {
 		}
 	}
 }
+
+// 保存(NBT)ではプロパティが全部既定なら省略される。既定の状態はバニラの defaultBlockState。
+func TestDefaultState(t *testing.T) {
+	id, ok := ID("minecraft:oak_slab", nil)
+	if !ok || States[id].Props["type"] != "bottom" || States[id].Props["waterlogged"] != "false" {
+		t.Fatalf("ハーフブロックの既定 %v", States[id].Props)
+	}
+	id, _ = ID("minecraft:oak_stairs", nil)
+	if States[id].Props["half"] != "bottom" || States[id].Props["facing"] != "north" {
+		t.Fatalf("階段の既定 %v", States[id].Props)
+	}
+}

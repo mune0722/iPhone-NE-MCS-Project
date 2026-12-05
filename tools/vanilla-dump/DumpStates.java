@@ -63,6 +63,7 @@ public class DumpStates {
             JsonObject props = new JsonObject();
             for (var pr : st.getProperties()) props.addProperty(pr.getName(), st.getValue(pr).toString().toLowerCase());
             o.add("props", props);
+            o.addProperty("isDefault", st == b.defaultBlockState()); // ブロックの既定の状態か(保存では全部既定ならプロパティが省略される)
             o.addProperty("emit", st.getLightEmission());
             o.addProperty("damp", st.getLightDampening());
             o.addProperty("skyDown", st.propagatesSkylightDown());

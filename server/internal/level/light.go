@@ -14,6 +14,7 @@ func ComputeLight(c *chunk.Column) {
 	sky := make([]int8, n)
 	blk := make([]int8, n)
 	damp := make([]int8, n)
+	st := make([]uint16, n) // 状態(形による遮りの判定用)
 	idx := func(x, y, z int) int { return (y*16+z)*16 + x }
 	for y := 0; y < H; y++ {
 		for z := 0; z < 16; z++ {
@@ -24,6 +25,7 @@ func ComputeLight(c *chunk.Column) {
 				if d < 1 {
 					d = 1
 				}
+				st[i] = c.Get(x, y+chunk.MinY, z)
 				damp[i] = int8(d)
 				blk[i] = int8(s.Emit)
 			}
@@ -33,21 +35,25 @@ func ComputeLight(c *chunk.Column) {
 	for z := 0; z < 16; z++ {
 		for x := 0; x < 16; x++ {
 			lv := int8(15)
+			var above uint16 // 1 つ上のセルの状態(いちばん上の上は空気)
 			for y := H - 1; y >= 0; y-- {
 				// 区画バッチ方式と同じ規則: 減らずに落ちるのは 15 のときだけ(本当の値以下になるように)
 				v := c.Get(x, y+chunk.MinY, z)
-				if lv < 15 || skyDownOf[v] == 0 {
+				if blockstate.EdgeBlocked(v, above, 1) {
+					lv = 0 // 上との間が形で塞がれている
+				} else if lv < 15 || skyDownOf[v] == 0 {
 					lv -= int8(attenOf[v])
 					if lv < 0 {
 						lv = 0
 					}
 				}
+				above = v
 				sky[idx(x, y, z)] = lv
 			}
 		}
 	}
-	spread(sky, damp, idx)
-	spread(blk, damp, idx)
+	spread(sky, damp, st, idx)
+	spread(blk, damp, st, idx)
 	for si, s := range c.Sections {
 		if s == nil {
 			continue
@@ -65,7 +71,7 @@ func ComputeLight(c *chunk.Column) {
 }
 
 // spread はバケツ式の幅優先で光を周りに広げる(チャンクの中だけ)。
-func spread(lv, damp []int8, idx func(x, y, z int) int) {
+func spread(lv, damp []int8, st []uint16, idx func(x, y, z int) int) {
 	var buckets [16][]int32
 	for i, v := range lv {
 		if v > 1 {
@@ -85,6 +91,19 @@ func spread(lv, damp []int8, idx func(x, y, z int) int) {
 					continue
 				}
 				j := idx(nx, ny, nz)
+				ax, lo, hi := 0, i, j // 形による遮り: 軸の負の側のセルが lo
+				switch {
+				case d[1] != 0:
+					ax = 1
+				case d[2] != 0:
+					ax = 2
+				}
+				if d[ax] < 0 {
+					lo, hi = j, i
+				}
+				if blockstate.EdgeBlocked(st[lo], st[hi], ax) {
+					continue
+				}
 				v := level - damp[j]
 				if v > lv[j] {
 					lv[j] = v

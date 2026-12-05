@@ -29,6 +29,7 @@ type Fluid struct {
 type State struct {
 	ID            int32             `json:"id"`
 	Block         string            `json:"block"`
+	IsDefault     bool              `json:"isDefault"` // ブロックの既定の状態
 	Props         map[string]string `json:"props"`
 	Emit          int               `json:"emit"`
 	Damp          int               `json:"damp"`
@@ -106,6 +107,9 @@ func init() {
 			Blocks[s.Block] = b
 		}
 		b.MaxID = s.ID
+		if s.IsDefault {
+			b.Default = s.ID
+		}
 		byKey[key(s.Block, s.Props)] = s.ID
 	}
 }
