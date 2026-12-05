@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/data"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
 )
 
@@ -131,9 +131,9 @@ func TestVanillaParity(t *testing.T) {
 			key := fs[1] + " " + fs[2]
 			nn, ok := normals[key]
 			if !ok {
-				b, err := os.ReadFile(filepath.Join("testdata/noise", fs[1]+".json"))
-				if err != nil {
-					t.Fatal(err)
+				b, ok := data.Get("noise/" + fs[1])
+				if !ok {
+					t.Fatal("no noise", fs[1])
 				}
 				var p Params
 				if err := json.Unmarshal(b, &p); err != nil {
