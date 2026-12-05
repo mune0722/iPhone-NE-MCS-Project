@@ -75,3 +75,8 @@
 | 時点 | 割合(目安) | メモ |
 |---|---|---|
 | 2026-12-05 | 約 3% | 固定ワールド、14種類のブロック、光・ダスト・ランプ・水・小麦(簡略版) |
+
+## 将来
+
+- [ ] Android の NPU 対応(Pixel の Tensor、Galaxy S23 の Snapdragon / Hexagon など)。Go のサーバーはそのまま使い、tick のエンジンだけ端末の NPU 向けに差し替える。モデルは同じ PyTorch から変換する
+- [ ] App Store での公開(アプリ名は NE CraftServer。名前に Minecraft を使わない、バニラ由来のデータの持ち方を整理する)
