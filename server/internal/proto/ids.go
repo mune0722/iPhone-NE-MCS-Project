@@ -35,6 +35,8 @@ var (
 // プレイ(サーバー → クライアント)
 var (
 	PSpawnEntity      = cb("play", "add_entity")
+	PDisguisedChat    = cb("play", "disguised_chat")
+	PEntityEvent      = cb("play", "entity_event")
 	PAckDigging       = cb("play", "block_changed_ack")
 	PBlockChange      = cb("play", "block_update")
 	PChunkBatchDone   = cb("play", "chunk_batch_finished")

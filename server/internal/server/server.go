@@ -42,6 +42,10 @@ type Config struct {
 	WorldDir string
 	// ViewDistance は送るチャンクの半径(既定 8)
 	ViewDistance int
+	// OpLevel は /op で付ける権限レベル(server.properties の op-permission-level。既定 4、0 は 4 と扱う)
+	OpLevel int
+	// OpsFile は OP の一覧(バニラと同じ ops.json の形。既定 "ops.json")
+	OpsFile string
 }
 
 type Server struct {
@@ -71,6 +75,7 @@ type Server struct {
 	snap       Stats
 	engineName string
 	lastLight  level.LightStats
+	ops        []opEntry
 }
 
 // New はサーバーを作る。main は光の計算エンジン(nil なら CPU 版)、batch はその1回あたりの区画数。
@@ -80,6 +85,12 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	}
 	if cfg.ViewDistance == 0 {
 		cfg.ViewDistance = 8
+	}
+	if cfg.OpLevel == 0 {
+		cfg.OpLevel = 4
+	}
+	if cfg.OpsFile == "" {
+		cfg.OpsFile = "ops.json"
 	}
 	if cfg.MOTD == "" {
 		cfg.MOTD = "iPhone Neural Engine Server"
@@ -109,6 +120,9 @@ func (s *Server) Start() error {
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", s.cfg.Port))
 	if err != nil {
 		return err
+	}
+	if err := s.loadOps(); err != nil {
+		s.Logs.Err("ops.json を読めません: %v", err)
 	}
 	s.ln = ln
 	s.quit = make(chan struct{})

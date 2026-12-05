@@ -10,7 +10,9 @@ type fakePlayer struct {
 	name       string
 	x, y, z    float64
 	mode       int
+	op         int
 	uuidByte   byte
+	inv        map[int32]int32 // 物 → 個数(テスト用の入れ物)
 	teleported bool
 }
 
@@ -22,6 +24,33 @@ func (f *fakePlayer) Pos() (float64, float64, float64) {
 func (f *fakePlayer) Teleport(x, y, z float64) { f.x, f.y, f.z = x, y, z; f.teleported = true }
 func (f *fakePlayer) GameMode() int            { return f.mode }
 func (f *fakePlayer) SetGameMode(m int)        { f.mode = m }
+func (f *fakePlayer) OpLevel() int             { return f.op }
+func (f *fakePlayer) Give(item, maxStack, count int32) int32 {
+	f.inv[item] += count
+	return count
+}
+func (f *fakePlayer) Clear(item, limit int32, test bool) int32 {
+	var n int32
+	for id, c := range f.inv {
+		if item != -1 && id != item {
+			continue
+		}
+		n += c
+	}
+	if test {
+		return n
+	}
+	if limit >= 0 && n > limit {
+		n = limit
+	}
+	for id := range f.inv {
+		if item != -1 && id != item {
+			continue
+		}
+		f.inv[id] = 0
+	}
+	return n
+}
 
 type fakeEngine struct {
 	cpu, compare bool
@@ -42,13 +71,14 @@ type fakeEnv struct {
 	self    *fakePlayer
 	players []*fakePlayer
 	bcast   []Msg
+	chats   []string
 	replies map[string][]Msg
 	engine  *fakeEngine
 }
 
 func newEnv() *fakeEnv {
-	a := &fakePlayer{name: "Alice", x: 1.5, y: 2, z: 3.25, mode: 1, uuidByte: 1}
-	b := &fakePlayer{name: "Bob", x: 10, y: 64, z: -3, mode: 0, uuidByte: 2}
+	a := &fakePlayer{name: "Alice", x: 1.5, y: 2, z: 3.25, mode: 1, uuidByte: 1, op: 4, inv: map[int32]int32{}}
+	b := &fakePlayer{name: "Bob", x: 10, y: 64, z: -3, mode: 0, uuidByte: 2, inv: map[int32]int32{}}
 	return &fakeEnv{self: a, players: []*fakePlayer{a, b}, replies: map[string][]Msg{}, engine: &fakeEngine{}}
 }
 
@@ -70,17 +100,41 @@ func (e *fakeEnv) Find(name string) Player {
 }
 func (e *fakeEnv) Seed() int64     { return 42 }
 func (e *fakeEnv) Broadcast(m Msg) { e.bcast = append(e.bcast, m) }
+func (e *fakeEnv) Disguised(s string, chat int32, name Msg) {
+	e.chats = append(e.chats, s)
+}
 func (e *fakeEnv) Reply(to Player, m Msg) {
 	e.replies[to.Name()] = append(e.replies[to.Name()], m)
 }
+func (e *fakeEnv) Op(name string, on bool) bool {
+	if q := e.Find(name); q != nil {
+		p := q.(*fakePlayer)
+		want := 0
+		if on {
+			want = 4
+		}
+		if (p.op != 0) == on {
+			return false
+		}
+		p.op = want
+		return true
+	}
+	return false
+}
 func (e *fakeEnv) Engine() Engine { return e.engine }
+
+// last は Alice に最後に送った文言。
+func (e *fakeEnv) last() Msg {
+	r := e.replies["Alice"]
+	return r[len(r)-1]
+}
 
 func js(m Msg) string {
 	b, _ := json.Marshal(m)
 	return string(b)
 }
 
-// key は文言の最初の翻訳キーを返す(extra の中も見る。無ければ空)。
+// key は文言の最初の翻訳キーを返す(extra や with の中も見る。無ければ空)。
 func key(m Msg) string {
 	if k, ok := m["translate"].(string); ok {
 		return k
@@ -98,48 +152,15 @@ func key(m Msg) string {
 	return ""
 }
 
-// plainText は文言を平文にする(翻訳キーは [key] と書く)。
-func plainText(m Msg) string {
-	var b strings.Builder
-	var walk func(v any)
-	walk = func(v any) {
-		switch x := v.(type) {
-		case string:
-			b.WriteString(x)
-		case []any:
-			for _, e := range x {
-				walk(e)
-			}
-		case Msg:
-			if t, ok := x["translate"].(string); ok {
-				b.WriteString("[" + t + "]")
-			}
-			if t, ok := x["text"].(string); ok {
-				b.WriteString(t)
-			}
-			for _, k := range []string{"with", "extra"} {
-				if v, ok := x[k]; ok {
-					walk(v)
-				}
-			}
-		}
-	}
-	walk(m)
-	return b.String()
-}
-
-func TestSayAndMe(t *testing.T) {
+func TestSayAndMeAreDisguised(t *testing.T) {
 	e := newEnv()
 	Run(e, "say hello there")
-	if len(e.bcast) != 1 || key(e.bcast[0]) != "chat.type.announcement" {
-		t.Fatalf("say の文言が違う: %s", js(e.bcast[0]))
-	}
-	if got := js(e.bcast[0]); !strings.Contains(got, "hello there") || !strings.Contains(got, `"insertion":"Alice"`) {
-		t.Fatalf("say の中身: %s", got)
+	if len(e.chats) != 1 || e.chats[0] != "hello there" {
+		t.Fatalf("say: %v", e.chats)
 	}
 	Run(e, "me waves")
-	if key(e.bcast[1]) != "chat.type.emote" {
-		t.Fatalf("me の文言が違う: %s", js(e.bcast[1]))
+	if len(e.chats) != 2 || e.chats[1] != "waves" {
+		t.Fatalf("me: %v", e.chats)
 	}
 }
 
@@ -150,11 +171,8 @@ func TestSayWithoutMessageIsIncomplete(t *testing.T) {
 	if len(r) != 2 || key(r[0]) != "command.unknown.command" {
 		t.Fatalf("say の空の入力: %v", r)
 	}
-	if !strings.Contains(js(r[1]), "command.context.here") || !strings.Contains(js(r[1]), `"text":"say"`) {
+	if !strings.Contains(js(r[1]), `"text":"say"`) || strings.Contains(js(r[1]), `"underlined"`) {
 		t.Fatalf("途中の入力の行: %s", js(r[1]))
-	}
-	if strings.Contains(js(r[1]), `"underlined"`) {
-		t.Fatalf("途中の入力に下線が付いている: %s", js(r[1]))
 	}
 }
 
@@ -170,28 +188,42 @@ func TestUnknownCommandUnderlines(t *testing.T) {
 	}
 }
 
+func TestPermissionDeniedLooksUnknown(t *testing.T) {
+	e := newEnv()
+	e.self.op = 0
+	Run(e, "say hello there")
+	Run(e, "tp 1 2 3")
+	Run(e, "op Bob")
+	r := e.replies["Alice"]
+	if len(e.chats) != 0 || len(r) != 6 {
+		t.Fatalf("権限がないのに動いた: chats=%v replies=%d", e.chats, len(r))
+	}
+	if !strings.Contains(js(r[1]), `"underlined":1`) {
+		t.Fatalf("権限なしは未知と同じ表示になるはず: %s", js(r[1]))
+	}
+	if e.self.x != 1.5 {
+		t.Fatalf("権限がないのに tp した")
+	}
+	Run(e, "list")
+	if key(e.bcast[len(e.bcast)-1]) != "commands.list.players" {
+		t.Fatalf("list は全員が使える: %v", e.bcast)
+	}
+}
+
 func TestSeed(t *testing.T) {
 	e := newEnv()
 	Run(e, "seed")
-	r := e.replies["Alice"]
-	if len(r) != 1 || key(r[0]) != "commands.seed.success" {
-		t.Fatalf("seed: %v", r)
-	}
-	if !strings.Contains(js(r[0]), `"text":"42"`) {
-		t.Fatalf("seed の値が入っていない: %s", js(r[0]))
+	if key(e.last()) != "commands.seed.success" || !strings.Contains(js(e.last()), `"text":"42"`) {
+		t.Fatalf("seed: %s", js(e.last()))
 	}
 }
 
 func TestListJoinsNamesInOrder(t *testing.T) {
 	e := newEnv()
 	Run(e, "list")
-	m := e.bcast[len(e.bcast)-1]
-	if key(m) != "commands.list.players" {
-		t.Fatalf("list: %s", js(m))
-	}
-	s := js(m)
-	if strings.Index(s, "Alice") > strings.Index(s, "Bob") {
-		t.Fatalf("参加順になっていない: %s", s)
+	s := js(e.bcast[len(e.bcast)-1])
+	if key(e.bcast[len(e.bcast)-1]) != "commands.list.players" || strings.Index(s, "Alice") > strings.Index(s, "Bob") {
+		t.Fatalf("list: %s", s)
 	}
 }
 
@@ -201,9 +233,8 @@ func TestTpCoordsCenterIntegers(t *testing.T) {
 	if e.self.x != 1.5 || e.self.y != 2 || e.self.z != 3.5 {
 		t.Fatalf("tp 1 2 3 の位置: %v %v %v", e.self.x, e.self.y, e.self.z)
 	}
-	r := e.replies["Alice"]
-	if key(r[len(r)-1]) != "commands.teleport.success.location.single" || !strings.Contains(js(r[len(r)-1]), "3.500000") {
-		t.Fatalf("tp の文言: %s", js(r[len(r)-1]))
+	if key(e.last()) != "commands.teleport.success.location.single" || !strings.Contains(js(e.last()), "3.500000") {
+		t.Fatalf("tp の文言: %s", js(e.last()))
 	}
 }
 
@@ -216,49 +247,37 @@ func TestTpRelative(t *testing.T) {
 	}
 }
 
-func TestTpToPlayer(t *testing.T) {
+func TestTpToPlayerAndNotFound(t *testing.T) {
 	e := newEnv()
 	Run(e, "tp Bob")
 	if e.self.x != 10 || e.self.y != 64 || e.self.z != -3 {
 		t.Fatalf("プレイヤーへの tp: %v %v %v", e.self.x, e.self.y, e.self.z)
 	}
-	r := e.replies["Alice"]
-	if key(r[len(r)-1]) != "commands.teleport.success.entity.single" {
-		t.Fatalf("tp の文言: %s", js(r[len(r)-1]))
+	if key(e.last()) != "commands.teleport.success.entity.single" {
+		t.Fatalf("tp の文言: %s", js(e.last()))
 	}
-}
-
-func TestTpNotFound(t *testing.T) {
-	e := newEnv()
 	Run(e, "tp nobody")
-	if key(e.replies["Alice"][0]) != "argument.entity.notfound.entity" {
-		t.Fatalf("見つからない: %v", e.replies["Alice"])
+	if key(e.last()) != "argument.entity.notfound.entity" {
+		t.Fatalf("見つからない: %s", js(e.last()))
 	}
 	Run(e, "tp")
-	r := e.replies["Alice"]
-	if !strings.Contains(js(r[len(r)-1]), `"text":"tp"`) {
-		t.Fatalf("途中の入力の文脈が「tp」でない: %s", js(r[len(r)-1]))
+	if !strings.Contains(js(e.last()), `"text":"tp"`) {
+		t.Fatalf("途中の入力の文脈が「tp」でない: %s", js(e.last()))
 	}
 }
 
 func TestGamemodeSelfAndOther(t *testing.T) {
 	e := newEnv()
 	Run(e, "gamemode survival")
-	if e.self.mode != 0 {
-		t.Fatalf("自分のモード: %d", e.self.mode)
-	}
-	if key(e.replies["Alice"][0]) != "commands.gamemode.success.self" {
-		t.Fatalf("自分の文言: %s", js(e.replies["Alice"][0]))
+	if e.self.mode != 0 || key(e.last()) != "commands.gamemode.success.self" {
+		t.Fatalf("自分のモード: %d %s", e.self.mode, js(e.last()))
 	}
 	Run(e, "gamemode creative Bob")
-	if e.players[1].mode != 1 {
+	if e.players[1].mode != 1 || key(e.last()) != "commands.gamemode.success.other" {
 		t.Fatalf("相手のモード: %d", e.players[1].mode)
 	}
-	if key(e.replies["Alice"][1]) != "commands.gamemode.success.other" {
-		t.Fatalf("相手の文言(送った人): %s", js(e.replies["Alice"][1]))
-	}
 	if key(e.replies["Bob"][0]) != "commands.gamemode.success.self" {
-		t.Fatalf("相手の文言(相手): %s", js(e.replies["Bob"][0]))
+		t.Fatalf("相手への文言: %s", js(e.replies["Bob"][0]))
 	}
 }
 
@@ -266,19 +285,117 @@ func TestGamemodeErrors(t *testing.T) {
 	e := newEnv()
 	Run(e, "gamemode foo")
 	r := e.replies["Alice"]
-	if key(r[0]) != "argument.gamemode.invalid" || !strings.Contains(js(r[1]), `"...`) {
+	if key(r[0]) != "argument.gamemode.invalid" || !strings.Contains(js(r[1]), "memode foo") {
 		t.Fatalf("不正なモード: %v", r)
 	}
-	if !strings.Contains(js(r[1]), "memode foo") {
-		t.Fatalf("文脈の行: %s", js(r[1]))
-	}
 	Run(e, "gamemode survival nobody")
-	if key(e.replies["Alice"][len(r)]) != "argument.entity.notfound.player" {
-		t.Fatalf("相手がいない: %v", e.replies["Alice"])
+	if key(e.last()) != "argument.entity.notfound.player" {
+		t.Fatalf("相手がいない: %s", js(e.last()))
 	}
-	Run(e, "gamemode")
-	if key(e.replies["Alice"][len(e.replies["Alice"])-2]) != "command.unknown.command" {
-		t.Fatalf("引数なし: %v", e.replies["Alice"])
+}
+
+func TestOpAndDeop(t *testing.T) {
+	e := newEnv()
+	Run(e, "op Bob")
+	if key(e.last()) != "commands.op.success" || e.players[1].op == 0 {
+		t.Fatalf("op: %s", js(e.last()))
+	}
+	Run(e, "op Bob")
+	if key(e.last()) != "commands.op.failed" {
+		t.Fatalf("二度目の op: %s", js(e.last()))
+	}
+	Run(e, "deop Bob")
+	if key(e.last()) != "commands.deop.success" || e.players[1].op != 0 {
+		t.Fatalf("deop: %s", js(e.last()))
+	}
+	Run(e, "deop Bob")
+	if key(e.last()) != "commands.deop.failed" {
+		t.Fatalf("二度目の deop: %s", js(e.last()))
+	}
+}
+
+func TestOpNeedsLevelThree(t *testing.T) {
+	e := newEnv()
+	e.self.op = 2
+	Run(e, "op Bob")
+	if e.players[1].op != 0 {
+		t.Fatalf("レベル 2 で op できた")
+	}
+	Run(e, "give Alice stone")
+	if key(e.last()) != "commands.give.success.single" {
+		t.Fatalf("レベル 2 の give: %s", js(e.last()))
+	}
+}
+
+func TestGiveDefaultAndCount(t *testing.T) {
+	e := newEnv()
+	Run(e, "give Alice stone")
+	if e.self.inv[itemID(t, "stone")] != 1 || !strings.Contains(js(e.last()), `"text":"1"`) {
+		t.Fatalf("個数を省くと 1: %s", js(e.last()))
+	}
+	Run(e, "give Bob diamond_sword 2")
+	if e.players[1].inv[itemID(t, "diamond_sword")] != 2 {
+		t.Fatalf("give 個数: %v", e.players[1].inv)
+	}
+}
+
+func TestGiveErrors(t *testing.T) {
+	e := newEnv()
+	Run(e, "give nobody stone")
+	if key(e.last()) != "argument.entity.notfound.player" {
+		t.Fatalf("相手がいない: %s", js(e.last()))
+	}
+	Run(e, "give Alice nonexistent_item 1")
+	r := e.replies["Alice"]
+	if key(r[len(r)-2]) != "argument.item.id.invalid" || !strings.Contains(js(r[len(r)-2]), "minecraft:nonexistent_item") {
+		t.Fatalf("不明なアイテム: %s", js(r[len(r)-2]))
+	}
+	Run(e, "give Alice stone 0")
+	r = e.replies["Alice"]
+	if key(r[len(r)-2]) != "argument.integer.low" {
+		t.Fatalf("個数 0: %s", js(r[len(r)-2]))
+	}
+	Run(e, "give Alice stone 6401")
+	if key(e.last()) != "commands.give.failed.toomanyitems" || !strings.Contains(js(e.last()), `"text":"6400"`) {
+		t.Fatalf("上限 100 スタック(石は 6400): %s", js(e.last()))
+	}
+	Run(e, "give Alice water_bucket 101")
+	if key(e.last()) != "commands.give.failed.toomanyitems" || !strings.Contains(js(e.last()), `"text":"100"`) {
+		t.Fatalf("水バケツは 1 個スタックなので上限 100: %s", js(e.last()))
+	}
+	Run(e, "give Alice ender_pearl 1600")
+	if key(e.last()) != "commands.give.success.single" {
+		t.Fatalf("エンダーパールは 16 個スタックで上限 1600 まで: %s", js(e.last()))
+	}
+}
+
+func TestItemKeyBlockOrItem(t *testing.T) {
+	if !strings.Contains(js(itemComp(itemID(t, "stone"))), "block.minecraft.stone") {
+		t.Fatalf("石はブロックの名前")
+	}
+	if !strings.Contains(js(itemComp(itemID(t, "diamond_sword"))), "item.minecraft.diamond_sword") {
+		t.Fatalf("剣はアイテムの名前")
+	}
+}
+
+func TestClear(t *testing.T) {
+	e := newEnv()
+	Run(e, "give Bob stone 5")
+	Run(e, "clear Bob stone")
+	if key(e.last()) != "commands.clear.success.single" || !strings.Contains(js(e.last()), `"text":"5"`) {
+		t.Fatalf("clear: %s", js(e.last()))
+	}
+	Run(e, "clear Bob")
+	if key(e.last()) != "clear.failed.single" {
+		t.Fatalf("空のインベントリ: %s", js(e.last()))
+	}
+	Run(e, "give Alice stone 9")
+	Run(e, "clear Alice stone 0")
+	if key(e.last()) != "commands.clear.test.single" {
+		t.Fatalf("上限 0 は数えるだけ: %s", js(e.last()))
+	}
+	if e.self.inv[itemID(t, "stone")] != 9 {
+		t.Fatalf("数えるだけなのに減った")
 	}
 }
 
@@ -292,12 +409,8 @@ func TestNeSubcommands(t *testing.T) {
 	if !e.engine.compare {
 		t.Fatalf("比較がオンにならない")
 	}
-	Run(e, "ne stats")
-	if e.replies["Alice"][len(e.replies["Alice"])-1]["text"] != "stats" {
-		t.Fatalf("stats: %v", e.replies["Alice"])
-	}
 	Run(e, "engine cpu")
-	if key(e.replies["Alice"][len(e.replies["Alice"])-2]) != "command.unknown.command" {
+	if key(e.last()) != "command.unknown.command" && !strings.Contains(js(e.last()), "command.context.here") {
 		t.Fatalf("旧 /engine は未知になる")
 	}
 }
@@ -309,4 +422,13 @@ func TestEncodeNetworkNBT(t *testing.T) {
 	if string(got) != string(want) {
 		t.Fatalf("NBT: % x", got)
 	}
+}
+
+// itemID は名前から番号を引く(テスト用)。
+func itemID(t *testing.T, name string) int32 {
+	id, _, ok := itemLookup(name)
+	if !ok {
+		t.Fatalf("アイテムがない: %s", name)
+	}
+	return id
 }

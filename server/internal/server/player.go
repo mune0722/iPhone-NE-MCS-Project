@@ -27,8 +27,9 @@ type Player struct {
 	moved      bool
 	joined     bool
 	held       int
-	gamemode   int // 0 サバイバル / 1 クリエイティブ / 2 アドベンチャー / 3 スペクテイター
-	hotbar     [9]int32
+	gamemode   int       // 0 サバイバル / 1 クリエイティブ / 2 アドベンチャー / 3 スペクテイター
+	inv        [46]stack // インベントリ(窓 0 の番号どおり)
+	opLevel    int       // 権限レベル(0〜4)
 	tpID       int32
 
 	// 送ったチャンクと、これから送るチャンク
@@ -47,13 +48,13 @@ type Player struct {
 }
 
 func newPlayer(s *Server, c net.Conn, r *bufio.Reader, name string, uuid [16]byte) *Player {
-	return &Player{
+	p := &Player{
 		s: s, conn: c, r: r, name: name, uuid: uuid, gamemode: 1,
 		out: make(chan []byte, 8192), closed: make(chan struct{}),
-		hotbar: [9]int32{itemID("stone"), itemID("oak_planks"), itemID("glass"), itemID("torch"),
-			itemID("redstone"), itemID("redstone_block"), itemID("redstone_lamp"), itemID("oak_stairs"), itemID("water_bucket")},
 		chunks: map[[2]int]bool{},
 	}
+	p.initInventory()
+	return p
 }
 
 func (p *Player) writeNow(b []byte) { p.conn.Write(b) }
@@ -172,17 +173,8 @@ func (p *Player) sendInventory() {
 	pk.VarInt(0)
 	pk.VarInt(0)
 	pk.VarInt(46)
-	extra := map[int]int32{9: itemID("glowstone"), 10: itemID("oak_leaves"), 11: itemID("grass_block"), 12: itemID("diamond_hoe"),
-		13: itemID("oak_log"), 14: itemID("cobblestone"), 15: itemID("sand"), 16: itemID("lava_bucket"), 17: itemID("white_wool")}
 	for slot := 0; slot < 46; slot++ {
-		switch {
-		case slot >= 36 && slot <= 44:
-			writeSlot(pk, p.hotbar[slot-36], 1)
-		case extra[slot] != 0:
-			writeSlot(pk, extra[slot], 1)
-		default:
-			writeSlot(pk, 0, 0)
-		}
+		writeSlot(pk, p.inv[slot].id, p.inv[slot].n)
 	}
 	writeSlot(pk, 0, 0)
 	p.send(pk.Frame())
@@ -263,8 +255,8 @@ func (p *Player) readLoop() {
 			if count > 0 {
 				item = r.VarInt()
 			}
-			if slot >= 36 && slot <= 44 {
-				s.enqueue(func() { p.hotbar[slot-36] = item })
+			if slot >= 0 && slot < 46 {
+				s.enqueue(func() { p.setSlot(slot, item, count) })
 			}
 		case proto.SPChatMessage:
 			msg := r.String()

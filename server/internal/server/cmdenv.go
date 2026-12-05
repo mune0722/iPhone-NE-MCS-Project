@@ -51,6 +51,27 @@ func (e cmdEnv) Reply(to command.Player, m command.Msg) {
 	to.(cmdPlayer).p.send(systemChat(m))
 }
 
+// Disguised は発言として送る(バニラの disguised_chat と同じ形: 本文、チャットの種類、発言者の名前、送り先なし)。
+func (e cmdEnv) Disguised(text string, chat int32, name command.Msg) {
+	pk := proto.NewPacket(proto.PDisguisedChat)
+	pk.TextNBT(text)
+	pk.VarInt(chat)
+	pk.Write(command.Encode(name))
+	pk.Bool(false)
+	e.s.broadcast(pk.Frame())
+}
+
+// Op は名前の OP を付ける(on)か外す。
+func (e cmdEnv) Op(name string, on bool) bool {
+	u := offlineUUID(name)
+	for _, p := range e.s.players {
+		if p.joined && p.name == name {
+			u = p.uuid
+		}
+	}
+	return e.s.setOp(name, u, on)
+}
+
 func (e cmdEnv) Engine() command.Engine { return cmdEngine{e.s} }
 
 func systemChat(m command.Msg) []byte {
@@ -69,6 +90,15 @@ func (c cmdPlayer) Pos() (float64, float64, float64) {
 	return c.p.x, c.p.y, c.p.z
 }
 func (c cmdPlayer) GameMode() int { return c.p.gamemode }
+func (c cmdPlayer) OpLevel() int  { return c.p.opLevel }
+
+func (c cmdPlayer) Give(item, maxStack, count int32) int32 {
+	return c.p.giveItems(item, maxStack, count)
+}
+
+func (c cmdPlayer) Clear(item, limit int32, test bool) int32 {
+	return c.p.clearItems(item, limit, test)
+}
 
 func (c cmdPlayer) Teleport(x, y, z float64) {
 	c.p.x, c.p.y, c.p.z = x, y, z

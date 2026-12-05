@@ -52,6 +52,7 @@ func (s *Server) spawnPoint() (float64, float64, float64) {
 }
 
 func (s *Server) join(p *Player) {
+	p.opLevel = s.opLevelOf(p.uuid)
 	p.eid = s.nextEID
 	s.nextEID++
 	p.x, p.y, p.z = s.spawnPoint()
@@ -81,7 +82,8 @@ func (s *Server) join(p *Player) {
 	lg.Bool(false)
 	lg.Bool(false)
 	p.send(lg.Frame())
-	p.send(registry.CommandsPacket) // コマンドの一覧と入力補完
+	p.send(registry.CommandsPacket(p.opLevel)) // コマンドの一覧と入力補完(権限に合わせた木)
+	p.sendEntityEvent(24 + p.opLevel)
 
 	ab := proto.NewPacket(proto.PAbilities)
 	ab.I8(0x0D)
@@ -346,7 +348,7 @@ func (s *Server) place(p *Player, x, y, z, face int) {
 		c := s.level.Column(x>>4, z>>4)
 		s.blockUpdate(x, y, z, c)
 	}()
-	item := itemNames[p.hotbar[p.held]]
+	item := itemNames[p.inv[36+p.held].id]
 	name := strings.TrimPrefix(item, "minecraft:")
 	cur := s.level.Get(x, y, z)
 	if strings.HasSuffix(name, "_hoe") { // クワで耕す
