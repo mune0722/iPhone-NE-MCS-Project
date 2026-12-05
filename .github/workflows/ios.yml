@@ -2,7 +2,7 @@ name: iOS アプリ(未署名 IPA)
 
 on:
   push:
-    branches: [main]
+    branches: [main, "m*"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -78,6 +78,12 @@ jobs:
           コミット: ${GITHUB_SHA::7}"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             gh release create "$GITHUB_REF_NAME" ios/NEServer.ipa --title "$GITHUB_REF_NAME" --notes "$NOTES"
+          elif [[ "$GITHUB_REF_NAME" != main ]]; then
+            # 作業中のブランチは「試験版」として別に出す
+            TAG="test-$GITHUB_REF_NAME"
+            gh release delete "$TAG" --yes --cleanup-tag || true
+            gh release create "$TAG" ios/NEServer.ipa --prerelease --target "$GITHUB_SHA" \
+              --title "試験版 $GITHUB_REF_NAME ($(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M'))" --notes "$NOTES"
           else
             gh release delete latest --yes --cleanup-tag || true
             gh release create latest ios/NEServer.ipa --prerelease --target "$GITHUB_SHA" \

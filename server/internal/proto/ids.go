@@ -1,75 +1,79 @@
 package proto
 
-// 1.21.4 のパケットID(minecraft-data の protocol.json から)。
+import "github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
+
+// 26.3 のパケット番号(公式の packets.json から起動時に引く)。
+var (
+	cb = func(phase, name string) int32 { return vanilla.Packet(phase, "clientbound", name) }
+	sb = func(phase, name string) int32 { return vanilla.Packet(phase, "serverbound", name) }
+)
 
 // ステータス
-const (
-	StatusInfo = 0x00
-	StatusPing = 0x01
+var (
+	StatusInfo = cb("status", "status_response")
+	StatusPing = cb("status", "pong_response")
 )
 
 // ログイン
-const (
-	LoginDisconnect = 0x00
-	LoginSuccess    = 0x02
-	SLoginStart     = 0x00
-	SLoginAck       = 0x03
+var (
+	LoginDisconnect = cb("login", "login_disconnect")
+	LoginSuccess    = cb("login", "login_finished")
+	SLoginStart     = sb("login", "hello")
+	SLoginAck       = sb("login", "login_acknowledged")
 )
 
 // 設定フェーズ
-const (
-	CfgFinish       = 0x03
-	CfgKeepAlive    = 0x04
-	CfgFeatureFlags = 0x0C
-	CfgKnownPacks   = 0x0E
+var (
+	CfgFinish     = cb("configuration", "finish_configuration")
+	CfgKnownPacks = cb("configuration", "select_known_packs")
 
-	SCfgFinish     = 0x03
-	SCfgKeepAlive  = 0x04
-	SCfgKnownPacks = 0x07
+	SCfgFinish     = sb("configuration", "finish_configuration")
+	SCfgKeepAlive  = sb("configuration", "keep_alive")
+	SCfgKnownPacks = sb("configuration", "select_known_packs")
 )
 
 // プレイ(サーバー → クライアント)
-const (
-	PSpawnEntity        = 0x01
-	PAckDigging         = 0x05
-	PBlockChange        = 0x09
-	PChunkBatchDone     = 0x0C
-	PChunkBatchStart    = 0x0D
-	PKick               = 0x1D
-	PGameState          = 0x23
-	PKeepAlive          = 0x27
-	PMapChunk           = 0x28
-	PUpdateLight        = 0x2B
-	PLogin              = 0x2C
-	PAbilities          = 0x3A
-	PPlayerRemove       = 0x3F
-	PPlayerInfo         = 0x40
-	PPosition           = 0x42
-	PEntityDestroy      = 0x47
-	PEntityHeadRot      = 0x4D
-	PMultiBlockChange   = 0x4E
-	PViewPosition       = 0x58
-	PSpawnPosition      = 0x5B
-	PUpdateHealth       = 0x62
-	PUpdateTime         = 0x6B
-	PSystemChat         = 0x73
-	PEntityTeleport     = 0x77
-	PWindowItems        = 0x13
-	PSyncEntityPosition = 0x20
+var (
+	PSpawnEntity      = cb("play", "add_entity")
+	PAckDigging       = cb("play", "block_changed_ack")
+	PBlockChange      = cb("play", "block_update")
+	PChunkBatchDone   = cb("play", "chunk_batch_finished")
+	PChunkBatchStart  = cb("play", "chunk_batch_start")
+	PKick             = cb("play", "disconnect")
+	PGameState        = cb("play", "game_event")
+	PKeepAlive        = cb("play", "keep_alive")
+	PMapChunk         = cb("play", "level_chunk_with_light")
+	PUpdateLight      = cb("play", "light_update")
+	PLogin            = cb("play", "login")
+	PAbilities        = cb("play", "player_abilities")
+	PPlayerRemove     = cb("play", "player_info_remove")
+	PPlayerInfo       = cb("play", "player_info_update")
+	PPosition         = cb("play", "player_position")
+	PEntityDestroy    = cb("play", "remove_entities")
+	PEntityHeadRot    = cb("play", "rotate_head")
+	PMultiBlockChange = cb("play", "section_blocks_update")
+	PViewPosition     = cb("play", "set_chunk_cache_center")
+	PForgetChunk      = cb("play", "forget_level_chunk")
+	PSpawnPosition    = cb("play", "set_default_spawn_position")
+	PSystemChat       = cb("play", "system_chat")
+	PEntityTeleport   = cb("play", "teleport_entity")
+	PWindowItems      = cb("play", "container_set_content")
+	PUpdateHealth     = cb("play", "set_health")
+	PHeldSlot         = cb("play", "set_held_slot")
 )
 
 // プレイ(クライアント → サーバー)
-const (
-	SPTeleportConfirm = 0x00
-	SPChatCommand     = 0x05
-	SPChatMessage     = 0x07
-	SPKeepAlive       = 0x1A
-	SPPosition        = 0x1C
-	SPPositionLook    = 0x1D
-	SPLook            = 0x1E
-	SPFlying          = 0x1F
-	SPDig             = 0x27
-	SPHeldItem        = 0x33
-	SPCreativeSlot    = 0x36
-	SPPlace           = 0x3C
+var (
+	SPTeleportConfirm = sb("play", "accept_teleportation")
+	SPChatCommand     = sb("play", "chat_command")
+	SPChatMessage     = sb("play", "chat")
+	SPKeepAlive       = sb("play", "keep_alive")
+	SPPosition        = sb("play", "move_player_pos")
+	SPPositionLook    = sb("play", "move_player_pos_rot")
+	SPLook            = sb("play", "move_player_rot")
+	SPFlying          = sb("play", "move_player_status_only")
+	SPDig             = sb("play", "player_action")
+	SPHeldItem        = sb("play", "set_carried_item")
+	SPCreativeSlot    = sb("play", "set_creative_mode_slot")
+	SPPlace           = sb("play", "use_item_on")
 )

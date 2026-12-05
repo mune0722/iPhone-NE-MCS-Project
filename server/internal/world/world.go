@@ -7,7 +7,9 @@ package world
 import (
 	"math"
 	"math/rand"
+	"strings"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/engine"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/palette"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
@@ -224,9 +226,9 @@ func (w *World) StateAt(x, y, z int) int32 {
 	case palette.Air:
 		if s := w.Water[i]; s > 0 {
 			if s >= 8 {
-				return StWater0 + 8
+				return WaterState(8)
 			}
-			return StWater0 + int32(8-s)
+			return WaterState(int(8 - s))
 		}
 		return StAir
 	case palette.Stone:
@@ -251,11 +253,11 @@ func (w *World) StateAt(x, y, z int) int32 {
 		}
 		return StLampUnlit
 	case palette.Wheat:
-		return StWheat0 + int32(min(int(w.Crop[i]), 7))
+		return WheatState(min(int(w.Crop[i]), 7))
 	case palette.Farmland:
 		return StFarmland7
 	case palette.WaterSource:
-		return StWater0
+		return WaterState(0)
 	case palette.RedstoneDust:
 		const side, none = 1, 2
 		c := func(dx, dz int) bool { return w.connects(x+dx, y, z+dz) }
@@ -325,7 +327,6 @@ func writePaletted(p *proto.W, vals []int32, minBits int) {
 	if len(pal) == 1 {
 		p.U8(0)
 		p.VarInt(pal[0])
-		p.VarInt(0)
 		return
 	}
 	bits := minBits
@@ -334,7 +335,7 @@ func writePaletted(p *proto.W, vals []int32, minBits int) {
 	}
 	direct := bits > 8
 	if direct {
-		bits = 15
+		bits = 16 // 全状態数 35,723 を表せる幅
 		p.U8(uint8(bits))
 	} else {
 		p.U8(uint8(bits))
@@ -345,7 +346,6 @@ func writePaletted(p *proto.W, vals []int32, minBits int) {
 	}
 	per := 64 / bits
 	nLongs := (len(vals) + per - 1) / per
-	p.VarInt(int32(nLongs))
 	for l := 0; l < nLongs; l++ {
 		var word uint64
 		for k := 0; k < per; k++ {
@@ -414,8 +414,7 @@ func (w *World) chunkLight(cx, cz int) lightSet {
 
 func writeLight(p *proto.W, ls lightSet) {
 	for _, m := range []uint64{ls.skyMask, ls.blockMask, ls.emptySky, ls.emptyBlock} {
-		p.VarInt(1)
-		p.I64(int64(m))
+		p.BitSet(m)
 	}
 	for _, arrs := range [][][]byte{ls.sky, ls.block} {
 		p.VarInt(int32(len(arrs)))
@@ -444,23 +443,84 @@ func (w *World) ChunkPacket(cx, cz int) []byte {
 				}
 			}
 		}
+		fluids := 0
+		for _, v := range vals {
+			if blockstate.States[v].Fluid != nil {
+				fluids++
+			}
+		}
 		data.I16(int16(count))
+		data.I16(int16(fluids))
 		writePaletted(data, vals, 4)
 		// バイオームは全部 plains
 		data.U8(0)
 		data.VarInt(registry.PlainsIndex)
-		data.VarInt(0)
 	}
 	p := proto.NewPacket(proto.PMapChunk)
 	p.I32(int32(cx))
 	p.I32(int32(cz))
-	p.WriteByte(0x0A) // heightmaps: 空の compound
-	p.WriteByte(0x00)
+	w.writeHeightmaps(p, cx, cz)
 	p.VarInt(int32(data.Len()))
 	p.Write(data.Bytes())
 	p.VarInt(0) // ブロックエンティティなし
 	writeLight(p, w.chunkLight(cx, cz))
 	return p.Frame()
+}
+
+// ハイトマップの種類(26.3 の Heightmap.Types の番号)
+const (
+	hmWorldSurface           = 1
+	hmMotionBlocking         = 4
+	hmMotionBlockingNoLeaves = 5
+)
+
+// writeHeightmaps は WORLD_SURFACE・MOTION_BLOCKING・MOTION_BLOCKING_NO_LEAVES を書く。
+// 値は「一番上のブロックの y - 最低高度 + 1」(何もなければ 0)、9 bit ずつ 7 個 / long。
+func (w *World) writeHeightmaps(p *proto.W, cx, cz int) {
+	const bits, per = 9, 7
+	var surf, motion, noLeaves [256]int
+	for lz := 0; lz < 16; lz++ {
+		for lx := 0; lx < 16; lx++ {
+			k := lz*16 + lx
+			for y := MinY + Sections*16 - 1; y >= MinY; y-- {
+				s := &blockstate.States[w.StateAt(cx*16+lx, y, cz*16+lz)]
+				if s.Air {
+					continue
+				}
+				h := y - MinY + 1
+				if surf[k] == 0 {
+					surf[k] = h
+				}
+				blocks := s.Fluid != nil || len(s.Collision) > 0
+				if blocks && motion[k] == 0 {
+					motion[k] = h
+				}
+				if blocks && noLeaves[k] == 0 && !strings.HasSuffix(s.Block, "_leaves") {
+					noLeaves[k] = h
+					break
+				}
+			}
+		}
+	}
+	p.VarInt(3)
+	for _, hm := range []struct {
+		t int32
+		v *[256]int
+	}{{hmWorldSurface, &surf}, {hmMotionBlockingNoLeaves, &noLeaves}, {hmMotionBlocking, &motion}} {
+		p.VarInt(hm.t)
+		n := (256 + per - 1) / per
+		p.VarInt(int32(n))
+		for l := 0; l < n; l++ {
+			var word uint64
+			for k := 0; k < per; k++ {
+				j := l*per + k
+				if j < 256 {
+					word |= uint64(hm.v[j]) << uint(k*bits)
+				}
+			}
+			p.I64(int64(word))
+		}
+	}
 }
 
 // LightPacket は update_light パケット。

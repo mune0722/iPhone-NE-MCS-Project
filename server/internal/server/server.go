@@ -21,6 +21,7 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/palette"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/world"
 )
 
@@ -271,13 +272,6 @@ func (s *Server) step() {
 			p.keepAlive()
 		}
 	}
-	if s.tick%20 == 0 {
-		pk := proto.NewPacket(proto.PUpdateTime)
-		pk.I64(s.tick)
-		pk.I64(6000) // ずっと昼
-		pk.Bool(false)
-		s.broadcast(pk.Frame())
-	}
 	s.syncPlayers()
 }
 
@@ -343,7 +337,7 @@ func (s *Server) handleConn(c net.Conn) {
 		s.handleStatus(c, r)
 	case 2, 3:
 		if ver != proto.ProtocolVersion {
-			s.Logs.Warn("%s: プロトコル %d は非対応(%s のみ)", addr, ver, proto.Version)
+			s.Logs.Warn("%s: プロトコル %d は非対応(%s / %d のみ)", addr, ver, proto.Version, proto.ProtocolVersion)
 			pk := proto.NewPacket(proto.LoginDisconnect)
 			b, _ := json.Marshal(map[string]string{"text": "Minecraft " + proto.Version + " で接続してください"})
 			pk.String(string(b))
@@ -424,10 +418,6 @@ func (s *Server) handleLogin(c net.Conn, r *bufio.Reader, addr string) {
 	kp.String("core")
 	kp.String(proto.Version)
 	p.writeNow(kp.Frame())
-	ff := proto.NewPacket(proto.CfgFeatureFlags)
-	ff.VarInt(1)
-	ff.String("minecraft:vanilla")
-	p.writeNow(ff.Frame())
 
 	knowsCore := false
 	if err := p.expect(proto.SCfgKnownPacks, func(r *proto.R) {
@@ -443,12 +433,13 @@ func (s *Server) handleLogin(c net.Conn, r *bufio.Reader, addr string) {
 		c.Close()
 		return
 	}
-	if knowsCore {
-		p.writeNow(registry.IDsOnly)
-	} else {
-		p.writeNow(registry.Full)
+	if !knowsCore {
+		s.Logs.Warn("%s: バニラ %s のデータを持っていないクライアントなので切断します", name, proto.Version)
+		c.Close()
+		return
 	}
-	p.writeNow(registry.Tags)
+	// バニラ 26.3 が送るものをそのまま(機能フラグ・レジストリ・タグ)
+	p.writeNow(registry.Config)
 	p.writeNow(proto.NewPacket(proto.CfgFinish).Frame())
 	if err := p.expect(proto.SCfgFinish, nil); err != nil {
 		s.Logs.Warn("%s 設定中に切断: %v", name, err)
@@ -472,26 +463,28 @@ func (s *Server) join(p *Player) {
 
 	lg := proto.NewPacket(proto.PLogin)
 	lg.I32(p.eid)
-	lg.Bool(false)
+	lg.Bool(false) // ハードコア
 	lg.VarInt(1)
 	lg.String("minecraft:overworld")
-	lg.VarInt(20)
-	lg.VarInt(8)
-	lg.VarInt(8)
+	lg.VarInt(20) // 最大人数
+	lg.VarInt(8)  // 描画距離
+	lg.VarInt(8)  // シミュレーション距離
 	lg.Bool(false)
-	lg.Bool(true)
+	lg.Bool(true) // リスポーン画面
 	lg.Bool(false)
+	// spawnInfo
 	lg.VarInt(registry.OverworldIndex)
 	lg.String("minecraft:overworld")
 	lg.I64(0)
-	lg.I8(1)   // クリエイティブ
-	lg.U8(255) // 前のゲームモードなし
+	lg.I8(1) // クリエイティブ
+	lg.I8(0) // 前のゲームモード(バニラと同じ値)
 	lg.Bool(false)
 	lg.Bool(true)
 	lg.Bool(false) // 死亡地点なし
 	lg.VarInt(0)
 	lg.VarInt(63)
-	lg.Bool(false)
+	lg.Bool(false) // onlineMode
+	lg.Bool(false) // enforcesSecureChat
 	p.send(lg.Frame())
 
 	ab := proto.NewPacket(proto.PAbilities)
@@ -521,7 +514,9 @@ func (s *Server) join(p *Player) {
 	p.send(bd.Frame())
 
 	sp := proto.NewPacket(proto.PSpawnPosition)
+	sp.String("minecraft:overworld")
 	sp.Position(SpawnBX, int(sy), SpawnBZ)
+	sp.F32(0)
 	sp.F32(0)
 	p.send(sp.Frame())
 
@@ -619,21 +614,21 @@ func infoPacket(p *Player) []byte {
 	return pk.Frame()
 }
 
+var playerEntityType = vanilla.Registries["minecraft:entity_type"]["minecraft:player"]
+
 func spawnPacket(p *Player) []byte {
 	pk := proto.NewPacket(proto.PSpawnEntity)
 	pk.VarInt(p.eid)
 	pk.UUID(p.uuid)
-	pk.VarInt(147) // player
+	pk.VarInt(playerEntityType)
 	pk.F64(p.x)
 	pk.F64(p.y)
 	pk.F64(p.z)
-	pk.I8(0)
+	pk.U8(0) // 速度 0(LpVec3 のゼロ)
+	pk.I8(angle(p.pitch))
 	pk.I8(angle(p.yaw))
 	pk.I8(angle(p.yaw))
 	pk.VarInt(0)
-	pk.I16(0)
-	pk.I16(0)
-	pk.I16(0)
 	return pk.Frame()
 }
 

@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	Version         = "1.21.4"
-	ProtocolVersion = 769
+	Version         = "26.3"
+	ProtocolVersion = 777
 )
 
 // --- 書き込み ---
@@ -79,6 +79,21 @@ func (w *W) UUID(u [16]byte) {
 func (w *W) Position(x, y, z int) {
 	v := (uint64(int64(x))&0x3FFFFFF)<<38 | (uint64(int64(z))&0x3FFFFFF)<<12 | (uint64(int64(y)) & 0xFFF)
 	w.I64(int64(v))
+}
+
+// BitSet は 26.3 の BitSet(VarInt 長さ + リトルエンディアンのバイト列、末尾の 0 は省く)。
+func (w *W) BitSet(words ...uint64) {
+	var b []byte
+	for _, v := range words {
+		for k := 0; k < 8; k++ {
+			b = append(b, byte(v>>(8*k)))
+		}
+	}
+	for len(b) > 0 && b[len(b)-1] == 0 {
+		b = b[:len(b)-1]
+	}
+	w.VarInt(int32(len(b)))
+	w.Write(b)
 }
 
 // TextNBT はチャット文字列を「名前なし NBT の文字列タグ」として書く。

@@ -58,7 +58,7 @@ struct DashboardView: View {
                     Circle().fill(m.stats.running ? Theme.ok : Color.secondary).frame(width: 8, height: 8)
                     Text(m.stats.running ? "稼働中" : "停止中").font(.subheadline.weight(.medium))
                 }
-                Text("Minecraft Java 版 \(m.stats.version.isEmpty ? "1.21.4" : m.stats.version)")
+                Text("Minecraft Java 版 \(m.stats.version.isEmpty ? "26.3" : m.stats.version)")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -349,7 +349,7 @@ struct InfoView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     Card(title: "つなぎ方") {
-                        Text("1. このアプリで「起動」を押す\n2. PC の Minecraft Java 版 1.21.4 で「マルチプレイ」→「サーバーアドレスを直接入力」\n3. ダッシュボードの接続先を入力\n\nアプリを閉じたり画面を消したりするとサーバーが止まります。")
+                        Text("1. このアプリで「起動」を押す\n2. PC の Minecraft Java 版 26.3 で「マルチプレイ」→「サーバーアドレスを直接入力」\n3. ダッシュボードの接続先を入力\n\nアプリを閉じたり画面を消したりするとサーバーが止まります。")
                             .font(.subheadline)
                     }
                     Card(title: "Neural Engine がやっていること") {
