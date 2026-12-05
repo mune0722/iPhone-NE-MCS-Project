@@ -81,6 +81,7 @@ func (s *Server) join(p *Player) {
 	lg.Bool(false)
 	lg.Bool(false)
 	p.send(lg.Frame())
+	p.send(registry.CommandsPacket) // コマンドの一覧と入力補完
 
 	ab := proto.NewPacket(proto.PAbilities)
 	ab.I8(0x0D)
