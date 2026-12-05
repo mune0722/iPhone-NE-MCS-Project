@@ -58,6 +58,9 @@ func (s *Server) join(p *Player) {
 	p.eid = s.nextEID
 	s.nextEID++
 	p.x, p.y, p.z = s.spawnPoint()
+	if !s.loadPlayer(p) && p.gamemode == 1 {
+		p.initInventory() // 試験用の持ち物(バニラは空。初めて入ったクリエイティブのときだけ)
+	}
 	s.players[p.eid] = p
 
 	lg := proto.NewPacket(proto.PLogin)
@@ -238,6 +241,7 @@ func (s *Server) step() {
 		}
 	}
 	if s.tick%SaveEvery == 0 {
+		s.saveAllPlayers()
 		if err := s.world.save(s.cfg.WorldDir); err != nil {
 			s.Logs.Err("時計・天気の保存に失敗: %v", err)
 		}

@@ -163,6 +163,7 @@ func (s *Server) Stop() {
 	close(s.quit)
 	s.ln.Close()
 	s.wg.Wait()
+	s.saveAllPlayers()
 	for _, p := range s.players {
 		p.close()
 	}
@@ -412,6 +413,11 @@ func (s *Server) leave(p *Player) {
 		return
 	}
 	delete(s.players, p.eid)
+	if p.joined {
+		if err := s.savePlayer(p); err != nil {
+			s.Logs.Err("%s のデータの保存に失敗: %v", p.name, err)
+		}
+	}
 	rm := proto.NewPacket(proto.PPlayerRemove)
 	rm.VarInt(1)
 	rm.UUID(p.uuid)

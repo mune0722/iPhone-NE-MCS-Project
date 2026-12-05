@@ -64,8 +64,8 @@ func newPlayer(s *Server, c net.Conn, r *bufio.Reader, name string, uuid [16]byt
 		out: make(chan []byte, 8192), closed: make(chan struct{}),
 		chunks: map[[2]int]bool{},
 	}
-	if p.gamemode == 1 {
-		p.initInventory() // 試験用の持ち物(バニラは空。クリエイティブのときだけ)
+	if s == nil {
+		p.initInventory() // テスト用
 	}
 	return p
 }

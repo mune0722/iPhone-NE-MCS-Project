@@ -3,6 +3,7 @@ package server
 import (
 	"testing"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
 )
 
@@ -61,5 +62,56 @@ func TestEat(t *testing.T) {
 	}
 	if p.inv[36].id != item.ID("minecraft:bowl") {
 		t.Fatal("ボウルが残っていない")
+	}
+}
+
+func TestPlayerDataRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s := New(Config{Port: 0, Seed: 1, WorldDir: dir}, nil, 32)
+	p := &Player{s: s, gamemode: 0, sv: newSurvival(), uuid: [16]byte{1, 2, 3}}
+	p.x, p.y, p.z, p.yaw, p.held = 1.5, 70, -3.25, 90, 4
+	p.sv.health, p.sv.food, p.sv.saturation = 7.5, 12, 1.25
+	p.inv[36] = stack{item.ID("minecraft:apple"), 5}
+	p.inv[20] = stack{item.ID("minecraft:stone"), 64}
+	p.inv[5] = stack{item.ID("minecraft:iron_helmet"), 1}
+	p.inv[45] = stack{item.ID("minecraft:shield"), 1}
+	if err := s.savePlayer(p); err != nil {
+		t.Fatal(err)
+	}
+	q := &Player{s: s, uuid: p.uuid}
+	if !s.loadPlayer(q) {
+		t.Fatal("読めない")
+	}
+	if q.x != p.x || q.z != p.z || q.yaw != 90 || q.held != 4 || q.sv.health != 7.5 || q.sv.food != 12 || q.sv.saturation != 1.25 || q.inv != p.inv {
+		t.Fatalf("%+v", q)
+	}
+}
+
+func TestDrownAndLava(t *testing.T) {
+	s := New(Config{Port: 0, Seed: 1}, nil, 32)
+	p := &Player{s: s, gamemode: 0, sv: newSurvival(), eid: 1, name: "T", out: make(chan []byte, 10000), closed: make(chan struct{})}
+	water, _ := blockstate.ID("minecraft:water", map[string]string{"level": "0"})
+	lava, _ := blockstate.ID("minecraft:lava", map[string]string{"level": "0"})
+	for y := 300; y < 304; y++ {
+		s.level.Set(0, y, 0, uint16(water))
+	}
+	p.x, p.y, p.z = 0.5, 300, 0.5
+	// 息 300 → -20 で溺れ 2(320 tick 目)
+	for i := 0; i < 319; i++ {
+		s.tickEnvironment(p)
+	}
+	if p.sv.health != 20 || p.sv.air != -19 {
+		t.Fatal(p.sv.health, p.sv.air)
+	}
+	s.tickEnvironment(p)
+	if p.sv.health != 18 || p.sv.air != 0 {
+		t.Fatal(p.sv.health, p.sv.air)
+	}
+	s.level.Set(10, 300, 10, uint16(lava))
+	p.x, p.z = 10.5, 10.5
+	p.sv = newSurvival()
+	s.tickEnvironment(p)
+	if p.sv.health != 16 || p.sv.fireTicks != 300 {
+		t.Fatal(p.sv.health, p.sv.fireTicks)
 	}
 }

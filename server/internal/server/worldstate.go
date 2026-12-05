@@ -72,6 +72,12 @@ func dataPath(worldDir, name string) string {
 }
 
 func readDat(path string) map[string]any {
+	root := readRoot(path)
+	d, _ := root["data"].(map[string]any)
+	return d
+}
+
+func readRoot(path string) map[string]any {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil
@@ -85,11 +91,14 @@ func readDat(path string) map[string]any {
 	if err != nil {
 		return nil
 	}
-	d, _ := root["data"].(map[string]any)
-	return d
+	return root
 }
 
 func writeDat(path string, data map[string]any) error {
+	return writeRoot(path, map[string]any{"data": data, "DataVersion": int32(5023)})
+}
+
+func writeRoot(path string, root map[string]any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -99,7 +108,7 @@ func writeDat(path string, data map[string]any) error {
 		return err
 	}
 	gz := gzip.NewWriter(f)
-	err = nbt.Write(gz, map[string]any{"data": data, "DataVersion": int32(5023)})
+	err = nbt.Write(gz, root)
 	if err2 := gz.Close(); err == nil {
 		err = err2
 	}

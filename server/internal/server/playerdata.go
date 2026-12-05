@@ -1,0 +1,173 @@
+package server
+
+import (
+	"path/filepath"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
+)
+
+// プレイヤーデータ(バニラと同じ world/playerdata/<UUID>.dat、gzip した NBT。PlayerDataStorage)。
+// 持ち物・体力・空腹・位置・向き・ゲームモード・選んでいるスロットを保存する。
+
+func (s *Server) playerPath(p *Player) string {
+	return filepath.Join(s.cfg.WorldDir, "playerdata", uuidString(p.uuid)+".dat")
+}
+
+// 装備のスロット(Player.EQUIPMENT_SLOT_MAPPING と同じ名前)。メニューの番号 → 名前
+var equipSlots = map[int]string{5: "head", 6: "chest", 7: "legs", 8: "feet", 45: "offhand"}
+
+func itemNBT(st stack) map[string]any {
+	return map[string]any{"id": item.Name(st.id), "count": st.n}
+}
+
+func nbtStack(v any) stack {
+	m, _ := v.(map[string]any)
+	name, _ := m["id"].(string)
+	id := item.ID(name)
+	n, _ := m["count"].(int32)
+	if n == 0 {
+		n = 1
+	}
+	if id == 0 {
+		return stack{}
+	}
+	return stack{id, n}
+}
+
+// menuSlot はバニラの Inventory の番号(0-8 ホットバー、9-35 メイン)をメニューの番号にする。
+func menuSlot(i int) int {
+	if i < 9 {
+		return 36 + i
+	}
+	return i
+}
+
+func (s *Server) savePlayer(p *Player) error {
+	if s.cfg.WorldDir == "" {
+		return nil
+	}
+	inv := []any{}
+	for i := 0; i < 36; i++ {
+		if st := p.inv[menuSlot(i)]; !st.empty() {
+			m := itemNBT(st)
+			m["Slot"] = int8(i)
+			inv = append(inv, m)
+		}
+	}
+	eq := map[string]any{}
+	for slot, name := range equipSlots {
+		if st := p.inv[slot]; !st.empty() {
+			eq[name] = itemNBT(st)
+		}
+	}
+	sv := &p.sv
+	health := sv.health
+	data := map[string]any{
+		"DataVersion":         int32(5023),
+		"Pos":                 []any{p.x, p.y, p.z},
+		"Rotation":            []any{p.yaw, p.pitch},
+		"Motion":              []any{0.0, 0.0, 0.0},
+		"OnGround":            boolByte(p.onGround),
+		"fall_distance":       sv.fallDistance,
+		"Health":              health,
+		"HurtTime":            int16(0),
+		"DeathTime":           int16(0),
+		"foodLevel":           sv.food,
+		"foodSaturationLevel": sv.saturation,
+		"foodExhaustionLevel": sv.exhaustion,
+		"foodTickTimer":       int32(sv.foodTimer),
+		"Inventory":           inv,
+		"equipment":           eq,
+		"SelectedItemSlot":    int32(p.held),
+		"playerGameType":      int32(p.gamemode),
+		"Dimension":           "minecraft:overworld",
+	}
+	return writeRoot(s.playerPath(p), data)
+}
+
+func boolByte(b bool) int8 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// loadPlayer は保存があれば読み込む(なければ false。そのときは初めて入ったプレイヤー)。
+func (s *Server) loadPlayer(p *Player) bool {
+	if s.cfg.WorldDir == "" {
+		return false
+	}
+	d := readRoot(s.playerPath(p))
+	if d == nil {
+		return false
+	}
+	if pos, ok := d["Pos"].([]any); ok && len(pos) == 3 {
+		x, _ := pos[0].(float64)
+		y, _ := pos[1].(float64)
+		z, _ := pos[2].(float64)
+		p.x, p.y, p.z = x, y, z
+	}
+	if rot, ok := d["Rotation"].([]any); ok && len(rot) == 2 {
+		p.yaw, _ = rot[0].(float32)
+		p.pitch, _ = rot[1].(float32)
+	}
+	if g, ok := d["OnGround"].(int8); ok {
+		p.onGround = g != 0
+	}
+	if m, ok := d["playerGameType"].(int32); ok && m >= 0 && m <= 3 {
+		p.gamemode = int(m)
+	}
+	if h, ok := d["SelectedItemSlot"].(int32); ok && h >= 0 && h < 9 {
+		p.held = int(h)
+	}
+	sv := newSurvival()
+	if v, ok := d["Health"].(float32); ok {
+		sv.health = v
+	}
+	if v, ok := d["foodLevel"].(int32); ok {
+		sv.food = v
+	}
+	if v, ok := d["foodSaturationLevel"].(float32); ok {
+		sv.saturation = v
+	}
+	if v, ok := d["foodExhaustionLevel"].(float32); ok {
+		sv.exhaustion = v
+	}
+	if v, ok := d["foodTickTimer"].(int32); ok {
+		sv.foodTimer = int(v)
+	}
+	if v, ok := d["fall_distance"].(float64); ok {
+		sv.fallDistance = v
+	}
+	sv.dead = sv.health <= 0 // 死んだまま抜けた(クライアントは体力 0 を受け取ると死亡画面を出す)
+	p.sv = sv
+	p.inv = [46]stack{}
+	if inv, ok := d["Inventory"].([]any); ok {
+		for _, e := range inv {
+			m, _ := e.(map[string]any)
+			slot, ok := m["Slot"].(int8)
+			if !ok || slot < 0 || slot >= 36 {
+				continue
+			}
+			p.inv[menuSlot(int(slot))] = nbtStack(m)
+		}
+	}
+	if eq, ok := d["equipment"].(map[string]any); ok {
+		for slot, name := range equipSlots {
+			if v, ok := eq[name]; ok {
+				p.inv[slot] = nbtStack(v)
+			}
+		}
+	}
+	return true
+}
+
+func (s *Server) saveAllPlayers() {
+	for _, p := range s.players {
+		if p.joined {
+			if err := s.savePlayer(p); err != nil {
+				s.Logs.Err("%s のデータの保存に失敗: %v", p.name, err)
+			}
+		}
+	}
+}

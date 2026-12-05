@@ -41,12 +41,16 @@ type survival struct {
 	lastFood       int32
 	lastSaturation float32
 	lastHealth     float32
-	useSlot        int // 食べている/飲んでいるスロット(-1 で使っていない)
-	useLeft        int // useItemRemaining
+	useSlot        int   // 食べている/飲んでいるスロット(-1 で使っていない)
+	useLeft        int   // useItemRemaining
+	air            int32 // getAirSupply(最大 300)
+	fireTicks      int32 // remainingFireTicks
+	lastAir        int32
+	lastFlags      int8
 }
 
 func newSurvival() survival {
-	return survival{health: 20, food: 20, saturation: 5, lastHealth: -1, useSlot: -1}
+	return survival{health: 20, food: 20, saturation: 5, lastHealth: -1, useSlot: -1, air: 300, lastAir: 300, fireTicks: -20}
 }
 
 // writeSpawnInfo は CommonPlayerSpawnInfo。
@@ -82,6 +86,10 @@ func (s *Server) tickSurvival(p *Player) {
 		sv.invulnerable--
 	}
 	s.tickUsing(p)
+	s.tickEnvironment(p)
+	if sv.dead {
+		return
+	}
 	if !p.invulnerableMode() {
 		diff := s.world.difficulty
 		if sv.exhaustion > 4 {
@@ -145,7 +153,8 @@ func (p *Player) sendHealth() {
 // hurt は LivingEntity.hurtServer(防具・効果の軽減はまだ)。
 func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 	sv := &p.sv
-	if sv.dead || p.invulnerableMode() || amount <= 0 {
+	dt := damageTypes[damageType]
+	if sv.dead || amount <= 0 || (p.invulnerableMode() && !dt.bypass) { // Player.hurtServer の abilities.invulnerable
 		return false
 	}
 	if float32(sv.invulnerable) > 10 {
@@ -158,6 +167,7 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 		sv.invulnerable = 20
 	}
 	sv.health = max(sv.health-amount, 0)
+	p.addExhaustion(dt.exhaustion) // Player.actuallyHurt
 	ev := proto.NewPacket(pDamageEvent)
 	ev.VarInt(p.eid)
 	ev.VarInt(registry.Entries["minecraft:damage_type"][damageType])
@@ -171,16 +181,28 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 	return true
 }
 
-var deathMessage = map[string]string{
-	"minecraft:fall":   "death.attack.fall",
-	"minecraft:starve": "death.attack.starve",
+// damageTypes は data/minecraft/damage_type の exhaustion と message_id(使うものだけ)。
+var damageTypes = map[string]struct {
+	exhaustion float32
+	msg        string
+	bypass     bool // #bypasses_invulnerability(クリエイティブでも効く)
+	fire       bool // #is_fire
+}{
+	"minecraft:fall":         {0, "death.fell.accident.generic", false, false}, // fall_variants(はしご・ツタなどの言い分けは未対応)
+	"minecraft:starve":       {0, "death.attack.starve", false, false},
+	"minecraft:drown":        {0, "death.attack.drown", false, false},
+	"minecraft:lava":         {0.1, "death.attack.lava", false, true},
+	"minecraft:on_fire":      {0, "death.attack.onFire", false, true},
+	"minecraft:in_fire":      {0.1, "death.attack.inFire", false, true},
+	"minecraft:out_of_world": {0, "death.attack.outOfWorld", true, false},
+	"minecraft:generic_kill": {0, "death.attack.genericKill", true, false},
 }
 
 // die は ServerPlayer.die:死亡画面を出し、持ち物をばらまき、全員に死亡メッセージを出す。
 func (s *Server) die(p *Player, damageType string) {
 	p.sv.dead = true
 	p.sendHealth()
-	key := deathMessage[damageType]
+	key := damageTypes[damageType].msg
 	if key == "" {
 		key = "death.attack.generic"
 	}
@@ -234,7 +256,7 @@ func (s *Server) checkFall(p *Player, dy float64, onGround bool) {
 		return
 	}
 	bx, by, bz := int(math.Floor(p.x)), int(math.Floor(p.y)), int(math.Floor(p.z))
-	in := blockstate.States[s.level.Get(bx, by, bz)]
+	in := blockstate.States[s.peekBlock(bx, by, bz)]
 	if in.Fluid != nil && in.Fluid.Type != "" && !isLava(in.Fluid.Type) {
 		sv.fallDistance = 0 // 水の中
 		return
@@ -251,7 +273,7 @@ func (s *Server) checkFall(p *Player, dy float64, onGround bool) {
 		return
 	}
 	if sv.fallDistance > 0 {
-		below := blockstate.States[s.level.Get(bx, int(math.Floor(p.y-0.2)), bz)].Block
+		below := blockstate.States[s.peekBlock(bx, int(math.Floor(p.y-0.2)), bz)].Block
 		mult := float32(1)
 		switch below {
 		case "minecraft:hay_block", "minecraft:honey_block":
@@ -371,4 +393,153 @@ func (s *Server) tickUsing(p *Player) {
 		}
 	}
 	p.sendInventory()
+}
+
+const (
+	maxAir    = 300
+	minWorldY = -64
+)
+
+// eyeHeight は立ち 1.62、しゃがみ 1.27(Avatar の姿勢ごとの目の高さ)。
+func (p *Player) eyeHeight() float64 {
+	if p.sneak {
+		return 1.27
+	}
+	return 1.62
+}
+
+// fluidHeight は FlowingFluid.getHeight(上が同じ液体なら 1、そうでなければ amount/9)。
+func (s *Server) fluidHeight(x, y, z int, lava bool) (float64, bool) {
+	f := blockstate.States[s.peekBlock(x, y, z)].Fluid
+	if f == nil || f.Type == "" || isLava(f.Type) != lava {
+		return 0, false
+	}
+	if a := blockstate.States[s.peekBlock(x, y+1, z)].Fluid; a != nil && a.Type != "" && isLava(a.Type) == lava {
+		return 1, true
+	}
+	return float64(float32(f.Amount) / 9), true
+}
+
+// inFluid は当たり判定(0.6×1.8 を 0.001 縮めた箱)が液体に触れているか(Entity.updateFluidHeightAndDoFluidPushing)。
+func (s *Server) inFluid(p *Player, lava bool) bool {
+	const hw = 0.3 - 0.001
+	minY, maxY := p.y+0.001, p.y+1.8-0.001
+	for x := int(math.Floor(p.x - hw)); x < int(math.Ceil(p.x+hw)); x++ {
+		for y := int(math.Floor(minY)); y < int(math.Ceil(maxY)); y++ {
+			for z := int(math.Floor(p.z - hw)); z < int(math.Ceil(p.z+hw)); z++ {
+				if h, ok := s.fluidHeight(x, y, z, lava); ok && float64(y)+h >= minY {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// eyeInWater は Entity.updateFluidOnEyes(目の高さ − 0.11111111 の位置が水の中か)。
+func (s *Server) eyeInWater(p *Player) bool {
+	eye := p.y + p.eyeHeight() - float64(float32(0.11111111))
+	bx, by, bz := int(math.Floor(p.x)), int(math.Floor(eye)), int(math.Floor(p.z))
+	if blockstate.States[s.peekBlock(bx, by, bz)].Block == "minecraft:bubble_column" {
+		return false
+	}
+	h, ok := s.fluidHeight(bx, by, bz, false)
+	return ok && float64(by)+h > eye
+}
+
+// tickEnvironment は Entity.baseTick / LivingEntity.baseTick の環境ダメージ(奈落・燃焼・溶岩・溺れ)。
+func (s *Server) tickEnvironment(p *Player) {
+	sv := &p.sv
+	if p.gamemode == 3 { // スペクテイターは当たり判定がない(奈落だけは効く)
+		if p.y < minWorldY-64 {
+			s.hurt(p, "minecraft:out_of_world", 4)
+		}
+		return
+	}
+	inWater := s.inFluid(p, false)
+	inLava := s.inFluid(p, true)
+	// 燃焼
+	if sv.fireTicks > 0 {
+		if sv.fireTicks%20 == 0 && !inLava {
+			s.hurt(p, "minecraft:on_fire", 1)
+		}
+		sv.fireTicks--
+	}
+	if inLava {
+		if !p.invulnerableMode() {
+			sv.fireTicks = max(sv.fireTicks, 15*20) // igniteForSeconds(15)
+		}
+		s.hurt(p, "minecraft:lava", 4)
+		sv.fallDistance *= 0.5
+	}
+	if inWater || (p.invulnerableMode() && sv.fireTicks > 0) {
+		sv.fireTicks = -20 // 水で消える(クリエイティブは燃え続けない)
+	}
+	if !inLava && !inWater && sv.fireTicks <= 0 && sv.fireTicks > -20 {
+		sv.fireTicks = -20
+	}
+	// 奈落
+	if p.y < minWorldY-64 {
+		s.hurt(p, "minecraft:out_of_world", 4)
+	}
+	// 息
+	if s.eyeInWater(p) {
+		if !p.invulnerableMode() {
+			sv.air-- // decreaseAirSupply(水中呼吸のエンチャントは未対応)
+			if sv.air == -20 {
+				sv.air = 0
+				s.hurt(p, "minecraft:drown", 2)
+			}
+		}
+	} else if sv.air < maxAir {
+		sv.air = min(sv.air+4, maxAir) // increaseAirSupply
+	}
+	s.sendSelfData(p)
+}
+
+// sendSelfData は息と共有フラグ(燃えている・しゃがみ・走り)が変わったら set_entity_data を送る。
+func (s *Server) sendSelfData(p *Player) {
+	sv := &p.sv
+	var flags int8
+	if sv.fireTicks > 0 {
+		flags |= 0x01
+	}
+	if p.sneak {
+		flags |= 0x02
+	}
+	if sv.sprinting {
+		flags |= 0x08
+	}
+	if flags == sv.lastFlags && sv.air == sv.lastAir {
+		return
+	}
+	pk := proto.NewPacket(pEntityData)
+	pk.VarInt(p.eid)
+	if flags != sv.lastFlags {
+		pk.U8(0)
+		pk.VarInt(0) // BYTE
+		pk.I8(flags)
+	}
+	airChanged := sv.air != sv.lastAir
+	if airChanged {
+		pk.U8(1)
+		pk.VarInt(1) // INT
+		pk.VarInt(sv.air)
+	}
+	pk.U8(0xff)
+	if flags != sv.lastFlags {
+		s.broadcastJoined(pk.Frame()) // 燃えている見た目は他の人にも
+	} else {
+		p.send(pk.Frame())
+	}
+	sv.lastFlags, sv.lastAir = flags, sv.air
+}
+
+// peekBlock は読み込み済みのチャンクだけ見る(tick の中で生成を待たない。未読み込みは空気)。
+func (s *Server) peekBlock(x, y, z int) uint16 {
+	c := s.level.Peek(x>>4, z>>4)
+	if c == nil {
+		return 0
+	}
+	return c.Get(x&15, y, z&15)
 }
