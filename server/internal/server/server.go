@@ -54,8 +54,9 @@ type Config struct {
 }
 
 type Server struct {
-	cfg  Config
-	Logs *LogBuf
+	cfg        Config
+	containers map[[3]int]*container // 開いているチェストなど
+	Logs       *LogBuf
 
 	ln      net.Listener
 	quit    chan struct{}
@@ -117,6 +118,7 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	}
 	s.fl = fluid.New(fluidWorld{s.level})
 	s.items = map[int32]*entity.Item{}
+	s.containers = map[[3]int]*container{}
 	s.world = newWorldState()
 	s.world.load(cfg.WorldDir)
 	s.lootSeq = loot.NewSequences(cfg.Seed)
@@ -413,6 +415,7 @@ func (s *Server) leave(p *Player) {
 		return
 	}
 	delete(s.players, p.eid)
+	p.closeMenu(false) // 持っているアイテムを戻し、チェストを閉じる
 	if p.joined {
 		if err := s.savePlayer(p); err != nil {
 			s.Logs.Err("%s のデータの保存に失敗: %v", p.name, err)

@@ -78,7 +78,7 @@ func FromColumn(c *chunk.Column, biome string) map[string]any {
 		"InhabitedTime":  int64(0),
 		"isLightOn":      int8(1),
 		"sections":       sections,
-		"block_entities": []any{},
+		"block_entities": blockEntitiesNBT(c),
 		"block_ticks":    []any{},
 		"fluid_ticks":    []any{},
 		"PostProcessing": []any{},
@@ -172,4 +172,12 @@ func writeRegion(worldDir string, rk [2]int, cols []*chunk.Column, biome string)
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+func blockEntitiesNBT(c *chunk.Column) []any {
+	out := []any{}
+	for _, d := range c.BlockEntities {
+		out = append(out, d)
+	}
+	return out
 }

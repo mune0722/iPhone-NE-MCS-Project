@@ -145,6 +145,17 @@ func ToColumn(cx, cz int, root map[string]any) (*chunk.Column, error) {
 			}
 		}
 	}
+	if bes, ok := root["block_entities"].([]any); ok {
+		for _, v := range bes {
+			m, _ := v.(map[string]any)
+			x, _ := m["x"].(int32)
+			y, _ := m["y"].(int32)
+			z, _ := m["z"].(int32)
+			if m != nil {
+				c.SetBlockEntity(int(x), int(y), int(z), m)
+			}
+		}
+	}
 	c.Dirty = false
 	return c, nil
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
 
 const (
@@ -61,6 +62,31 @@ type Column struct {
 	// nil の区画は Packet に渡した既定のバイオーム。
 	Biomes [Sections]*[64]uint16
 	Dirty  bool // 保存が必要
+	// BlockEntities はブロックエンティティの保存データ(バニラの block_entities の 1 件。id・x・y・z を含む)。
+	// キーはワールド座標。ブロックエンティティを持つブロックでもデータがなければ入っていない(送るときは空として扱う)。
+	BlockEntities map[[3]int]map[string]any
+}
+
+// BlockEntityIDs は block_entity_type レジストリ(名前 → 番号)。
+var BlockEntityIDs = vanilla.Registries["minecraft:block_entity_type"]
+
+// BlockEntity はその位置のデータ(なければ nil)。
+func (c *Column) BlockEntity(x, y, z int) map[string]any {
+	return c.BlockEntities[[3]int{x, y, z}]
+}
+
+// SetBlockEntity はデータを置き換える(nil で消す)。
+func (c *Column) SetBlockEntity(x, y, z int, d map[string]any) {
+	k := [3]int{x, y, z}
+	if d == nil {
+		delete(c.BlockEntities, k)
+	} else {
+		if c.BlockEntities == nil {
+			c.BlockEntities = map[[3]int]map[string]any{}
+		}
+		c.BlockEntities[k] = d
+	}
+	c.Dirty = true
 }
 
 // BiomeBits はバイオームの直接表現のビット数(レジストリ 67 個 → 7)。
@@ -281,7 +307,50 @@ func (c *Column) Packet(id int32, biome int32) []byte {
 	c.heightmaps(p)
 	p.VarInt(int32(data.Len()))
 	p.Write(data.Bytes())
-	p.VarInt(0) // ブロックエンティティ
+	c.writeBlockEntities(p)
 	c.WriteLight(p)
 	return p.Frame()
+}
+
+// hasBE はブロックエンティティを持つ状態か(状態番号ごとの表)。
+var hasBE = func() []bool {
+	t := make([]bool, len(blockstate.States))
+	for i := range t {
+		t[i] = blockstate.BlockEntityType(uint16(i)) != ""
+	}
+	return t
+}()
+
+// writeBlockEntities は ClientboundLevelChunkPacketData.BlockEntityInfo の列。
+// クライアントはこれがないとチェストなどを描かない。中身は getUpdateTag(チェストなどは空、看板などは未対応で空)。
+func (c *Column) writeBlockEntities(p *proto.W) {
+	type info struct {
+		xz   byte
+		y    int16
+		kind int32
+	}
+	var list []info
+	for si, s := range c.Sections {
+		if s == nil {
+			continue
+		}
+		for i, v := range s.States {
+			if v == 0 || !hasBE[v] {
+				continue
+			}
+			id, ok := BlockEntityIDs[blockstate.BlockEntityType(v)]
+			if !ok {
+				continue
+			}
+			x, z, y := i&15, (i>>4)&15, MinY+si*16+(i>>8)
+			list = append(list, info{byte(x<<4 | z), int16(y), id})
+		}
+	}
+	p.VarInt(int32(len(list)))
+	for _, e := range list {
+		p.U8(e.xz)
+		p.I16(e.y)
+		p.VarInt(e.kind)
+		p.U8(0) // 空のタグは Optional.empty → END(OPTIONAL_COMPOUND_TAG)
+	}
 }

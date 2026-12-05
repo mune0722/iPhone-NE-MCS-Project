@@ -395,7 +395,10 @@ func (s *Server) dig(p *Player, x, y, z int) {
 	}
 	p.addExhaustion(0.005)           // Block.playerDestroy の空腹
 	s.dropBlockLoot(p, x, y, z, old) // サバイバルなら、壊す前の状態でドロップを決める
-	s.fl.Destroy(x, y, z)            // 水を含むブロックなら水が残る。周りに液体ティックを予約する
+	if blockstate.States[old].BlockEntity {
+		s.removeBlockEntity(x, y, z, true) // チェストなどの中身をばらまく
+	}
+	s.fl.Destroy(x, y, z) // 水を含むブロックなら水が残る。周りに液体ティックを予約する
 	s.stats.edit()
 	s.Logs.Info("%s が %s を壊しました (%d, %d, %d)", p.name, stateName(old), x, y, z)
 	s.flushFluid()
@@ -410,6 +413,10 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 		switch stateName(cur0) {
 		case "crafting_table":
 			p.openCraftingTable()
+			return
+		}
+		if blockstate.BlockEntityType(cur0) == "minecraft:chest" || blockstate.BlockEntityType(cur0) == "minecraft:trapped_chest" {
+			s.openChest(p, x, y, z)
 			return
 		}
 	}

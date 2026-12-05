@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/rand"
 	"math"
 	mrand "math/rand/v2"
 
@@ -39,6 +40,7 @@ type menu struct {
 	grid    [9]stack // 作業台の 3×3(インベントリの 2×2 は p.inv[1..4])
 	result  stack    // 作業台の結果
 	stateID int32
+	conts   []*container // チェストなど(2 つ続きなら 2 つ、上半分が先)
 
 	qcStatus, qcType int
 	qcSlots          []int
@@ -53,9 +55,18 @@ func (p *Player) cur() *menu {
 
 // --- スロットの対応 ---
 
+// csize はコンテナ側のスロット数(チェストなら 27 か 54)。
+func (m *menu) csize() int {
+	n := 0
+	for _, c := range m.conts {
+		n += len(c.items)
+	}
+	return n
+}
+
 func (p *Player) nslots() int {
-	if p.cur().table {
-		return 46
+	if m := p.cur(); len(m.conts) > 0 {
+		return m.csize() + 36
 	}
 	return 46
 }
@@ -63,6 +74,25 @@ func (p *Player) nslots() int {
 // slotRef はメニューのスロット番号の中身(なければ nil)。
 func (p *Player) slotRef(i int) *stack {
 	m := p.cur()
+	if len(m.conts) > 0 {
+		n := m.csize()
+		switch {
+		case i < 0:
+			return nil
+		case i < n:
+			for _, c := range m.conts {
+				if i < len(c.items) {
+					return &c.items[i]
+				}
+				i -= len(c.items)
+			}
+		case i < n+27:
+			return &p.inv[i-n+9]
+		case i < n+36:
+			return &p.inv[i-n-27+36]
+		}
+		return nil
+	}
 	if m.table {
 		switch {
 		case i == 0:
@@ -82,9 +112,12 @@ func (p *Player) slotRef(i int) *stack {
 	return nil
 }
 
-func (p *Player) isResult(i int) bool { return i == 0 }
+func (p *Player) isResult(i int) bool { return i == 0 && len(p.cur().conts) == 0 }
 
 func (p *Player) isGrid(i int) bool {
+	if len(p.cur().conts) > 0 {
+		return false
+	}
 	if p.cur().table {
 		return i >= 1 && i <= 9
 	}
@@ -97,7 +130,7 @@ func (p *Player) mayPlace(i int, st stack) bool {
 	if p.isResult(i) {
 		return false
 	}
-	if !p.cur().table {
+	if m := p.cur(); !m.table && len(m.conts) == 0 {
 		if want, ok := armorSlot[i]; ok {
 			return item.EquipSlot(st.id) == want
 		}
@@ -107,7 +140,7 @@ func (p *Player) mayPlace(i int, st stack) bool {
 
 func (p *Player) slotMax(i int, st stack) int32 {
 	m := item.MaxStack(st.id)
-	if !p.cur().table {
+	if mn := p.cur(); !mn.table && len(mn.conts) == 0 {
 		if _, ok := armorSlot[i]; ok {
 			return 1
 		}
@@ -293,7 +326,15 @@ func (p *Player) quickMove(i int) stack {
 	st := *src
 	orig := st
 	ok := true
-	if p.cur().table {
+	if m := p.cur(); len(m.conts) > 0 {
+		// ChestMenu.quickMoveStack
+		n := m.csize()
+		if i < n {
+			ok = p.moveItemStackTo(&st, n, n+36, true)
+		} else {
+			ok = p.moveItemStackTo(&st, 0, n, false)
+		}
+	} else if p.cur().table {
 		switch {
 		case i == 0:
 			ok = p.moveItemStackTo(&st, 10, 46, true)
@@ -332,7 +373,7 @@ func (p *Player) quickMove(i int) stack {
 	if !ok {
 		return stack{}
 	}
-	if i == 0 {
+	if p.isResult(i) {
 		// 結果スロット: 移した分だけ作ったことになる(材料を減らす)
 		*src = stack{}
 		p.onTakeResult()
@@ -638,7 +679,11 @@ func (p *Player) handleClick(containerID int32, slot, button, kind int) {
 		return
 	}
 	p.doClick(slot, button, kind)
-	p.updateResult()
+	if len(m.conts) > 0 {
+		p.s.containerChanged(p)
+	} else {
+		p.updateResult()
+	}
 	p.sendMenu()
 }
 
@@ -697,7 +742,10 @@ func (p *Player) closeMenu(fromClient bool) {
 			p.s.dropFromPlayer(p, c, false)
 		}
 	}
-	if m.table {
+	if len(m.conts) > 0 {
+		p.s.closeContainers(p, m)
+	}
+	if m.table || len(m.conts) > 0 {
 		p.menu = &menu{}
 	}
 	p.updateResult()
@@ -723,6 +771,7 @@ func (s *Server) dropFromPlayer(p *Player, st stack, thrown bool) {
 	it.VX = -sy*cp*0.3 + math.Cos(a)*f
 	it.VY = -sp*0.3 + 0.1 + (mrand.Float64()-mrand.Float64())*0.1
 	it.VZ = cy*cp*0.3 + math.Sin(a)*f
+	rand.Read(it.UUID[:])
 	s.nextEID++
 	s.items[it.ID] = it
 	s.broadcastJoined(s.itemSpawnPackets(it)...)
@@ -740,6 +789,7 @@ func (s *Server) dropFromPlayerRandom(p *Player, st stack) {
 	f := mrand.Float64() * 0.5
 	a := mrand.Float64() * 2 * math.Pi
 	it.VX, it.VY, it.VZ = -math.Sin(a)*f, 0.2, math.Cos(a)*f
+	rand.Read(it.UUID[:])
 	s.nextEID++
 	s.items[it.ID] = it
 	s.broadcastJoined(s.itemSpawnPackets(it)...)

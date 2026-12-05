@@ -212,6 +212,7 @@ func (s *Server) die(p *Player, damageType string) {
 	pk.Write(command.Encode(msg))
 	p.send(pk.Frame())
 	s.broadcast(systemChat(msg))
+	p.closeMenu(false)
 	// 持ち物をばらまく(Inventory.dropAll、throwRandomly)
 	for i := range p.inv {
 		if i == 0 || p.inv[i].empty() {
