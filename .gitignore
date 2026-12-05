@@ -1,3 +1,9 @@
 build/
 __pycache__/
 *.pyc
+ios/Model/
+ios/Frameworks/
+ios/*.xcodeproj
+ios/build/
+ios/Payload/
+ios/*.ipa

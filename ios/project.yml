@@ -1,0 +1,40 @@
+name: NEServer
+options:
+  bundleIdPrefix: jp.birdnet
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  NEServer:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Model/Tick.mlpackage
+        type: file
+        buildPhase: sources
+    dependencies:
+      - framework: Frameworks/Mcs.xcframework
+        embed: false
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: NE Server
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSLocalNetworkUsageDescription: 同じネットワークの PC から Minecraft サーバーに接続できるようにするために使います。
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: jp.birdnet.neserver
+        OTHER_LDFLAGS: ["-lresolv"]
