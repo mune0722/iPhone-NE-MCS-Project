@@ -87,7 +87,7 @@ def natural(shape, seed=0):
         if ids[y, z, x] == B.AIR:
             players[y, z, x] = 1
 
-    rand = rng.integers(0, 1024, size=shape)
+    rand = rng.integers(0, 256, size=shape)
     return ids, water, crop_age, rand, players
 
 
@@ -98,6 +98,6 @@ def chaos(shape, seed=0):
     ids = rng.choice(B.NUM_BLOCKS, size=shape, p=p / p.sum())
     water = rng.integers(0, 9, size=shape) * (rng.random(shape) < 0.1)
     crop_age = rng.integers(0, 8, size=shape)
-    rand = rng.integers(0, 1024, size=shape)
+    rand = rng.integers(0, 256, size=shape)
     players = (rng.random(shape) < 0.01).astype(np.int32)
     return ids, water, crop_age, rand, players

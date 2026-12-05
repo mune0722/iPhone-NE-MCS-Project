@@ -4,7 +4,7 @@
   block_id   : ブロックID(blocks.py のパレット)
   water      : 水の強さ 0〜8(8=水源/落下中、7〜1=流れ、0=なし)
   crop_age   : 小麦の成長段階 0〜7
-  rand       : 乱数 0〜1023(CPU側で生成。ランダムティック用)
+  rand       : 乱数 0〜255(CPU側で生成。ランダムティック用)
   players    : プレイヤーの足元位置 0/1
 
 出力(同じ形):
@@ -15,7 +15,7 @@
   crop_next              : 次のtickの小麦
   path_reach             : プレイヤーへの近さ(PATH_RANGE - 距離)。モブはこれが増える方へ進む
 
-fp16 でも誤差が出ないよう、扱う値はすべて 0〜1024 の整数に収めている。
+入出力はすべて 0〜255 の整数(アプリとは uint8 でやり取りする)。fp16 でも誤差は出ない。
 """
 import torch
 import torch.nn.functional as F
@@ -27,7 +27,7 @@ from .ops import (above, below, clamp01, ge_int, nmax4, nmax6, nmax_walk,
 LIGHT_ITERS = 15
 REDSTONE_ITERS = 15
 PATH_RANGE = 32           # 経路の距離場を何ブロック先まで広げるか
-CROP_GROWTH_K = 64        # rand(0〜1023) がこれ未満なら1段成長(確率 64/1024)
+CROP_GROWTH_K = 16        # rand(0〜255) がこれ未満なら1段成長(確率 16/256)
 CROP_MIN_LIGHT = 9
 
 OUTPUT_NAMES = ["block_light", "sky_light", "redstone", "lamp_lit",
