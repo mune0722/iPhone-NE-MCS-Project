@@ -71,6 +71,7 @@ func main() {
 	only := flag.String("only", "", "このブロック名(部分一致)のケースだけ")
 	suite := flag.String("suite", "", "ケースの種類(空なら全部)")
 	show := flag.Int("show", 40, "不一致を何件まで表示するか")
+	reverse := flag.Bool("reverse", false, "後ろのケースから記録する")
 	limit := flag.Int("limit", 0, "記録する件数の上限(0なら無制限)")
 	flag.Parse()
 
@@ -85,11 +86,17 @@ func main() {
 		cases = f
 	}
 	rec := map[string]Result{}
-	if b, err := os.ReadFile(*cache); err == nil {
-		json.Unmarshal(b, &rec)
+	for _, f := range strings.Split(*cache, ",") {
+		if b, err := os.ReadFile(f); err == nil {
+			part := map[string]Result{}
+			json.Unmarshal(b, &part)
+			for k, v := range part {
+				rec[k] = v
+			}
+		}
 	}
 	if *mode == "record" || *mode == "both" {
-		record(cases, rec, *cache, *addr, *rconAddr, *limit)
+		record(cases, rec, strings.Split(*cache, ",")[0], *addr, *rconAddr, *limit, *reverse)
 	}
 	if *mode == "learn" {
 		learn(cases, rec)
@@ -101,7 +108,7 @@ func main() {
 
 func rel(x, y, z int) string { return fmt.Sprintf("%d,%d,%d", x, y, z) }
 
-func record(cases []Case, rec map[string]Result, cache, addr, rconAddr string, limit int) {
+func record(cases []Case, rec map[string]Result, cache, addr, rconAddr string, limit int, reverse bool) {
 	var todo []Case
 	seen := map[string]bool{}
 	for _, c := range cases {
@@ -109,6 +116,11 @@ func record(cases []Case, rec map[string]Result, cache, addr, rconAddr string, l
 		if _, ok := rec[k]; !ok && !seen[k] {
 			todo = append(todo, c)
 			seen[k] = true
+		}
+	}
+	if reverse {
+		for i, j := 0, len(todo)-1; i < j; i, j = i+1, j-1 {
+			todo[i], todo[j] = todo[j], todo[i]
 		}
 	}
 	if limit > 0 && len(todo) > limit {
@@ -207,7 +219,7 @@ func compare(cases []Case, rec map[string]Result, show int) {
 		suffix string
 	}
 	var bads []bad
-	total, ok, missing := 0, 0, 0
+	total, ok, missing, skipped := 0, 0, 0, 0
 	byItem := map[string][2]int{}
 	seen := map[string]bool{}
 	for _, c := range cases {
@@ -219,6 +231,10 @@ func compare(cases []Case, rec map[string]Result, show int) {
 		r, have := rec[k]
 		if !have {
 			missing++
+			continue
+		}
+		if noisy(c) {
+			skipped++
 			continue
 		}
 		total++
@@ -274,7 +290,7 @@ func compare(cases []Case, rec map[string]Result, show int) {
 		}
 		byItem[c.Item] = n
 	}
-	fmt.Printf("比較: %d件 一致 %d件 (%.1f%%) 不一致 %d件 / 未記録 %d件\n", total, ok, 100*float64(ok)/float64(max(total, 1)), len(bads), missing)
+	fmt.Printf("比較: %d件 一致 %d件 (%.1f%%) 不一致 %d件 / 未記録 %d件 / 除外 %d件\n", total, ok, 100*float64(ok)/float64(max(total, 1)), len(bads), missing, skipped)
 	var names []string
 	for k, v := range byItem {
 		if v[0] != v[1] {
@@ -359,4 +375,31 @@ func learn(cases []Case, rec map[string]Result) {
 		sort.Strings(rs)
 		fmt.Printf("%-45s n=%-4d %v\n", n, a.n, rs)
 	}
+}
+
+// noisy は、バニラ側の結果が時間や実体で変わって比べられないケース(落ちるブロック、感圧板)。
+func noisy(c Case) bool {
+	n := strings.TrimPrefix(c.Item, "minecraft:")
+	if strings.HasSuffix(n, "pressure_plate") {
+		return true
+	}
+	falling := n == "sand" || n == "red_sand" || n == "gravel" || n == "suspicious_sand" || n == "suspicious_gravel" ||
+		strings.HasSuffix(n, "anvil") || strings.HasSuffix(n, "concrete_powder") || n == "dragon_egg" || n == "scaffolding"
+	if falling {
+		// 下が空気なら落ちて消える
+		tx, ty, tz := c.Click[0]+placement.Offsets[c.Face][0], c.Click[1]+placement.Offsets[c.Face][1]-1, c.Click[2]+placement.Offsets[c.Face][2]
+		for _, b := range c.Setup {
+			in := false
+			b.each(func(x, y, z int) {
+				if x == tx && y == ty && z == tz {
+					in = true
+				}
+			})
+			if in {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }

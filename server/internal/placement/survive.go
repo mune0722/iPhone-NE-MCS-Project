@@ -59,6 +59,32 @@ func (cx *ctx) canSurvive(s uint16, pos [3]int) bool {
 			d = Up
 		}
 		return supportsCenter(w.at(rel(pos, d)), Opposite(d))
+	case strings.HasSuffix(name, "hanging_sign") && !strings.Contains(name, "wall"):
+		return supportsCenter(above, Down)
+	case strings.HasSuffix(name, "wall_hanging_sign"):
+		f := dirOf(prop(s, "facing"))
+		for _, d := range []int{clockwise(f), counterClockwise(f)} {
+			if sturdy(w.at(rel(pos, d)), Opposite(d)) {
+				return true
+			}
+		}
+		return false
+	case strings.HasSuffix(name, "wall_head") || strings.HasSuffix(name, "wall_skull"):
+		f := dirOf(prop(s, "facing"))
+		return !st(w.at(rel(pos, Opposite(f)))).Replaceable
+	case strings.HasSuffix(name, "candle"):
+		return supportsCenter(below, Up)
+	case name == "bell":
+		switch prop(s, "attachment") {
+		case "floor":
+			return supportsCenter(below, Up)
+		case "ceiling":
+			return supportsCenter(above, Down)
+		case "single_wall":
+			f := dirOf(prop(s, "facing"))
+			return supportsCenter(w.at(rel(pos, f)), Opposite(f))
+		}
+		return true
 	case name == "ladder":
 		f := dirOf(prop(s, "facing"))
 		return sturdy(w.at(rel(pos, Opposite(f))), f)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math/rand"
 	"sort"
 	"strings"
 
@@ -159,6 +160,8 @@ func GenCases(suite string) []Case {
 	switch {
 	case suite == "broad":
 		return broad()
+	case suite == "conn":
+		return conn()
 	case strings.HasPrefix(suite, "items:"):
 		for _, n := range strings.Split(suite[6:], ",") {
 			it := "minecraft:" + n
@@ -168,5 +171,111 @@ func GenCases(suite string) []Case {
 		}
 	}
 	_ = fmt.Sprint
+	return out
+}
+
+// conn は、周りのブロックによって形が変わるもの(つながり・階段の角・ドアの蝶番・ハーフ)を、周りをランダムに変えて調べる。
+func conn() []Case {
+	rnd := rand.New(rand.NewSource(1))
+	var out []Case
+	pick := func(p []string) string { return p[rnd.Intn(len(p))] }
+	dirs := []string{"north", "east", "south", "west"}
+	stairPool := func() string {
+		sh := []string{"straight", "straight", "inner_left", "outer_right"}
+		return fmt.Sprintf("minecraft:oak_stairs[facing=%s,half=%s,shape=%s]", pick(dirs), pick([]string{"bottom", "top"}), pick(sh))
+	}
+	solid := []string{"minecraft:stone", "minecraft:glass", "minecraft:oak_leaves", "minecraft:pumpkin", "minecraft:oak_slab[type=bottom]", "minecraft:oak_slab[type=top]", "minecraft:chest[facing=north]"}
+	type spec struct {
+		item string
+		pool func() string
+		n    int
+	}
+	specs := []spec{
+		{"minecraft:oak_fence", func() string {
+			return pick([]string{"air", "minecraft:stone", "minecraft:oak_fence", "minecraft:nether_brick_fence", "minecraft:oak_fence_gate[facing=north]", "minecraft:oak_fence_gate[facing=east]", "minecraft:glass", "minecraft:oak_leaves", "minecraft:pumpkin", "minecraft:oak_slab[type=bottom]", "minecraft:oak_stairs[facing=north]", "minecraft:iron_bars", "minecraft:cobblestone_wall"})
+		}, 120},
+		{"minecraft:nether_brick_fence", func() string {
+			return pick([]string{"air", "minecraft:stone", "minecraft:oak_fence", "minecraft:nether_brick_fence", "minecraft:spruce_fence_gate[facing=south]", "minecraft:glass"})
+		}, 40},
+		{"minecraft:glass_pane", func() string {
+			return pick([]string{"air", "minecraft:stone", "minecraft:glass_pane", "minecraft:iron_bars", "minecraft:cobblestone_wall", "minecraft:glass", "minecraft:oak_leaves", "minecraft:oak_fence", "minecraft:oak_slab[type=bottom]", "minecraft:oak_stairs[facing=north]"})
+		}, 100},
+		{"minecraft:iron_bars", func() string {
+			return pick([]string{"air", "minecraft:stone", "minecraft:glass_pane", "minecraft:iron_bars", "minecraft:cobblestone_wall", "minecraft:oak_fence"})
+		}, 60},
+		{"minecraft:cobblestone_wall", func() string {
+			return pick([]string{"air", "minecraft:stone", "minecraft:cobblestone_wall", "minecraft:mossy_cobblestone_wall", "minecraft:glass_pane", "minecraft:oak_fence_gate[facing=north]", "minecraft:oak_fence_gate[facing=east]", "minecraft:glass", "minecraft:oak_leaves", "minecraft:oak_slab[type=bottom]", "minecraft:oak_stairs[facing=east]", "minecraft:oak_fence"})
+		}, 160},
+		{"minecraft:oak_stairs", stairPool, 160},
+		{"minecraft:oak_door", func() string {
+			return pick([]string{"air", "minecraft:stone", "minecraft:oak_door[facing=north,half=lower,hinge=left]", "minecraft:oak_door[facing=east,half=lower,hinge=right]", "minecraft:oak_door[facing=south,half=lower,hinge=left]", "minecraft:oak_door[facing=west,half=lower,hinge=right]", "minecraft:oak_slab[type=bottom]", "minecraft:glass"})
+		}, 120},
+		{"minecraft:chest", func() string {
+			return pick([]string{"air", "minecraft:stone", "minecraft:chest[facing=north,type=single]", "minecraft:chest[facing=east,type=single]", "minecraft:chest[facing=south,type=single]", "minecraft:chest[facing=west,type=single]", "minecraft:trapped_chest[facing=north]", "minecraft:ender_chest[facing=north]"})
+		}, 80},
+		{"minecraft:trapped_chest", func() string {
+			return pick([]string{"air", "minecraft:chest[facing=north]", "minecraft:trapped_chest[facing=north]", "minecraft:trapped_chest[facing=east]"})
+		}, 30},
+		{"minecraft:oak_slab", func() string { return pick(solid) }, 30},
+		{"minecraft:redstone", func() string {
+			return pick([]string{"air", "minecraft:stone", "minecraft:redstone_wire[north=side,east=side,south=side,west=side]", "minecraft:redstone_block", "minecraft:lever", "minecraft:oak_slab[type=top]", "minecraft:repeater[facing=north]", "minecraft:redstone_torch", "minecraft:observer[facing=north]"})
+		}, 120},
+		{"minecraft:rail", func() string {
+			return pick([]string{"air", "minecraft:stone", "minecraft:rail[shape=north_south]", "minecraft:rail[shape=east_west]", "minecraft:powered_rail[shape=north_south]", "minecraft:rail[shape=ascending_east]"})
+		}, 60},
+		{"minecraft:glow_lichen", func() string { return pick([]string{"air", "minecraft:stone", "minecraft:glow_lichen[north=true]"}) }, 10},
+		{"minecraft:tripwire_hook", func() string { return pick([]string{"air", "minecraft:stone", "minecraft:tripwire"}) }, 10},
+	}
+	for _, sp := range specs {
+		for i := 0; i < sp.n; i++ {
+			setup := []Block{{X: -2, Y: 0, Z: -2, X2: 2, Y2: 0, Z2: 2, State: "minecraft:stone", Fill: true}}
+			for _, o := range [][3]int{{1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}} {
+				if s := sp.pool(); s != "air" {
+					setup = append(setup, Block{X: o[0], Y: o[1], Z: o[2], State: s})
+				}
+			}
+			// 上や、1段上の隣
+			if rnd.Intn(3) == 0 {
+				if s := pick(append([]string{"minecraft:stone", "minecraft:torch", "minecraft:oak_slab[type=bottom]", "minecraft:cobblestone_wall", "minecraft:oak_sign[rotation=0]", "minecraft:glass_pane"}, solid...)); true {
+					setup = append(setup, Block{X: 0, Y: 2, Z: 0, State: s})
+				}
+			}
+			y := yaws[rnd.Intn(len(yaws))]
+			cu := cursorsFor(1)[rnd.Intn(4)]
+			out = append(out, Case{Item: sp.item, Setup: setup, Click: [3]int{0, 0, 0}, Face: 1, Cursor: cu, Yaw: y, Pitch: 0})
+		}
+	}
+	// 同じブロックをクリックして重ねる(ハーフ・雪・ろうそく など)
+	for _, it := range []string{"oak_slab", "snow", "white_candle", "sea_pickle", "turtle_egg", "pink_petals", "oak_stairs"} {
+		var bases []string
+		switch it {
+		case "oak_slab":
+			bases = []string{"minecraft:oak_slab[type=bottom]", "minecraft:oak_slab[type=top]", "minecraft:oak_slab[type=double]", "minecraft:oak_slab[type=bottom,waterlogged=true]"}
+		case "snow":
+			bases = []string{"minecraft:snow[layers=1]", "minecraft:snow[layers=4]", "minecraft:snow[layers=7]", "minecraft:snow[layers=8]"}
+		case "white_candle":
+			bases = []string{"minecraft:white_candle[candles=1]", "minecraft:white_candle[candles=3]", "minecraft:white_candle[candles=4]", "minecraft:red_candle[candles=2]"}
+		case "sea_pickle":
+			bases = []string{"minecraft:sea_pickle[pickles=1]", "minecraft:sea_pickle[pickles=4]"}
+		case "turtle_egg":
+			bases = []string{"minecraft:turtle_egg[eggs=1]", "minecraft:turtle_egg[eggs=4]"}
+		case "pink_petals":
+			bases = []string{"minecraft:pink_petals[flower_amount=1,facing=north]", "minecraft:pink_petals[flower_amount=4,facing=east]"}
+		case "oak_stairs":
+			bases = []string{"minecraft:oak_stairs[facing=north]", "minecraft:short_grass", "minecraft:water[level=0]", "minecraft:lava[level=0]", "minecraft:snow[layers=1]", "minecraft:snow[layers=3]"}
+		}
+		for _, b := range bases {
+			setup := []Block{{X: -2, Y: -1, Z: -2, X2: 2, Y2: -1, Z2: 2, State: "minecraft:stone", Fill: true}, blk(0, 0, 0, b)}
+			for _, f := range []int{0, 1, 2, 3, 4, 5} {
+				for _, y := range []float32{0, 90} {
+					for _, sn := range []bool{false, true} {
+						for _, cu := range cursorsFor(f)[:4:4] {
+							out = append(out, Case{Item: "minecraft:" + it, Setup: setup, Click: [3]int{0, 0, 0}, Face: f, Cursor: cu, Yaw: y, Sneak: sn})
+						}
+					}
+				}
+			}
+		}
+	}
 	return out
 }

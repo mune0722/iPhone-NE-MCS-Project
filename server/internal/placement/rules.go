@@ -1,10 +1,18 @@
 package placement
 
-import "strings"
+import (
+	"math"
+	"strings"
+)
 
 // 置く向きの決め方(facing など)。ブロック名の末尾か名前で引く。
 // 値は: hz=プレイヤーの水平の向き hzo=その反対 face=クリックした面 faceo=その反対 look=向いている方向 looko=その反対
-var facingRules = map[string]string{}
+var facingRules = map[string]string{
+	"anvil": "cw", "chipped_anvil": "cw", "damaged_anvil": "cw",
+	"*_fence_gate": "hz", "*_stairs": "hz", "*_door": "hz", "*_bed": "hz",
+	"amethyst_cluster": "face", "large_amethyst_bud": "face", "medium_amethyst_bud": "face", "small_amethyst_bud": "face",
+	"barrel": "looko", "*shulker_box": "face",
+}
 
 func dirByRule(cx *ctx, rule string) int {
 	switch rule {
@@ -38,6 +46,11 @@ func ruleFor(name string) string {
 		}
 	}
 	return "hzo"
+}
+
+// wallSuffixes は、壁につくブロック(置く向きを周りとの支えで決める)。
+func isWallMount(name string) bool {
+	return strings.HasPrefix(name, "wall_") || strings.Contains(name, "_wall_")
 }
 
 // stateFor は、アイテムに対応するブロック(複数なら立ち/壁)の置く状態を決める。
@@ -128,6 +141,101 @@ func (cx *ctx) blockState(name string) (uint16, bool) {
 		s = withDir(s, "facing", cx.hdir)
 		return with(s, "part", "foot"), true
 	}
+	switch {
+	case isWallMount(name) && (strings.HasSuffix(name, "_sign") || strings.HasSuffix(name, "torch") || strings.HasSuffix(name, "banner") || strings.HasSuffix(name, "_head") || strings.HasSuffix(name, "_skull") || strings.HasSuffix(name, "hanging_sign")):
+		for _, d := range cx.looks {
+			if !isHorizontal(d) {
+				continue
+			}
+			t := withDir(s, "facing", Opposite(d))
+			if hasProp(t, "waterlogged") {
+				t = with(t, "waterlogged", boolStr(isWaterSource(cx.w.at(cx.pos))))
+			}
+			if cx.canSurvive(t, cx.pos) {
+				return t, true
+			}
+		}
+		return 0, false
+	case hasProp(s, "face") && hasProp(s, "facing"):
+		for _, d := range cx.looks {
+			var t uint16
+			if !isHorizontal(d) {
+				if d == Up {
+					t = with(s, "face", "ceiling")
+				} else {
+					t = with(s, "face", "floor")
+				}
+				t = withDir(t, "facing", cx.hdir)
+			} else {
+				t = with(s, "face", "wall")
+				t = withDir(t, "facing", Opposite(d))
+			}
+			if cx.canSurvive(t, cx.pos) {
+				return t, true
+			}
+		}
+		return 0, false
+	case name == "snow" || strings.HasSuffix(name, "candle") || name == "sea_pickle" || name == "turtle_egg":
+		old := cx.w.at(cx.pos)
+		key := map[string]string{"snow": "layers", "sea_pickle": "pickles", "turtle_egg": "eggs"}[name]
+		if key == "" {
+			key = "candles"
+		}
+		if sameBlock(old, s) {
+			t := with(old, key, itoa(min(atoi(prop(old, key))+1, maxOf(key))))
+			return t, true
+		}
+		return s, true
+	case name == "pink_petals" || name == "wildflowers" || name == "leaf_litter":
+		key := "flower_amount"
+		if name == "leaf_litter" {
+			key = "segment_amount"
+		}
+		old := cx.w.at(cx.pos)
+		if sameBlock(old, s) {
+			return with(old, key, itoa(min(atoi(prop(old, key))+1, 4))), true
+		}
+		return withDir(s, "facing", Opposite(cx.hdir)), true
+	case strings.HasSuffix(name, "_fence_gate"):
+		s = withDir(s, "facing", cx.hdir)
+		inWall := isWall(cx.w.at(rel(cx.pos, clockwise(cx.hdir)))) || isWall(cx.w.at(rel(cx.pos, counterClockwise(cx.hdir))))
+		return with(s, "in_wall", boolStr(inWall)), true
+	case name == "bell":
+		f := cx.c.Face
+		if f == Up || f == Down {
+			t := withDir(s, "facing", cx.hdir)
+			if f == Up {
+				return with(t, "attachment", "floor"), true
+			}
+			return with(t, "attachment", "ceiling"), true
+		}
+		t := withDir(s, "facing", Opposite(f))
+		a, b := rel(cx.pos, f), rel(cx.pos, Opposite(f))
+		if sturdy(cx.w.at(a), Opposite(f)) && sturdy(cx.w.at(b), f) {
+			return with(t, "attachment", "double_wall"), true
+		}
+		return with(t, "attachment", "single_wall"), true
+	case hasProp(s, "half") && !hasProp(s, "facing") && !hasProp(s, "shape") && !hasProp(s, "hinge"):
+		if hasProp(s, "age") && name != "pitcher_crop" {
+			return s, true
+		}
+		if !cx.canBeReplaced(cx.w.at(rel(cx.pos, Up))) {
+			return 0, false
+		}
+		return with(s, "half", "lower"), true
+	case strings.HasSuffix(name, "_leaves"):
+		return with(s, "persistent", "true"), true
+	case name == "rail":
+		if cx.hdir == East || cx.hdir == West {
+			return with(s, "shape", "east_west"), true
+		}
+		return s, true
+	case name == "powered_rail" || name == "detector_rail" || name == "activator_rail":
+		if cx.hdir == East || cx.hdir == West {
+			return with(s, "shape", "east_west"), true
+		}
+		return s, true
+	}
 	if isFence(s) || isPane(s) || isWall(s) {
 		return cx.connectedState(s, cx.pos), true
 	}
@@ -135,6 +243,9 @@ func (cx *ctx) blockState(name string) (uint16, bool) {
 		return with(s, "axis", [3]string{"x", "y", "z"}[axisOf(cx.c.Face)]), true
 	}
 	if hasProp(s, "rotation") {
+		if strings.HasSuffix(name, "_head") || strings.HasSuffix(name, "_skull") {
+			return with(s, "rotation", itoa(int(math.Floor(float64(cx.c.Yaw*16.0/360.0)+0.5))&15)), true
+		}
 		return with(s, "rotation", itoa(Rotation16(cx.c.Yaw))), true
 	}
 	if hasProp(s, "facing") {
@@ -142,6 +253,14 @@ func (cx *ctx) blockState(name string) (uint16, bool) {
 		return s, true
 	}
 	return s, true
+}
+
+func maxOf(key string) int {
+	switch key {
+	case "layers":
+		return 8
+	}
+	return 4
 }
 
 func itoa(n int) string {
@@ -245,6 +364,9 @@ func (cx *ctx) placeExtra(s uint16) {
 	case strings.HasSuffix(name, "_bed"):
 		h := rel(p, dirOf(prop(s, "facing")))
 		cx.w.set(h[0], h[1], h[2], with(s, "part", "head"))
+	case hasProp(s, "half") && prop(s, "half") == "lower" && !hasProp(s, "facing"):
+		u := rel(p, Up)
+		cx.w.set(u[0], u[1], u[2], with(s, "half", "upper"))
 	}
 }
 
