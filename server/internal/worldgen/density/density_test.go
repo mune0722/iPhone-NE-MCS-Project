@@ -32,7 +32,10 @@ func TestOverworldParity(t *testing.T) {
 	json.Unmarshal(raw, &ns)
 	router = ns.NoiseRouter
 	samplers := map[string]Sampler{}
-	type stat struct{ n, bad int; first string }
+	type stat struct {
+		n, bad int
+		first  string
+	}
 	stats := map[string]*stat{}
 	var order []string
 	sc := bufio.NewScanner(gz)
