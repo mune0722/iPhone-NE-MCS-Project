@@ -22,7 +22,7 @@ CPU は通信とモデルの呼び出しだけを担当し、ワールドの計�
 
 ## iPhone に入れる(Mac 不要)
 
-1. GitHub の Actions →「iOS アプリ(未署名 IPA)」の最新の実行を開き、`NEServer-ipa` をダウンロードして解凍する
+1. GitHub の Releases から `NEServer.ipa` をダウンロードする(「最新ビルド」は main に push するたびに更新されます)
 2. Windows の [Sideloadly](https://sideloadly.io/) に `NEServer.ipa` をドラッグし、自分の Apple ID で署名して iPhone に入れる
 3. iPhone の 設定 → 一般 → VPN とデバイス管理 で自分の Apple ID を信頼する
 4. アプリで「起動」→ 表示された `IP:25565` に、同じネットワークの PC の Minecraft Java 版 1.21.4 から接続する

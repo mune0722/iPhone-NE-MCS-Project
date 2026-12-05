@@ -3,7 +3,11 @@ name: iOS アプリ(未署名 IPA)
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -65,3 +69,17 @@ jobs:
           name: NEServer-ipa
           path: ios/NEServer.ipa
           retention-days: 30
+      - name: Releases に出す
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="未署名の IPA です。Sideloadly などで自分の Apple ID で署名して入れてください。
+          コミット: ${GITHUB_SHA::7}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            gh release create "$GITHUB_REF_NAME" ios/NEServer.ipa --title "$GITHUB_REF_NAME" --notes "$NOTES"
+          else
+            gh release delete latest --yes --cleanup-tag || true
+            gh release create latest ios/NEServer.ipa --prerelease --target "$GITHUB_SHA" \
+              --title "最新ビルド ($(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M'))" --notes "$NOTES"
+          fi
