@@ -157,6 +157,8 @@ func runScenario(rc *rcon, sc scenario, slot int) result {
 	z1, z2 := oz-halfZ-8, oz+halfZ+8
 	must(rc.Cmd(fmt.Sprintf("forceload add %d %d %d %d", x1, z1, x2, z2)))
 	time.Sleep(300 * time.Millisecond)
+	// チャンクがティックされる状態になるまで少し回す(読み込み直後は予約ティックが止まっていることがある)
+	stepOracle(rc, 60)
 
 	now := 0
 	checks := append([]int(nil), sc.steps...)
@@ -219,7 +221,11 @@ func must(s string, err error) string {
 // stepOracle はお手本を n tick 進めて、終わるまで待つ。
 func stepOracle(rc *rcon, n int) {
 	t0 := gameTime(rc)
-	must(rc.Cmd(fmt.Sprintf("tick step %d", n)))
+	if n >= 10 { // 20 TPS を待たずに全速で進める(終わると凍結に戻る)
+		must(rc.Cmd(fmt.Sprintf("tick sprint %d", n)))
+	} else {
+		must(rc.Cmd(fmt.Sprintf("tick step %d", n)))
+	}
 	for i := 0; i < 20000; i++ {
 		if gameTime(rc) >= t0+int64(n) {
 			return
@@ -256,6 +262,14 @@ func parseBlock(s string) uint16 {
 	}
 	if !strings.Contains(name, ":") {
 		name = "minecraft:" + name
+	}
+	// 書かれていない真偽のプロパティは false にする(バニラの既定の状態はほぼこの形。それ以外は scenarios.go で全部書く)
+	if b := blockstate.Blocks[name]; b != nil {
+		for k, v := range blockstate.States[b.Default].Props {
+			if _, ok := props[k]; !ok && (v == "true" || v == "false") {
+				props[k] = "false"
+			}
+		}
 	}
 	id, ok := blockstate.ID(name, props)
 	if !ok {

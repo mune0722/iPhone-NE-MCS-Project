@@ -127,35 +127,59 @@ func scenarios() []scenario {
 			g.set(0, -1, 0, "air")
 		}, longSteps},
 		{"water_gallery_shapes", func(g *gen) {
-			// 形のあるブロックが水の通り道にある
+			// 形のあるブロックが水の通り道にある(周りは空気。隣どうしで形が変わらないよう間を空ける)
 			blocks := []string{
 				"oak_slab[type=bottom]", "oak_slab[type=top]", "oak_slab[type=double]",
-				"oak_stairs[facing=north,half=bottom]", "oak_stairs[facing=east,half=top]",
+				"oak_stairs[facing=north,half=bottom,shape=straight]", "oak_stairs[facing=east,half=top,shape=straight]",
 				"glass", "glass_pane", "iron_bars", "oak_fence", "oak_fence_gate[facing=north]",
-				"oak_trapdoor[open=false,half=bottom]", "oak_trapdoor[open=true,facing=north]",
-				"oak_door[facing=east,half=lower,open=false]", "white_carpet", "torch", "oak_sign[rotation=0]",
-				"ladder[facing=north]", "snow[layers=3]", "cobblestone_wall", "chest[facing=north]",
-				"lantern", "sea_pickle", "short_grass", "oak_pressure_plate", "stone_button[face=floor]", "rail",
+				"oak_trapdoor[facing=north,half=bottom,open=false]", "oak_trapdoor[facing=east,half=top,open=true]",
+				"white_carpet", "torch", "oak_sign[rotation=0]", "ladder[facing=north]", "snow[layers=3]",
+				"cobblestone_wall", "chest[facing=north,type=single]", "lantern[hanging=false]", "sea_pickle[pickles=2]",
+				"short_grass", "oak_pressure_plate", "stone_button[face=floor,facing=north]", "rail[shape=north_south]",
+				"cobweb", "bamboo[age=0,leaves=none,stage=0]", "cactus", "farmland[moisture=3]", "oak_leaves[distance=1,persistent=true]",
 			}
 			for i, b := range blocks {
-				x := 2 + (i%7)*2 - 8
-				z := -8 + (i/7)*4
+				x := -6 + (i%6)*3
+				z := -10 + (i/6)*4
 				g.set(x, 0, z, b)
-				g.set(x, 0, z+1, "stone")
 			}
-			g.set(-9, 0, -8, "water")
-			g.set(-9, 0, -4, "water")
-			g.set(-9, 0, 0, "water")
-			g.set(-9, 0, 4, "water")
+			g.set(-9, 0, -10, "water")
+			g.set(-9, 0, -6, "water")
+			g.set(-9, 0, -2, "water")
+			g.set(-9, 0, 2, "water")
+			g.set(-9, 0, 6, "water")
+		}, longSteps},
+		{"water_gallery_doors", func(g *gen) {
+			g.set(2, 0, 0, "oak_door[facing=east,half=lower,hinge=left,open=false]")
+			g.set(2, 1, 0, "oak_door[facing=east,half=upper,hinge=left,open=false]")
+			g.set(2, 0, 4, "oak_door[facing=east,half=lower,hinge=left,open=true]")
+			g.set(2, 1, 4, "oak_door[facing=east,half=upper,hinge=left,open=true]")
+			g.set(2, 0, 8, "tall_grass[half=lower]")
+			g.set(2, 1, 8, "tall_grass[half=upper]")
+			g.set(0, 0, 0, "water")
+			g.set(0, 0, 4, "water")
+			g.set(0, 0, 8, "water")
 		}, longSteps},
 		{"water_waterlog", func(g *gen) {
-			g.set(1, 0, 0, "oak_slab[type=bottom]")
+			// 水源2つにはさまれたハーフブロック・階段は水張りになる(下が固体なので水源化)
 			g.set(0, 0, 0, "water")
-			g.set(0, 0, 3, "water")
-			g.set(0, 0, 4, "oak_slab[type=top]")
-			g.set(1, 0, 3, "oak_stairs[facing=east,half=bottom]")
-			g.set(3, 0, 3, "water")
-			g.set(2, 0, 3, "oak_slab[type=bottom]")
+			g.set(1, 0, 0, "oak_slab[type=bottom]")
+			g.set(2, 0, 0, "water")
+			g.set(0, 0, 4, "water")
+			g.set(1, 0, 4, "oak_stairs[facing=east,half=bottom,shape=straight]")
+			g.set(2, 0, 4, "water")
+			g.set(0, 0, 8, "water")
+			g.set(1, 0, 8, "oak_slab[type=top]")
+			g.set(2, 0, 8, "water")
+			g.set(0, 0, 12, "water")
+			g.set(1, 0, 12, "oak_trapdoor[facing=north,half=bottom,open=false]")
+			g.set(2, 0, 12, "water")
+			g.set(5, 0, -4, "water")
+			g.set(6, 0, -4, "kelp[age=0]")
+			g.set(7, 0, -4, "water")
+			g.set(5, 0, -8, "water")
+			g.set(6, 0, -8, "seagrass")
+			g.set(7, 0, -8, "water")
 		}, longSteps},
 		{"lava_source", func(g *gen) { g.set(0, 0, 0, "lava") }, longSteps},
 		{"lava_ledge", func(g *gen) {
