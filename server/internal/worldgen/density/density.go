@@ -34,6 +34,7 @@ type Compiler struct {
 	noises    map[string]noise.Getter
 	refs      map[string]Sampler
 	compiling map[string]bool
+	interps   []*interpolated
 }
 
 func NewCompiler(seed int64, legacy bool) *Compiler {
@@ -198,7 +199,9 @@ func (c *Compiler) Compile(raw json.RawMessage) Sampler {
 		return constS(0)
 	case "minecraft:interpolated":
 		cxz, cy := i32(n["cell_size_xz"]), i32(n["cell_size_y"])
-		return &interpolated{c.Compile(n["input"]), cxz, cy, c.PointMode, 1 / float32(cxz), 1 / float32(cy)}
+		ip := &interpolated{in: c.Compile(n["input"]), cxz: cxz, cy: cy, point: c.PointMode, invXz: 1 / float32(cxz), invY: 1 / float32(cy)}
+		c.interps = append(c.interps, ip)
+		return ip
 	case "minecraft:noise":
 		s := &noiseS{noise: c.Noise(str(n["noise"])), xz: f64(n["xz_scale"]), y: f64(n["y_scale"])}
 		for i, k := range []string{"shift_x", "shift_y", "shift_z"} {
@@ -483,6 +486,17 @@ type interpolated struct {
 	cxz, cy     int32
 	point       bool
 	invXz, invY float32
+	cc          *cornerCache // BeginVolume で有効になる角の値のキャッシュ(結果は変えない)
+}
+
+// cornerCache は 1 つの interpolated の入力関数の「セル角」の値を、BeginVolume で指定した範囲について覚える。
+// 角の値は点の純関数なので、覚えても結果は変わらない(ブロックごとに 8 角を計算し直さずに済む)。
+type cornerCache struct {
+	ox, oy, oz int32
+	nx, ny, nz int32
+	vals       []float32
+	gen        []uint32
+	cur        uint32 // 現在の世代(gen[i] == cur の角だけ有効)
 }
 
 func (s *interpolated) Sample(x, y, z int32) float32 {
@@ -702,14 +716,14 @@ func (s *powS) Sample(x, y, z int32) float32 {
 // (セルに揃ったチャンク範囲を塗るときの値)。
 func (s *interpolated) volumeSample(x0, y0, z0, dx, dy, dz int32) float32 {
 	x1, y1, z1 := x0+s.cxz, y0+s.cy, z0+s.cxz
-	v000 := s.in.Sample(x0, y0, z0)
-	v100 := s.in.Sample(x1, y0, z0)
-	v010 := s.in.Sample(x0, y1, z0)
-	v110 := s.in.Sample(x1, y1, z0)
-	v001 := s.in.Sample(x0, y0, z1)
-	v101 := s.in.Sample(x1, y0, z1)
-	v011 := s.in.Sample(x0, y1, z1)
-	v111 := s.in.Sample(x1, y1, z1)
+	v000 := s.corner(x0, y0, z0)
+	v100 := s.corner(x1, y0, z0)
+	v010 := s.corner(x0, y1, z0)
+	v110 := s.corner(x1, y1, z0)
+	v001 := s.corner(x0, y0, z1)
+	v101 := s.corner(x1, y0, z1)
+	v011 := s.corner(x0, y1, z1)
+	v111 := s.corner(x1, y1, z1)
 	tz := float32(dz) * s.invXz
 	a := lerpF(tz, v000, v001)
 	b := lerpF(tz, v010, v011)
@@ -724,4 +738,59 @@ func (s *interpolated) volumeSample(x0, y0, z0, dx, dy, dz int32) float32 {
 		v += step
 	}
 	return v
+}
+
+// corner は入力関数の角の値(キャッシュ有効時は覚えた値)。
+func (s *interpolated) corner(x, y, z int32) float32 {
+	c := s.cc
+	if c == nil {
+		return s.in.Sample(x, y, z)
+	}
+	dx, dy, dz := x-c.ox, y-c.oy, z-c.oz
+	if dx < 0 || dy < 0 || dz < 0 || dx%s.cxz != 0 || dy%s.cy != 0 || dz%s.cxz != 0 {
+		return s.in.Sample(x, y, z)
+	}
+	ix, iy, iz := dx/s.cxz, dy/s.cy, dz/s.cxz
+	if ix >= c.nx || iy >= c.ny || iz >= c.nz {
+		return s.in.Sample(x, y, z)
+	}
+	i := (iy*c.nz+iz)*c.nx + ix
+	if c.gen[i] == c.cur {
+		return c.vals[i]
+	}
+	v := s.in.Sample(x, y, z)
+	c.vals[i], c.gen[i] = v, c.cur
+	return v
+}
+
+// BeginVolume は原点 (ox,oy,oz)・大きさ (sx,sy,sz) の範囲(両端の角を含む)で interpolated の角の値を
+// 覚えるようにし、以前の値を捨てる。結果は変わらない(速度だけ)。この Compiler から作った Sampler は
+// BeginVolume 以降、1 つの goroutine からだけ使うこと。範囲がセルに揃っていない関数はキャッシュしない。
+func (c *Compiler) BeginVolume(ox, oy, oz, sx, sy, sz int32) {
+	for _, ip := range c.interps {
+		if ox%ip.cxz != 0 || oy%ip.cy != 0 || oz%ip.cxz != 0 || sx%ip.cxz != 0 || sy%ip.cy != 0 || sz%ip.cxz != 0 {
+			ip.cc = nil
+			continue
+		}
+		nx, ny, nz := sx/ip.cxz+1, sy/ip.cy+1, sz/ip.cxz+1
+		cc := ip.cc
+		if cc == nil || int(nx*ny*nz) != len(cc.vals) {
+			cc = &cornerCache{vals: make([]float32, nx*ny*nz), gen: make([]uint32, nx*ny*nz)}
+			ip.cc = cc
+		}
+		cc.ox, cc.oy, cc.oz, cc.nx, cc.ny, cc.nz = ox, oy, oz, nx, ny, nz
+		cc.cur++
+	}
+}
+
+// EndVolume は BeginVolume で有効にしたキャッシュを無効にする。
+func (c *Compiler) EndVolume() {
+	for _, ip := range c.interps {
+		ip.cc = nil
+	}
+}
+
+// PositionalFactory は RandomState.getOrCreateRandomFactory(id)(ルート乱数 → fromHashOf(id) → forkPositional)。
+func (c *Compiler) PositionalFactory(id string) rng.Positional {
+	return c.random.FromHashOf(fullID(id)).ForkPositional()
 }
