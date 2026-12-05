@@ -794,3 +794,6 @@ func (c *Compiler) EndVolume() {
 func (c *Compiler) PositionalFactory(id string) rng.Positional {
 	return c.random.FromHashOf(fullID(id)).ForkPositional()
 }
+
+// Random はルートの位置乱数ファクトリ(RandomState.random)。
+func (c *Compiler) Random() rng.Positional { return c.random }

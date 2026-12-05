@@ -236,6 +236,13 @@ func (l *List) Find(t [6]int64) string {
 	return leaf.value
 }
 
+// ResetHint は RTree の「直前の葉」を空にする(新しいスレッドで引き始めたのと同じ)。
+func (l *List) ResetHint() {
+	l.mu.Lock()
+	l.last = nil
+	l.mu.Unlock()
+}
+
 // Quantize は Climate.quantizeCoord。
 func Quantize(f float32) int64 { return int64(f * 10000) }
 

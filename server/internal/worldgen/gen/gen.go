@@ -9,6 +9,8 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/biome"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/data"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/density"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/surface"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/terrain"
 )
 
 const (
@@ -22,6 +24,10 @@ type Generator struct {
 	mu      sync.Mutex
 	climate *biome.Climate
 	list    *biome.List
+
+	terr   *terrain.Generator // 遅延(Surface を呼んだとき)
+	surf   *surface.System
+	stored map[[2]int32]*[Sections][64]string // 地表が読むチャンクごとの保存バイオーム
 }
 
 func New(seed int64) *Generator {
@@ -66,4 +72,45 @@ func (g *Generator) Biomes(cx, cz int) [Sections][64]string {
 		}
 	}
 	return out
+}
+
+// noiseBiome はクォート座標のノイズバイオーム名(g.mu を持っている間に呼ぶ)。
+//
+// バニラの地表はチャンクごとに保存されたバイオーム(BIOMES 段階で、区画 下→上・各区画 x→y→z の順に引いたもの)を読む。
+// RTree の「直前の葉」は同点の勝敗に効くので、保存値はチャンクごとに直前の葉を空にして引き、覚える。
+func (g *Generator) noiseBiome(qx, qy, qz int32) string {
+	k := [2]int32{qx >> 2, qz >> 2}
+	arr := g.stored[k]
+	if arr == nil {
+		if g.stored == nil || len(g.stored) >= 512 {
+			g.stored = map[[2]int32]*[Sections][64]string{}
+		}
+		arr = new([Sections][64]string)
+		g.list.ResetHint()
+		qx0, qz0 := k[0]*4, k[1]*4
+		for si := 0; si < Sections; si++ {
+			qy0 := int32((MinY >> 2) + si*4)
+			for x := int32(0); x < 4; x++ {
+				for y := int32(0); y < 4; y++ {
+					for z := int32(0); z < 4; z++ {
+						arr[si][y<<4|z<<2|x] = g.list.Find(g.climate.Sample(qx0+x, qy0+y, qz0+z))
+					}
+				}
+			}
+		}
+		g.stored[k] = arr
+	}
+	return arr[(qy-(MinY>>2))>>2][(qy&3)<<4|(qz&3)<<2|(qx&3)]
+}
+
+// Surface はチャンクの noise 段階(terrain.Fill)に地表の段階(MaterialSystem.buildSurface)をかけ、
+// ブロック状態番号のチャンクを返す。バイオームは BiomeManager のズーム越しに引く。
+func (g *Generator) Surface(cx, cz int32) *surface.Chunk {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.terr == nil {
+		g.terr = terrain.New(g.Seed)
+		g.surf = surface.New(g.terr.Compiler(), g.Seed)
+	}
+	return g.surf.Build(g.terr.Fill(cx, cz), g.noiseBiome)
 }

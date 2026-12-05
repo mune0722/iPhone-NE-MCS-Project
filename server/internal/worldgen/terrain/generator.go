@@ -105,6 +105,9 @@ func New(seed int64) *Generator {
 	return g
 }
 
+// Compiler はこの生成器が使っている密度関数コンパイラ(地表の段階が同じ RandomState を共有するため)。
+func (g *Generator) Compiler() *density.Compiler { return g.comp }
+
 // Fill は doFill 相当: チャンク (cx,cz) の全ブロックを求める。
 func (g *Generator) Fill(cx, cz int32) *Chunk {
 	minX, minZ := cx*16, cz*16
