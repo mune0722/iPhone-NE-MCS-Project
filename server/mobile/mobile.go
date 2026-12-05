@@ -5,6 +5,7 @@ package mobile
 
 import (
 	"net"
+	"path/filepath"
 	"strings"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/lightnet"
@@ -32,8 +33,16 @@ func NewServer(port int, worldDir string, npu TickEngine) *Server {
 		e = npu
 		batch = npu.Batch()
 	}
-	return &Server{s: server.New(server.Config{Port: port, Seed: 1, WorldDir: worldDir}, e, batch)}
+	cfg := server.Config{Port: port, Seed: 1, WorldDir: worldDir}
+	if worldDir != "" {
+		// iOS では作業ディレクトリに書けないので、ops.json はワールドの隣(Documents)に置く
+		cfg.OpsFile = filepath.Join(filepath.Dir(worldDir), "ops.json")
+	}
+	return &Server{s: server.New(cfg, e, batch)}
 }
+
+// Console はサーバーのコンソールからコマンドを実行する(権限レベル 4。例: "op 名前")。結果はログに出る。
+func (m *Server) Console(cmd string) { m.s.Console(cmd) }
 
 func (m *Server) Start() error  { return m.s.Start() }
 func (m *Server) Stop()         { m.s.Stop() }

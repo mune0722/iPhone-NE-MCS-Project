@@ -14,7 +14,12 @@ type cmdEnv struct {
 	p *Player
 }
 
-func (e cmdEnv) Self() command.Player { return cmdPlayer{e.p} }
+func (e cmdEnv) Self() command.Player {
+	if e.p == nil {
+		return consolePlayer{}
+	}
+	return cmdPlayer{e.p}
+}
 
 // Players は参加中のプレイヤーを参加順に返す。
 func (e cmdEnv) Players() []command.Player {
@@ -48,6 +53,10 @@ func (e cmdEnv) Broadcast(m command.Msg) {
 }
 
 func (e cmdEnv) Reply(to command.Player, m command.Msg) {
+	if _, ok := to.(consolePlayer); ok {
+		e.s.Logs.Info("%s", plain(m))
+		return
+	}
 	to.(cmdPlayer).p.send(systemChat(m))
 }
 

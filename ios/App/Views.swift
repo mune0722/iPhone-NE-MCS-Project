@@ -286,6 +286,7 @@ struct LogView: View {
     @EnvironmentObject var m: ServerModel
     @State private var warnOnly = false
     @State private var follow = true
+    @State private var command = ""
 
     private var lines: [LogLine] {
         warnOnly ? m.logs.filter { $0.lv != "INFO" } : m.logs
@@ -311,6 +312,20 @@ struct LogView: View {
                     if follow, let last = lines.last { withAnimation { proxy.scrollTo(last.seq, anchor: .bottom) } }
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    TextField("コマンド(例: op 名前、time set day)", text: $command)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.system(.footnote, design: .monospaced))
+                        .submitLabel(.send)
+                        .onSubmit(send)
+                    Button("実行", action: send).disabled(command.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .padding(10)
+                .background(.bar)
+            }
             .navigationTitle("サーバーログ")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -324,6 +339,14 @@ struct LogView: View {
                 }
             }
         }
+    }
+
+    private func send() {
+        let c = command.trimmingCharacters(in: .whitespaces)
+        guard !c.isEmpty else { return }
+        m.console(c)
+        command = ""
+        follow = true
     }
 
     private func time(_ ms: Int64) -> String {

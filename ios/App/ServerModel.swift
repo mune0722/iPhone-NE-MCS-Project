@@ -136,6 +136,11 @@ final class ServerModel: ObservableObject {
         poll()
     }
 
+    /// サーバーのコンソールでコマンドを実行する(結果はログに出る)
+    func console(_ cmd: String) {
+        server?.console(cmd)
+    }
+
     func applyEngine() {
         if let units = engineChoice.units {
             engine.load(units: units)
