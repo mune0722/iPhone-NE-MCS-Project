@@ -56,6 +56,7 @@ type Config struct {
 type Server struct {
 	cfg        Config
 	containers map[[3]int]*container // 開いているチェストなど
+	orbs       map[int32]*entity.Orb // 経験値オーブ
 	Logs       *LogBuf
 
 	ln      net.Listener
@@ -119,6 +120,7 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.fl = fluid.New(fluidWorld{s.level})
 	s.items = map[int32]*entity.Item{}
 	s.containers = map[[3]int]*container{}
+	s.orbs = map[int32]*entity.Orb{}
 	s.world = newWorldState()
 	s.world.load(cfg.WorldDir)
 	s.lootSeq = loot.NewSequences(cfg.Seed)

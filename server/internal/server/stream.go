@@ -8,6 +8,7 @@ import (
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
@@ -125,6 +126,7 @@ func (s *Server) join(p *Player) {
 		p.send(b)
 	}
 	s.sendItems(p)
+	s.sendOrbs(p)
 	p.sendHealth()
 	p.joined = true
 	s.Logs.Info("%s が参加しました(%s)", p.name, p.addr)
@@ -226,6 +228,7 @@ func (s *Server) step() {
 	s.flushFluid()
 	s.tickWorld()
 	s.tickItems()
+	s.tickOrbs()
 	s.lightStep()
 	if s.tick%UnloadEvery == 0 {
 		r := s.cfg.ViewDistance + 2
@@ -397,6 +400,12 @@ func (s *Server) dig(p *Player, x, y, z int) {
 	s.dropBlockLoot(p, x, y, z, old) // サバイバルなら、壊す前の状態でドロップを決める
 	if blockstate.States[old].BlockEntity {
 		s.removeBlockEntity(x, y, z, true) // チェストなどの中身をばらまく
+	}
+	if p.gamemode == 0 && item.HasCorrectToolForDrops(itemNames[p.inv[36+p.held].id], blockstate.States[old].Block, blockstate.States[old].NeedsTool) {
+		// spawnAfterBreak の経験値(シルクタッチは未対応。Block.popExperience: ブロックの中心から)
+		if xp := blockExperience(blockstate.States[old].Block); xp > 0 {
+			s.awardExperience(float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, xp)
+		}
 	}
 	s.fl.Destroy(x, y, z) // 水を含むブロックなら水が残る。周りに液体ティックを予約する
 	s.stats.edit()

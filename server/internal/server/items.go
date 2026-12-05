@@ -205,7 +205,7 @@ func (s *Server) tickItems() {
 		// 拾う(Player.touch → ItemEntity.playerTouch)
 		if !it.Removed && it.PickupDelay == 0 {
 			for _, p := range s.players {
-				if !p.joined || p.gamemode == 3 {
+				if !p.joined || p.gamemode == 3 || p.sv.dead {
 					continue
 				}
 				pb := entity.AABB{MinX: p.x - 0.3, MinY: p.y, MinZ: p.z - 0.3, MaxX: p.x + 0.3, MaxY: p.y + 1.8, MaxZ: p.z + 0.3}.Inflate(1, 0.5, 1)

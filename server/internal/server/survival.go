@@ -47,10 +47,18 @@ type survival struct {
 	fireTicks      int32 // remainingFireTicks
 	lastAir        int32
 	lastFlags      int8
+	xpLevel        int32
+	xpProgress     float32
+	xpTotal        int32
+	takeXpDelay    int
+	lastLevelUp    int64
+	lastXp         int32
+	lastXpLevel    int32
+	lastXpProgress float32
 }
 
 func newSurvival() survival {
-	return survival{health: 20, food: 20, saturation: 5, lastHealth: -1, useSlot: -1, air: 300, lastAir: 300, fireTicks: -20}
+	return survival{health: 20, food: 20, saturation: 5, lastHealth: -1, useSlot: -1, air: 300, lastAir: 300, fireTicks: -20, lastXp: -1}
 }
 
 // writeSpawnInfo は CommonPlayerSpawnInfo。
@@ -84,6 +92,9 @@ func (s *Server) tickSurvival(p *Player) {
 	}
 	if sv.invulnerable > 0 {
 		sv.invulnerable--
+	}
+	if sv.takeXpDelay > 0 {
+		sv.takeXpDelay--
 	}
 	s.tickUsing(p)
 	s.tickEnvironment(p)
@@ -131,6 +142,9 @@ func (s *Server) tickSurvival(p *Player) {
 	}
 	if sv.health != sv.lastHealth || sv.food != sv.lastFood || sv.saturation != sv.lastSaturation {
 		p.sendHealth()
+	}
+	if sv.xpTotal != sv.lastXp || sv.xpLevel != sv.lastXpLevel || sv.xpProgress != sv.lastXpProgress {
+		p.sendExperience()
 	}
 }
 
@@ -213,6 +227,12 @@ func (s *Server) die(p *Player, damageType string) {
 	p.send(pk.Frame())
 	s.broadcast(systemChat(msg))
 	p.closeMenu(false)
+	// 経験値を落とす(Player.getBaseExperienceReward: レベル×7、最大 100)
+	if p.gamemode != 3 {
+		if xp := min(int(p.sv.xpLevel)*7, 100); xp > 0 {
+			s.awardExperience(p.x, p.y, p.z, xp)
+		}
+	}
 	// 持ち物をばらまく(Inventory.dropAll、throwRandomly)
 	for i := range p.inv {
 		if i == 0 || p.inv[i].empty() {

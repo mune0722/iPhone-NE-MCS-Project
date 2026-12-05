@@ -81,6 +81,9 @@ func (s *Server) savePlayer(p *Player) error {
 		"SelectedItemSlot":    int32(p.held),
 		"playerGameType":      int32(p.gamemode),
 		"Dimension":           "minecraft:overworld",
+		"XpLevel":             sv.xpLevel,
+		"XpP":                 sv.xpProgress,
+		"XpTotal":             sv.xpTotal,
 	}
 	return writeRoot(s.playerPath(p), data)
 }
@@ -138,6 +141,15 @@ func (s *Server) loadPlayer(p *Player) bool {
 	}
 	if v, ok := d["fall_distance"].(float64); ok {
 		sv.fallDistance = v
+	}
+	if v, ok := d["XpLevel"].(int32); ok {
+		sv.xpLevel = v
+	}
+	if v, ok := d["XpP"].(float32); ok {
+		sv.xpProgress = v
+	}
+	if v, ok := d["XpTotal"].(int32); ok {
+		sv.xpTotal = v
 	}
 	sv.dead = sv.health <= 0 // 死んだまま抜けた(クライアントは体力 0 を受け取ると死亡画面を出す)
 	p.sv = sv
