@@ -9,6 +9,7 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
@@ -392,67 +393,57 @@ func (s *Server) dig(p *Player, x, y, z int) {
 	s.flushFluid()
 }
 
-func (s *Server) place(p *Player, x, y, z, face int) {
-	defer func() {
-		c := s.level.Column(x>>4, z>>4)
-		s.blockUpdate(x, y, z, c)
-	}()
+func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 	item := itemNames[p.inv[36+p.held].id]
 	name := strings.TrimPrefix(item, "minecraft:")
-	cur := s.level.Get(x, y, z)
+	cur0 := s.level.Get(x, y, z)
 	if strings.HasSuffix(name, "_hoe") { // クワで耕す
-		if b := stateName(cur); b == "grass_block" || b == "dirt" || b == "dirt_path" {
+		if b := stateName(cur0); b == "grass_block" || b == "dirt" || b == "dirt_path" {
 			s.level.Set(x, y, z, uint16(stFarm))
+			s.blockUpdate(x, y, z, s.level.Column(x>>4, z>>4))
 		}
 		return
 	}
 	if face < 0 || face > 5 {
 		return
 	}
-	tx, ty, tz := x+faces[face][0], y+faces[face][1], z+faces[face][2]
-	if blockstate.States[cur].Replaceable { // 草などは置き換える
-		tx, ty, tz = x, y, z
-	}
-	if ty < chunk.MinY || ty >= chunk.MinY+chunk.Height {
-		return
-	}
-	var v int32 = -1
+	var changes []placement.Change
 	switch name {
-	case "water_bucket":
-		v = stWater
-	case "lava_bucket":
-		v = stLava
-	default:
-		if id, ok := blockstate.ID(item, nil); ok {
-			v = id
-		} else if id, ok := blockstate.ID(itemToBlockName(item), nil); ok {
-			v = id
+	case "water_bucket", "lava_bucket":
+		tx, ty, tz := x+faces[face][0], y+faces[face][1], z+faces[face][2]
+		if blockstate.States[cur0].Replaceable {
+			tx, ty, tz = x, y, z
 		}
+		v := uint16(stWater)
+		if name == "lava_bucket" {
+			v = uint16(stLava)
+		}
+		if blockstate.States[s.level.Get(tx, ty, tz)].Replaceable {
+			changes = []placement.Change{{X: tx, Y: ty, Z: tz, State: v}}
+		}
+	default:
+		changes = placement.Place(s.level, placement.Click{
+			Item: item, X: x, Y: y, Z: z, Face: face, CX: cur[0], CY: cur[1], CZ: cur[2],
+			Yaw: p.yaw, Pitch: p.pitch, Sneak: p.sneak, PX: p.x, PY: p.y, PZ: p.z,
+		})
 	}
-	if v < 0 {
-		return
-	}
-	if !blockstate.States[s.level.Get(tx, ty, tz)].Replaceable {
+	if len(changes) == 0 {
+		// 置けなかった: クライアントの見た目を元に戻す
+		tx, ty, tz := x+faces[face][0], y+faces[face][1], z+faces[face][2]
+		s.blockUpdate(x, y, z, s.level.Column(x>>4, z>>4))
 		s.blockUpdate(tx, ty, tz, s.level.Column(tx>>4, tz>>4))
 		return
 	}
-	s.fl.SetBlock(tx, ty, tz, uint16(v)) // 隣の液体に知らせ、水・溶岩なら流れ始める
-	s.stats.edit()
-	s.Logs.Info("%s が %s を置きました (%d, %d, %d)", p.name, stateName(uint16(v)), tx, ty, tz)
-	s.flushFluid()
-}
-
-// itemToBlockName はアイテム名とブロック名が違うもの(種など)の対応。
-func itemToBlockName(item string) string {
-	switch item {
-	case "minecraft:redstone":
-		return "minecraft:redstone_wire"
-	case "minecraft:wheat_seeds":
-		return "minecraft:wheat"
-	case "minecraft:string":
-		return "minecraft:tripwire"
+	for _, ch := range changes {
+		if ch.Y < chunk.MinY || ch.Y >= chunk.MinY+chunk.Height {
+			continue
+		}
+		s.fl.SetBlock(ch.X, ch.Y, ch.Z, ch.State) // 隣の液体に知らせ、水・溶岩なら流れ始める
+		s.stats.edit()
+		s.Logs.Info("%s が %s を置きました (%d, %d, %d)", p.name, stateName(ch.State), ch.X, ch.Y, ch.Z)
 	}
-	return item
+	s.flushFluid()
+	s.blockUpdate(x, y, z, s.level.Column(x>>4, z>>4))
 }
 
 // --- 統計 ---

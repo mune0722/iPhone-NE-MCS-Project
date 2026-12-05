@@ -91,6 +91,9 @@ func main() {
 	if *mode == "record" || *mode == "both" {
 		record(cases, rec, *cache, *addr, *rconAddr, *limit)
 	}
+	if *mode == "learn" {
+		learn(cases, rec)
+	}
 	if *mode == "compare" || *mode == "both" {
 		compare(cases, rec, *show)
 	}
@@ -298,5 +301,62 @@ func compare(cases []Case, rec map[string]Result, show int) {
 			fmt.Printf("    setup %d,%d,%d %s fill=%v\n", s.X, s.Y, s.Z, s.State, s.Fill)
 		}
 		fmt.Printf("    バニラ: %v\n    自作  : %v\n", b.want, b.got)
+	}
+}
+
+// learn は、facing を持つブロックごとに、どの決め方が全ケースと合うか調べる。
+func learn(cases []Case, rec map[string]Result) {
+	type agg struct {
+		ok map[string]bool
+		n  int
+	}
+	res := map[string]*agg{}
+	for _, c := range cases {
+		r, have := rec[c.Key()]
+		if !have {
+			continue
+		}
+		tx, ty, tz := c.Click[0]+placement.Offsets[c.Face][0], c.Click[1]+placement.Offsets[c.Face][1], c.Click[2]+placement.Offsets[c.Face][2]
+		v, ok := r.Changes[rel(tx, ty, tz)]
+		if !ok {
+			continue
+		}
+		id, _ := blockstate.Parse(v)
+		s := &blockstate.States[id]
+		f, ok := s.Props["facing"]
+		if !ok || s.Item != c.Item {
+			continue
+		}
+		cand := placement.Candidates(placement.Click{Face: c.Face, Yaw: c.Yaw, Pitch: c.Pitch})
+		a := res[s.Block]
+		if a == nil {
+			a = &agg{ok: map[string]bool{}}
+			for k := range cand {
+				a.ok[k] = true
+			}
+			res[s.Block] = a
+		}
+		a.n++
+		for k, d := range cand {
+			if placement.DirName(d) != f {
+				a.ok[k] = false
+			}
+		}
+	}
+	var names []string
+	for k := range res {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		a := res[n]
+		var rs []string
+		for k, v := range a.ok {
+			if v {
+				rs = append(rs, k)
+			}
+		}
+		sort.Strings(rs)
+		fmt.Printf("%-45s n=%-4d %v\n", n, a.n, rs)
 	}
 }

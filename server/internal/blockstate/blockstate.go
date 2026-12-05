@@ -215,6 +215,7 @@ func EdgeBlocked(lo, hi uint16, axis int) bool {
 
 // ShapeFree は、このブロック状態が形による遮りを持たない(どの面も空)なら true。
 func ShapeFree(s uint16) bool { return States[s].OccCls == [6]uint8{} }
+
 // Parse は "minecraft:oak_stairs[facing=north,half=top]" の形の文字列を状態の番号にする。
 // "minecraft:" を省いてもよい。足りないプロパティは既定の値。
 func Parse(s string) (int32, bool) {

@@ -23,6 +23,7 @@ type Player struct {
 	// tick ループの中だけで触る
 	x, y, z    float64
 	yaw, pitch float32
+	sneak      bool
 	onGround   bool
 	moved      bool
 	joined     bool
@@ -210,6 +211,9 @@ func (p *Player) readLoop() {
 		case proto.SPLook:
 			yaw, pitch := r.F32(), r.F32()
 			s.enqueue(func() { p.yaw, p.pitch, p.moved = yaw, pitch, true })
+		case proto.SPInput:
+			sneak := r.U8()&32 != 0
+			s.enqueue(func() { p.sneak = sneak })
 		case proto.SPKeepAlive:
 			if v := r.I64(); v == p.kaID.Load() {
 				p.ping.Store(time.Since(time.Unix(0, p.kaSent.Load())).Milliseconds())
@@ -231,14 +235,12 @@ func (p *Player) readLoop() {
 			r.VarInt()
 			x, y, z := r.Position()
 			face := int(r.VarInt())
-			r.F32()
-			r.F32()
-			r.F32()
+			cur := [3]float64{float64(r.F32()), float64(r.F32()), float64(r.F32())}
 			r.Bool()
 			r.Bool()
 			seq := r.VarInt()
 			s.enqueue(func() {
-				s.place(p, x, y, z, face)
+				s.place(p, x, y, z, face, cur)
 				ack := proto.NewPacket(proto.PAckDigging)
 				ack.VarInt(seq)
 				p.send(ack.Frame())

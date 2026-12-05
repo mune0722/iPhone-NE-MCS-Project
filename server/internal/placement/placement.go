@@ -51,7 +51,5 @@ var air = func() uint16 { id, _ := blockstate.ID("minecraft:air", nil); return u
 
 func st(id uint16) *blockstate.State { return &blockstate.States[id] }
 
-// Place は click の結果起こる変化を返す。置けなければ nil。
-func Place(w World, c Click) []Change {
-	return nil
-}
+// DirName は向きの番号の名前("north" など)。
+func DirName(d int) string { return dirNames[d] }

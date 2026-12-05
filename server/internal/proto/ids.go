@@ -73,6 +73,7 @@ var (
 	SPPosition        = sb("play", "move_player_pos")
 	SPPositionLook    = sb("play", "move_player_pos_rot")
 	SPLook            = sb("play", "move_player_rot")
+	SPInput           = sb("play", "player_input")
 	SPFlying          = sb("play", "move_player_status_only")
 	SPDig             = sb("play", "player_action")
 	SPHeldItem        = sb("play", "set_carried_item")
