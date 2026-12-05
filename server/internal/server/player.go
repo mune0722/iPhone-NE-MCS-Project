@@ -27,6 +27,7 @@ type Player struct {
 	moved      bool
 	joined     bool
 	held       int
+	gamemode   int // 0 サバイバル / 1 クリエイティブ / 2 アドベンチャー / 3 スペクテイター
 	hotbar     [9]int32
 	tpID       int32
 
@@ -47,7 +48,7 @@ type Player struct {
 
 func newPlayer(s *Server, c net.Conn, r *bufio.Reader, name string, uuid [16]byte) *Player {
 	return &Player{
-		s: s, conn: c, r: r, name: name, uuid: uuid,
+		s: s, conn: c, r: r, name: name, uuid: uuid, gamemode: 1,
 		out: make(chan []byte, 8192), closed: make(chan struct{}),
 		hotbar: [9]int32{itemID("stone"), itemID("oak_planks"), itemID("glass"), itemID("torch"),
 			itemID("redstone"), itemID("redstone_block"), itemID("redstone_lamp"), itemID("oak_stairs"), itemID("water_bucket")},

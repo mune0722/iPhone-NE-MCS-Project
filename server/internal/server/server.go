@@ -12,11 +12,11 @@ import (
 	"fmt"
 	"math/rand"
 	"net"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/lightnet"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
@@ -440,7 +440,7 @@ func infoPacket(p *Player) []byte {
 	pk.UUID(p.uuid)
 	pk.String(p.name)
 	pk.VarInt(0)
-	pk.VarInt(1)
+	pk.VarInt(int32(p.gamemode))
 	pk.Bool(true)
 	return pk.Frame()
 }
@@ -465,32 +465,7 @@ func spawnPacket(p *Player) []byte {
 
 func (s *Server) command(p *Player, cmd string) {
 	s.Logs.Info("%s がコマンド: /%s", p.name, cmd)
-	f := strings.Fields(cmd)
-	if len(f) == 0 {
-		return
-	}
-	switch f[0] {
-	case "help":
-		p.systemMsg("/engine npu|cpu  計算エンジンの切り替え", "white")
-		p.systemMsg("/compare on|off  NPU と CPU の結果・速度を比較", "white")
-		p.systemMsg("/stats  今の状態", "white")
-	case "engine":
-		if len(f) > 1 {
-			s.useCPU = f[1] == "cpu" || s.main == s.cpu
-			s.Logs.Info("エンジン: %s", s.current().Name())
-			s.chat("計算エンジン: "+s.current().Name(), "aqua")
-		}
-	case "compare":
-		if len(f) > 1 {
-			s.compare = f[1] == "on"
-			s.chat(fmt.Sprintf("比較モード: %v", s.compare), "aqua")
-		}
-	case "stats":
-		st := s.snapshot()
-		p.systemMsg(fmt.Sprintf("TPS %.1f / MSPT %.2fms / エンジン %s %.2fms", st.TPS, st.MSPT, st.Engine, st.EngineMs), "aqua")
-	default:
-		p.systemMsg("知らないコマンドです。/help", "red")
-	}
+	command.Run(cmdEnv{s: s, p: p}, cmd)
 }
 
 // --- 統計 ---

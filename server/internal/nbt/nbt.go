@@ -317,3 +317,13 @@ func Write(out io.Writer, root map[string]any) error {
 	}
 	return w.Flush()
 }
+
+// WriteNetwork は名前のないルートとして書く(1.20.2 以降のネットワーク上の形式。チャットのコンポーネントなど)。
+func WriteNetwork(out io.Writer, root map[string]any) error {
+	w := bufio.NewWriter(out)
+	w.WriteByte(tagCompound)
+	if err := wpayload(w, root); err != nil {
+		return err
+	}
+	return w.Flush()
+}
