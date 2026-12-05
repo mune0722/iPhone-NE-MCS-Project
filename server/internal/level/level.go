@@ -2,7 +2,7 @@
 package level
 
 import (
-	"math"
+	"runtime"
 	"sync"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/anvil"
@@ -10,6 +10,7 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/gen"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/terrain"
 )
 
 const Biome = "minecraft:plains"
@@ -24,18 +25,93 @@ type Level struct {
 
 	Loaded, Generated int64 // 統計
 
-	genOnce sync.Once
-	gen     *gen.Generator
-}
-
-// Gen はバニラ準拠の生成器(初回にノイズ等を組み立てる)。
-func (l *Level) Gen() *gen.Generator {
-	l.genOnce.Do(func() { l.gen = gen.New(l.Seed) })
-	return l.gen
+	workers chan *genWorker // 使い回す生成器
+	pending map[[2]int]bool // 裏で読み込み・生成中
+	jobs    chan [2]int     // 裏の作業の待ち行列
+	jobOnce sync.Once
 }
 
 func New(dir string, seed int64) *Level {
-	return &Level{Dir: dir, Seed: seed, cols: map[[2]int]*chunk.Column{}, dirty: map[SecKey]bool{}}
+	return &Level{Dir: dir, Seed: seed, cols: map[[2]int]*chunk.Column{}, dirty: map[SecKey]bool{},
+		workers: make(chan *genWorker, 8), pending: map[[2]int]bool{}}
+}
+
+// GenWorkers は裏で生成する goroutine の数(iPhone は性能コア 2 つ)。
+var GenWorkers = max(1, min(runtime.NumCPU()-1, 4))
+
+// Request はチャンクを裏で用意する(読み込み or 生成)。もうあるか用意中なら何もしない。
+// 用意できたものは Peek で取れる。
+func (l *Level) Request(cx, cz int) {
+	l.jobOnce.Do(func() {
+		l.jobs = make(chan [2]int, 4096)
+		for i := 0; i < GenWorkers; i++ {
+			go l.jobLoop()
+		}
+	})
+	k := [2]int{cx, cz}
+	l.mu.Lock()
+	if l.cols[k] != nil || l.pending[k] {
+		l.mu.Unlock()
+		return
+	}
+	l.pending[k] = true
+	l.mu.Unlock()
+	select {
+	case l.jobs <- k:
+	default:
+		l.mu.Lock()
+		delete(l.pending, k)
+		l.mu.Unlock()
+	}
+}
+
+func (l *Level) jobLoop() {
+	for k := range l.jobs {
+		c, loaded := l.load(k[0], k[1])
+		if c == nil {
+			c = l.generate(k[0], k[1])
+			ComputeLight(c)
+			c.Dirty = true
+		}
+		l.mu.Lock()
+		delete(l.pending, k)
+		if l.cols[k] == nil {
+			l.cols[k] = c
+			if loaded {
+				l.Loaded++
+			} else {
+				l.Generated++
+			}
+			l.markChunkDirty(k[0], k[1])
+		}
+		l.mu.Unlock()
+	}
+}
+
+// Pending は裏で用意中のチャンク数。
+func (l *Level) Pending() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.pending)
+}
+
+// load は保存からチャンクを読む(なければ nil)。ロックの外で呼ぶ。
+func (l *Level) load(cx, cz int) (*chunk.Column, bool) {
+	if l.Dir == "" {
+		return nil, false
+	}
+	root, err := anvil.ReadChunkNBT(l.Dir, cx, cz)
+	if err != nil || root == nil {
+		return nil, false
+	}
+	if st, _ := root["Status"].(string); st != "minecraft:full" {
+		return nil, false
+	}
+	col, err := anvil.ToColumn(cx, cz, root)
+	if err != nil {
+		return nil, false
+	}
+	return col, true
 }
 
 // Column はチャンクを返す。メモリになければ保存から読み、なければ生成する。
@@ -168,6 +244,7 @@ var (
 	stGrass     = mustID("minecraft:grass_block")
 	stSand      = mustID("minecraft:sand")
 	stWater     = mustID("minecraft:water")
+	stLava      = mustID("minecraft:lava")
 )
 
 func mustID(name string) uint16 {
@@ -180,43 +257,49 @@ func mustID(name string) uint16 {
 
 const SeaLevel = 62
 
-func hash(seed int64, x, z int) float64 {
-	h := uint64(seed) ^ uint64(x)*0x9E3779B97F4A7C15 ^ uint64(z)*0xC2B2AE3D27D4EB4F
-	h ^= h >> 31
-	h *= 0xBF58476D1CE4E5B9
-	h ^= h >> 29
-	return float64(h&0xFFFFFF) / float64(0xFFFFFF)
-}
-
-func valueNoise(seed int64, x, z float64) float64 {
-	x0, z0 := math.Floor(x), math.Floor(z)
-	fx, fz := x-x0, z-z0
-	sx, sz := fx*fx*(3-2*fx), fz*fz*(3-2*fz)
-	ix, iz := int(x0), int(z0)
-	a := hash(seed, ix, iz)
-	b := hash(seed, ix+1, iz)
-	c := hash(seed, ix, iz+1)
-	d := hash(seed, ix+1, iz+1)
-	return (a*(1-sx)+b*sx)*(1-sz) + (c*(1-sx)+d*sx)*sz
-}
-
-// Height は (x,z) の地表の高さ。
+// Height は (x, z) の一番上の空気でないブロックの y(なければ最下層-1)。チャンクがなければ読み込み・生成する。
 func (l *Level) Height(x, z int) int {
-	fx, fz := float64(x), float64(z)
-	h := 0.0
-	amp, freq := 1.0, 1.0/96
-	for o := 0; o < 4; o++ {
-		h += amp * (valueNoise(l.Seed+int64(o), fx*freq, fz*freq)*2 - 1)
-		amp /= 2
-		freq *= 2
+	c := l.Column(x>>4, z>>4)
+	for y := chunk.MinY + chunk.Height - 1; y >= chunk.MinY; y-- {
+		if v := c.Get(x&15, y, z&15); !blockstate.States[v].Air {
+			return y
+		}
 	}
-	return 64 + int(h*14)
+	return chunk.MinY - 1
 }
 
 func (l *Level) generate(cx, cz int) *chunk.Column {
+	w := l.worker()
+	defer l.release(w)
+	return w.generate(cx, cz)
+}
+
+// genWorker は 1 つの goroutine 専用の生成器一式(terrain の Generator は並行に使えない)。
+type genWorker struct {
+	terrain *terrain.Generator
+	gen     *gen.Generator
+}
+
+func (l *Level) worker() *genWorker {
+	select {
+	case w := <-l.workers:
+		return w
+	default:
+		return &genWorker{terrain: terrain.New(l.Seed), gen: gen.New(l.Seed)}
+	}
+}
+
+func (l *Level) release(w *genWorker) {
+	select {
+	case l.workers <- w:
+	default:
+	}
+}
+
+// generate はバニラ準拠の noise 段階(空気・石・水・溶岩)とバイオームまで。地表・彫り・地物はまだ。
+func (w *genWorker) generate(cx, cz int) *chunk.Column {
 	c := chunk.New(cx, cz)
-	// バイオームはバニラと同じ(地形はまだ仮)
-	bs := l.Gen().Biomes(cx, cz)
+	bs := w.gen.Biomes(cx, cz)
 	for si := range bs {
 		b := &[64]uint16{}
 		for i, name := range bs[si] {
@@ -224,32 +307,21 @@ func (l *Level) generate(cx, cz int) *chunk.Column {
 		}
 		c.Biomes[si] = b
 	}
-	for lz := 0; lz < 16; lz++ {
-		for lx := 0; lx < 16; lx++ {
-			x, z := cx*16+lx, cz*16+lz
-			h := l.Height(x, z)
-			for y := chunk.MinY; y <= h; y++ {
-				var v uint16
-				switch {
-				case y == chunk.MinY:
-					v = stBedrock
-				case y < 0:
-					v = stDeepslate
-				case y < h-3:
-					v = stStone
-				case h <= SeaLevel+1:
-					v = stSand
-				case y < h:
-					v = stDirt
-				default:
-					v = stGrass
-				}
-				c.Set(lx, y, lz, v)
-			}
-			for y := h + 1; y <= SeaLevel; y++ {
-				c.Set(lx, y, lz, stWater)
-			}
+	t := w.terrain.Fill(int32(cx), int32(cz))
+	for i, b := range t.Blocks {
+		var v uint16
+		switch b {
+		case terrain.Stone:
+			v = stStone
+		case terrain.Water:
+			v = stWater
+		case terrain.Lava:
+			v = stLava
+		default:
+			continue
 		}
+		x, z, y := i&15, (i>>4)&15, i>>8+chunk.MinY
+		c.Set(x, y, z, v)
 	}
 	return c
 }

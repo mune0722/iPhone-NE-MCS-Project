@@ -171,19 +171,37 @@ func (s *Server) sendChunks(p *Player, max int) {
 	if len(p.queue) == 0 {
 		return
 	}
-	n := min(max, len(p.queue))
+	// 用意できたもの(近い順)から送り、まだのものは裏の生成に頼む。
 	t0 := time.Now()
+	var ready []*chunk.Column
+	rest := p.queue[:0]
+	requested := 0
+	for _, k := range p.queue {
+		if len(ready) < max {
+			if c := s.level.Peek(k[0], k[1]); c != nil {
+				ready = append(ready, c)
+				p.chunks[k] = true
+				continue
+			}
+		}
+		if requested < 4*level.GenWorkers {
+			s.level.Request(k[0], k[1])
+			requested++
+		}
+		rest = append(rest, k)
+	}
+	p.queue = rest
+	if len(ready) == 0 {
+		return
+	}
 	p.send(proto.NewPacket(proto.PChunkBatchStart).Frame())
-	for _, k := range p.queue[:n] {
-		c := s.level.Column(k[0], k[1])
+	for _, c := range ready {
 		p.send(c.Packet(proto.PMapChunk, registry.PlainsIndex))
-		p.chunks[k] = true
 	}
 	bd := proto.NewPacket(proto.PChunkBatchDone)
-	bd.VarInt(int32(n))
+	bd.VarInt(int32(len(ready)))
 	p.send(bd.Frame())
-	p.queue = p.queue[n:]
-	s.stats.chunkSend(n, time.Since(t0))
+	s.stats.chunkSend(len(ready), time.Since(t0))
 }
 
 // --- 1 tick ---
