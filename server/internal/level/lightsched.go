@@ -19,14 +19,17 @@ var (
 	emitOf    []byte
 	attenOf   []byte
 	skyDownOf []byte
+	shapeFree []bool // 形による光の遮りを持たない状態(どの面も空)
 )
 
 func init() {
 	n := len(blockstate.States)
 	emitOf, attenOf, skyDownOf = make([]byte, n), make([]byte, n), make([]byte, n)
+	shapeFree = make([]bool, n)
 	for i, s := range blockstate.States {
 		emitOf[i] = byte(s.Emit)
 		attenOf[i] = byte(max(1, s.Damp))
+		shapeFree[i] = blockstate.ShapeFree(uint16(i))
 		if s.SkyDown {
 			skyDownOf[i] = 1
 		}
@@ -114,11 +117,16 @@ func directSky(c *chunk.Column) []byte {
 	for lz := 0; lz < 16; lz++ {
 		for lx := 0; lx < 16; lx++ {
 			lv := 15
+			var above uint16 // 1 つ上のセルの状態(いちばん上の上は空気)
 			for y := chunk.Height - 1; y >= 0; y-- {
 				v := c.Get(lx, y+chunk.MinY, lz)
-				if lv < 15 || skyDownOf[v] == 0 { // 減らずに落ちるのは 15 のときだけ
+				switch {
+				case blockstate.EdgeBlocked(v, above, 1):
+					lv = 0 // 上との間が形で塞がれている(下の分は 0 のままで、本当の値以下)
+				case lv < 15 || skyDownOf[v] == 0: // 減らずに落ちるのは 15 のときだけ
 					lv = max(0, lv-int(attenOf[v]))
 				}
+				above = v
 				out[y*256+lz*16+lx] = byte(lv)
 			}
 		}
@@ -226,15 +234,39 @@ func (l *Level) fillInput(in []byte, b int, keys []SecKey) {
 		for i, k := range keys {
 			emit, atten, skd := plane(lightnet.InEmit, i), plane(lightnet.InAtten, i), plane(lightnet.InSkyDown, i)
 			bin, sin := plane(lightnet.InBlk, i), plane(lightnet.InSky, i)
+			occ := [3][]byte{plane(lightnet.InOccX, i), plane(lightnet.InOccY, i), plane(lightnet.InOccZ, i)}
+			var sts [lightnet.Cells]uint16
 			for y := 0; y < lightnet.Size; y++ {
 				for z := 0; z < lightnet.Size; z++ {
 					for x := 0; x < lightnet.Size; x++ {
 						c := lightnet.Idx(x, y, z)
 						v, sk, bl := l.cell(k, x-1, y-1, z-1)
+						sts[c] = v
 						emit[c] = emitOf[v]
 						atten[c] = attenOf[v]
 						skd[c] = skyDownOf[v]
 						bin[c], sin[c] = bl, sk // 中も今の値から出発する
+					}
+				}
+			}
+			// 形による遮り: セル c と、軸の +1 側のセルの間
+			for y := 0; y < lightnet.Size; y++ {
+				for z := 0; z < lightnet.Size; z++ {
+					for x := 0; x < lightnet.Size; x++ {
+						c := lightnet.Idx(x, y, z)
+						for axis, n := range [3]int{x, y, z} {
+							if n == lightnet.Size-1 {
+								continue
+							}
+							nc := c + [3]int{1, lightnet.Size * lightnet.Size, lightnet.Size}[axis]
+							sa, sb := sts[c], sts[nc]
+							if shapeFree[sa] && shapeFree[sb] {
+								continue
+							}
+							if blockstate.EdgeBlocked(sa, sb, axis) {
+								occ[axis][c] = 1
+							}
+						}
 					}
 				}
 			}

@@ -17,11 +17,13 @@ func truth(l *Level, x0, z0, w int) (sky, blk []int8) {
 	sky, blk = make([]int8, n), make([]int8, n)
 	att := make([]int8, n)
 	sd := make([]bool, n)
+	st := make([]uint16, n)
 	for y := 0; y < H; y++ {
 		for z := 0; z < w; z++ {
 			for x := 0; x < w; x++ {
 				v := l.Get(x0+x, y+chunk.MinY, z0+z)
 				i := idx(x, y, z)
+				st[i] = v
 				att[i] = int8(attenOf[v])
 				sd[i] = skyDownOf[v] == 1
 				blk[i] = int8(emitOf[v])
@@ -32,9 +34,11 @@ func truth(l *Level, x0, z0, w int) (sky, blk []int8) {
 	for z := 0; z < w; z++ {
 		for x := 0; x < w; x++ {
 			i := idx(x, H-1, z)
-			if sd[i] {
+			switch {
+			case blockstate.EdgeBlocked(st[i], 0, 1): // 上の空気との間が形で塞がれている
+			case sd[i]:
 				sky[i] = 15
-			} else {
+			default:
 				sky[i] = max(0, 15-att[i])
 			}
 		}
@@ -59,6 +63,15 @@ func truth(l *Level, x0, z0, w int) (sky, blk []int8) {
 						continue
 					}
 					j := idx(nx, ny, nz)
+					// 形による遮り(バニラの shapeOccludes): 軸の負の側のセルが lo
+					ax := [6]int{1, 1, 0, 0, 2, 2}[d]
+					lo, hi := i, j
+					if o[ax] < 0 {
+						lo, hi = j, i
+					}
+					if blockstate.EdgeBlocked(st[lo], st[hi], ax) {
+						continue
+					}
 					v := level - att[j]
 					if isSky && d == 0 && level == 15 && sd[j] {
 						v = 15
@@ -173,4 +186,81 @@ func TestLightBatchMatchesGlobalBFS(t *testing.T) {
 	b = settle(t, l)
 	t.Logf("破壊後の収束: バッチ %d 回", b)
 	compare(t, l, "破壊後")
+}
+
+// 形による光の遮り(ハーフブロック・階段・トラップドアなど)を混ぜても、答えと完全に一致する。
+func TestLightBatchShapes(t *testing.T) {
+	l := New("", 11)
+	const C = 4
+	for cz := -C / 2; cz < C/2; cz++ {
+		for cx := -C / 2; cx < C/2; cx++ {
+			l.Column(cx, cz)
+		}
+	}
+	var shaped []uint16
+	for i := range blockstate.States {
+		if !shapeFree[i] {
+			shaped = append(shaped, uint16(i))
+		}
+	}
+	id := func(n string, p map[string]string) uint16 { v, _ := blockstate.ID(n, p); return uint16(v) }
+	torch, glow, stone := id("minecraft:torch", nil), id("minecraft:glowstone", nil), id("minecraft:stone", nil)
+	r := rand.New(rand.NewSource(5))
+	pick := func() uint16 { return shaped[r.Intn(len(shaped))] }
+	scatter := func(n int) {
+		for i := 0; i < n; i++ {
+			x, z := r.Intn(C*16-12)-C*8+6, r.Intn(C*16-12)-C*8+6
+			h := l.Height(x, z)
+			switch i % 6 {
+			case 0: // 形のあるブロックの塊
+				for k := 0; k < 12; k++ {
+					l.Set(x+r.Intn(3)-1, h+1+r.Intn(4), z+r.Intn(3)-1, pick())
+				}
+			case 1:
+				l.Set(x, h+1+r.Intn(3), z, torch)
+			case 2:
+				l.Set(x, h+1+r.Intn(5), z, glow)
+			case 3: // 形のあるブロックの屋根(空の光を止める)
+				y := h + 2 + r.Intn(3)
+				for dx := -3; dx <= 3; dx++ {
+					for dz := -3; dz <= 3; dz++ {
+						if r.Intn(8) != 0 {
+							l.Set(x+dx, y, z+dz, pick())
+						}
+					}
+				}
+			case 4: // 石の箱の中に形のあるブロックと光源
+				for dx := -2; dx <= 2; dx++ {
+					for dy := 0; dy <= 4; dy++ {
+						for dz := -2; dz <= 2; dz++ {
+							if dx == -2 || dx == 2 || dz == -2 || dz == 2 || dy == 0 || dy == 4 {
+								l.Set(x+dx, h+1+dy, z+dz, stone)
+							} else if r.Intn(3) == 0 {
+								l.Set(x+dx, h+1+dy, z+dz, pick())
+							}
+						}
+					}
+				}
+				l.Set(x, h+3, z, torch)
+			case 5:
+				l.Set(x, h+1+r.Intn(3), z, pick())
+			}
+		}
+	}
+	scatter(120)
+	settle(t, l)
+	compare(t, l, "形あり設置後")
+	for round := 0; round < 3; round++ {
+		for i := 0; i < 150; i++ {
+			x, z := r.Intn(C*16-4)-C*8+2, r.Intn(C*16-4)-C*8+2
+			y := l.Height(x, z) + 1 + r.Intn(6)
+			if r.Intn(2) == 0 {
+				l.Set(x, y, z, 0)
+			} else {
+				l.Set(x, y, z, pick())
+			}
+		}
+		settle(t, l)
+		compare(t, l, "形あり変更後")
+	}
 }

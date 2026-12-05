@@ -21,6 +21,33 @@ public class DumpStates {
         if (Shapes.joinIsNotEmpty(Shapes.block(), s, net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST)) return "P";
         return "F";
     }
+    // 光の遮りの面の形(LightEngine.getOcclusionShape の結果)を、軸+面上の箱の並びで分類する。0 は空
+    static final java.util.Map<String, Integer> CLS = new java.util.LinkedHashMap<>();
+    static final java.util.List<VoxelShape> REP = new java.util.ArrayList<>();
+    static final java.util.List<Integer> REP_AXIS = new java.util.ArrayList<>();
+
+    static int faceClass(VoxelShape s, Direction d) {
+        if (s.isEmpty()) return 0;
+        int ax = d.getAxis().ordinal();
+        java.util.List<String> bs = new java.util.ArrayList<>();
+        for (AABB bb : s.toAabbs()) {
+            double[] lo = {bb.minX, bb.minY, bb.minZ}, hi = {bb.maxX, bb.maxY, bb.maxZ};
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 3; i++) if (i != ax) sb.append(String.format("%.5f-%.5f,", lo[i], hi[i]));
+            bs.add(sb.toString());
+        }
+        java.util.Collections.sort(bs);
+        String key = ax + ":" + String.join(";", bs);
+        Integer id = CLS.get(key);
+        if (id == null) {
+            id = CLS.size() + 1;
+            CLS.put(key, id);
+            REP.add(s);
+            REP_AXIS.add(ax);
+        }
+        return id;
+    }
+
     public static void main(String[] a) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
@@ -80,6 +107,11 @@ public class DumpStates {
                 }
                 o.addProperty("sturdy", sturdy.toString()); // down,up,north,south,west,east
                 o.addProperty("occFaces", occ.toString());
+                // 光の遮りの面の形の分類(下,上,北,南,西,東の順、0=空)。useShapeForLightOcclusion でない状態は全部 0
+                JsonArray cls = new JsonArray();
+                for (Direction d : Direction.values())
+                    cls.add(faceClass(net.minecraft.world.level.lighting.LightEngine.getOcclusionShape(st, d), d));
+                o.add("occCls", cls);
                 o.addProperty("signal", st.getOwnSignal(g, p));
             } catch (Throwable t) {
                 errors++;
@@ -91,5 +123,29 @@ public class DumpStates {
             new GsonBuilder().create().toJson(arr, w);
         }
         System.out.println("states=" + arr.size() + " errors=" + errors);
+        // 面の形の分類どうしが面を塞ぐか(Shapes.faceShapeOccludes そのまま)。同じ軸どうしだけ意味がある
+        int n = REP.size() + 1;
+        JsonObject ft = new JsonObject();
+        ft.addProperty("n", n);
+        JsonArray rows = new JsonArray();
+        for (int i = 0; i < n; i++) {
+            StringBuilder sb = new StringBuilder();
+            for (int j = 0; j < n; j++) {
+                VoxelShape x = i == 0 ? Shapes.empty() : REP.get(i - 1), y = j == 0 ? Shapes.empty() : REP.get(j - 1);
+                boolean sameAxis = i == 0 || j == 0 || REP_AXIS.get(i - 1).equals(REP_AXIS.get(j - 1));
+                sb.append(sameAxis && Shapes.faceShapeOccludes(x, y) ? '1' : '0');
+            }
+            rows.add(sb.toString());
+        }
+        ft.add("rows", rows);
+        JsonArray axes = new JsonArray();
+        axes.add(-1);
+        for (int ax : REP_AXIS) axes.add(ax);
+        ft.add("axis", axes);
+        String out2 = a.length > 1 ? a[1] : "facetable.json.gz";
+        try (var w = new OutputStreamWriter(new GZIPOutputStream(new FileOutputStream(out2)), "UTF-8")) {
+            new GsonBuilder().create().toJson(ft, w);
+        }
+        System.out.println("faceClasses=" + n);
     }
 }

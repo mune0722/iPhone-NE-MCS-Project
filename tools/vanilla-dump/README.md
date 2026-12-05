@@ -11,6 +11,6 @@ java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports --outp
 # 2. 状態ごとの性質(光・固さ・当たり判定など)。上の実行で libraries/ と versions/ が展開される
 CP=$(find $PWD/libraries -name "*.jar" | tr '\n' ':')$PWD/versions/26.3/server-26.3.jar
 javac -cp "$CP" -d out DumpStates.java
-java -cp "out:$CP" DumpStates states.json.gz
-cp states.json.gz <リポジトリ>/server/internal/blockstate/
+java -cp "out:$CP" DumpStates states.json.gz facetable.json.gz   # 2つ目は光の遮りの面の形の表
+cp states.json.gz facetable.json.gz <リポジトリ>/server/internal/blockstate/
 ```

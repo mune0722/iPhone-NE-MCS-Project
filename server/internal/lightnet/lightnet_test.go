@@ -28,6 +28,11 @@ func TestWriteFixture(t *testing.T) {
 				*p(InAtten) = byte(1 + r.Intn(15))
 				*p(InSkyDown) = 0
 			}
+			for k := InOccX; k <= InOccZ; k++ {
+				if r.Intn(5) == 0 { // 形で塞がれた辺(きれいに 3 軸ばらばらに)
+					*p(k) = 1
+				}
+			}
 			if r.Intn(60) == 0 {
 				*p(InEmit) = byte(r.Intn(16))
 			}

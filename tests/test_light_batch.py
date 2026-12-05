@@ -8,16 +8,17 @@ import sys
 import numpy as np
 import torch
 
-from npumc.light_batch import LightBatchModel, SIZE
+from npumc.light_batch import INPUT_NAMES, LightBatchModel, SIZE
 
 B = 4
+NIN = len(INPUT_NAMES)  # 入力の面の数(Go の lightnet.NumIn と同じ)
 
 
 def main():
     raw = np.fromfile("server/internal/lightnet/fixture.bin", dtype=np.uint8)
     n = B * SIZE ** 3
-    ins = [raw[k * n:(k + 1) * n].reshape(B, SIZE, SIZE, SIZE) for k in range(5)]
-    want = [raw[(5 + k) * n:(6 + k) * n].reshape(B, SIZE, SIZE, SIZE) for k in range(2)]
+    ins = [raw[k * n:(k + 1) * n].reshape(B, SIZE, SIZE, SIZE) for k in range(NIN)]
+    want = [raw[(NIN + k) * n:(NIN + 1 + k) * n].reshape(B, SIZE, SIZE, SIZE) for k in range(2)]
     model = LightBatchModel().eval()
     ok = True
     for dtype in (torch.float32, torch.float16):

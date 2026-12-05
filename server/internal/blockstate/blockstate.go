@@ -15,6 +15,9 @@ import (
 //go:embed states.json.gz
 var raw []byte
 
+//go:embed facetable.json.gz
+var rawFace []byte
+
 type Fluid struct {
 	Type    string `json:"type"`
 	Amount  int    `json:"amount"`
@@ -51,6 +54,7 @@ type State struct {
 	Collision     [][6]float64      `json:"collision"`
 	Sturdy        string            `json:"sturdy"`   // 下,上,北,南,西,東 の順に 1/0
 	OccFaces      string            `json:"occFaces"` // 同じ順に E(空)/P(一部)/F(全面)
+	OccCls        [6]uint8          `json:"occCls"`   // 光の遮りの面の形の分類(同じ順、0=空)。useShapeForLightOcclusion でなければ全部 0
 	Signal        int               `json:"signal"`
 }
 
@@ -77,6 +81,10 @@ func init() {
 		return
 	}
 	if err := json.NewDecoder(zr).Decode(&States); err != nil {
+		loadErr = err
+		return
+	}
+	if err := loadFaceTable(); err != nil {
 		loadErr = err
 		return
 	}
@@ -156,3 +164,50 @@ func With(state int32, prop, value string) (int32, bool) {
 	id, ok := byKey[key(s.Block, p)]
 	return id, ok
 }
+
+// faceOcc[a][b] は、面の形の分類 a と b を向かい合わせたとき面が完全に塞がるか
+// (バニラの Shapes.faceShapeOccludes の結果を表にしたもの)。
+var faceOcc [][]bool
+
+func loadFaceTable() error {
+	zr, err := gzip.NewReader(bytes.NewReader(rawFace))
+	if err != nil {
+		return err
+	}
+	var ft struct {
+		N    int      `json:"n"`
+		Rows []string `json:"rows"`
+	}
+	if err := json.NewDecoder(zr).Decode(&ft); err != nil {
+		return err
+	}
+	if ft.N > 255 || len(ft.Rows) != ft.N {
+		return fmt.Errorf("面の形の表が壊れている: n=%d", ft.N)
+	}
+	faceOcc = make([][]bool, ft.N)
+	for i, r := range ft.Rows {
+		faceOcc[i] = make([]bool, ft.N)
+		for j := range r {
+			faceOcc[i][j] = r[j] == '1'
+		}
+	}
+	return nil
+}
+
+// 軸(0=x, 1=y, 2=z)ごとの、正の側の向き(下,上,北,南,西,東 の並びでの番号)と負の側の向き。
+var (
+	posFace = [3]int{5, 1, 3} // 東, 上, 南
+	negFace = [3]int{4, 0, 2} // 西, 下, 北
+)
+
+// EdgeBlocked は、隣り合う 2 つのセルの間を、形のせいで光が通れないか(バニラの shapeOccludes)。
+// lo は軸の負の側のセルの状態、hi は正の側のセルの状態(x なら lo の東と hi の西が向かい合う)。
+// 向きによらず同じ結果になる(光が lo→hi でも hi→lo でも)。
+func EdgeBlocked(lo, hi uint16, axis int) bool {
+	a := States[lo].OccCls[posFace[axis]]
+	b := States[hi].OccCls[negFace[axis]]
+	return faceOcc[a][b]
+}
+
+// ShapeFree は、このブロック状態が形による遮りを持たない(どの面も空)なら true。
+func ShapeFree(s uint16) bool { return States[s].OccCls == [6]uint8{} }

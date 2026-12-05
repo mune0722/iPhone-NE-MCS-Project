@@ -6,7 +6,7 @@ import Mcs
 /// Go のサーバーから呼ばれる光の計算エンジン。Core ML(Neural Engine)で区画バッチを計算する。
 final class NPUEngine: NSObject, MobileTickEngineProtocol {
     static let modelName = "Light"
-    static let inputNames = ["emit", "atten", "skydown", "blk_in", "sky_in"]
+    static let inputNames = ["emit", "atten", "skydown", "blk_in", "sky_in", "occx", "occy", "occz"]
     static let outputNames = ["blk_out", "sky_out"]
 
     private let lock = NSLock()
