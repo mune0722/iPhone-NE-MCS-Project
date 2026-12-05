@@ -25,8 +25,11 @@ type Sampler interface {
 
 // Compiler は RandomState 相当(シードからノイズと乱数を作り、関数をコンパイルする)。
 type Compiler struct {
-	Seed      int64
-	Legacy    bool
+	Seed   int64
+	Legacy bool
+	// PointMode が真なら interpolated を sampleValue(1 点ずつの三重線形)で評価する。
+	// 偽(既定)ならチャンク生成と同じ sampleVolume の経路(セル内を y 方向に足し込む)で評価する。
+	PointMode bool
 	random    rng.Positional
 	noises    map[string]noise.Getter
 	refs      map[string]Sampler
@@ -194,7 +197,8 @@ func (c *Compiler) Compile(raw json.RawMessage) Sampler {
 	case "minecraft:blend_offset", "minecraft:beardifier":
 		return constS(0)
 	case "minecraft:interpolated":
-		return &interpolated{c.Compile(n["input"]), i32(n["cell_size_xz"]), i32(n["cell_size_y"])}
+		cxz, cy := i32(n["cell_size_xz"]), i32(n["cell_size_y"])
+		return &interpolated{c.Compile(n["input"]), cxz, cy, c.PointMode, 1 / float32(cxz), 1 / float32(cy)}
 	case "minecraft:noise":
 		s := &noiseS{noise: c.Noise(str(n["noise"])), xz: f64(n["xz_scale"]), y: f64(n["y_scale"])}
 		for i, k := range []string{"shift_x", "shift_y", "shift_z"} {
@@ -475,12 +479,17 @@ func (s *sliceS) Sample(x, y, z int32) float32 {
 }
 
 type interpolated struct {
-	in      Sampler
-	cxz, cy int32
+	in          Sampler
+	cxz, cy     int32
+	point       bool
+	invXz, invY float32
 }
 
 func (s *interpolated) Sample(x, y, z int32) float32 {
 	rx, ry, rz := floorMod(x, s.cxz), floorMod(y, s.cy), floorMod(z, s.cxz)
+	if !s.point {
+		return s.volumeSample(x-rx, y-ry, z-rz, rx, ry, rz)
+	}
 	if rx == 0 && ry == 0 && rz == 0 {
 		return s.in.Sample(x, y, z)
 	}
@@ -687,4 +696,32 @@ func (s *powS) Sample(x, y, z int32) float32 {
 		return float32(math.Pow(float64(s.base.Sample(x, y, z)), s.cExp))
 	}
 	return float32(math.Pow(float64(s.base.Sample(x, y, z)), float64(s.exp.Sample(x, y, z))))
+}
+
+// volumeSample は InterpolatedFunction$Sampler.sampleWithBlockStep / fillCell の計算順序を再現する
+// (セルに揃ったチャンク範囲を塗るときの値)。
+func (s *interpolated) volumeSample(x0, y0, z0, dx, dy, dz int32) float32 {
+	x1, y1, z1 := x0+s.cxz, y0+s.cy, z0+s.cxz
+	v000 := s.in.Sample(x0, y0, z0)
+	v100 := s.in.Sample(x1, y0, z0)
+	v010 := s.in.Sample(x0, y1, z0)
+	v110 := s.in.Sample(x1, y1, z0)
+	v001 := s.in.Sample(x0, y0, z1)
+	v101 := s.in.Sample(x1, y0, z1)
+	v011 := s.in.Sample(x0, y1, z1)
+	v111 := s.in.Sample(x1, y1, z1)
+	tz := float32(dz) * s.invXz
+	a := lerpF(tz, v000, v001)
+	b := lerpF(tz, v010, v011)
+	c := lerpF(tz, v100, v101)
+	d := lerpF(tz, v110, v111)
+	tx := float32(dx) * s.invXz
+	lo := lerpF(tx, a, c)
+	hi := lerpF(tx, b, d)
+	step := float32((hi - lo) * s.invY)
+	v := lo + float32(step*0)
+	for i := int32(0); i < dy; i++ {
+		v += step
+	}
+	return v
 }

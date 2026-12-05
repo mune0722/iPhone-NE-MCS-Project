@@ -24,6 +24,7 @@ func TestOverworldParity(t *testing.T) {
 	defer f.Close()
 	gz, _ := gzip.NewReader(f)
 	c := NewCompiler(12345, false)
+	c.PointMode = true // sampleBlockValueUncached は 1 点ずつの経路
 	var router map[string]json.RawMessage
 	raw, _ := data.Get("noise_settings/overworld")
 	var ns struct {
