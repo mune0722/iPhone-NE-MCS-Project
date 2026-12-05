@@ -285,3 +285,17 @@ func (c *Climate) Sample(qx, qy, qz int32) [6]int64 {
 		Quantize(c.Weirdness.Sample(x, y, z)),
 	}
 }
+
+// OverworldPossible は BiomeSource.possibleBiomes の順(パラメータ表に最初に出てきた順、重複なし)。
+func OverworldPossible() []string {
+	owOnce.Do(loadOverworld)
+	seen := map[string]bool{}
+	var out []string
+	for _, n := range owLeaves {
+		if !seen[n.value] {
+			seen[n.value] = true
+			out = append(out, n.value)
+		}
+	}
+	return out
+}
