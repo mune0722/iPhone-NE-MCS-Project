@@ -10,5 +10,5 @@ ios/*.ipa
 
 # バニラの jar とデータ生成の出力は入れない
 *.jar
-vanilla/
-gen/
+/vanilla/
+/gen/
