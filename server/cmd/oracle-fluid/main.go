@@ -263,14 +263,6 @@ func parseBlock(s string) uint16 {
 	if !strings.Contains(name, ":") {
 		name = "minecraft:" + name
 	}
-	// 書かれていない真偽のプロパティは false にする(バニラの既定の状態はほぼこの形。それ以外は scenarios.go で全部書く)
-	if b := blockstate.Blocks[name]; b != nil {
-		for k, v := range blockstate.States[b.Default].Props {
-			if _, ok := props[k]; !ok && (v == "true" || v == "false") {
-				props[k] = "false"
-			}
-		}
-	}
 	id, ok := blockstate.ID(name, props)
 	if !ok {
 		panic("ブロックが分からない: " + s)

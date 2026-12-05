@@ -136,7 +136,8 @@ func scenarios() []scenario {
 				"white_carpet", "torch", "oak_sign[rotation=0]", "ladder[facing=north]", "snow[layers=3]",
 				"cobblestone_wall", "chest[facing=north,type=single]", "lantern[hanging=false]", "sea_pickle[pickles=2]",
 				"short_grass", "oak_pressure_plate", "stone_button[face=floor,facing=north]", "rail[shape=north_south]",
-				"cobweb", "bamboo[age=0,leaves=none,stage=0]", "cactus", "farmland[moisture=3]", "oak_leaves[distance=1,persistent=true]",
+				// 置いた直後に周りを見て形・生存が変わるもの(竹・サボテン・葉の距離など)は設置の担当で確かめるので入れない
+				"cobweb", "farmland[moisture=3]",
 			}
 			for i, b := range blocks {
 				x := -6 + (i%6)*3
@@ -154,11 +155,8 @@ func scenarios() []scenario {
 			g.set(2, 1, 0, "oak_door[facing=east,half=upper,hinge=left,open=false]")
 			g.set(2, 0, 4, "oak_door[facing=east,half=lower,hinge=left,open=true]")
 			g.set(2, 1, 4, "oak_door[facing=east,half=upper,hinge=left,open=true]")
-			g.set(2, 0, 8, "tall_grass[half=lower]")
-			g.set(2, 1, 8, "tall_grass[half=upper]")
 			g.set(0, 0, 0, "water")
 			g.set(0, 0, 4, "water")
-			g.set(0, 0, 8, "water")
 		}, longSteps},
 		{"water_waterlog", func(g *gen) {
 			// 水源2つにはさまれたハーフブロック・階段は水張りになる(下が固体なので水源化)

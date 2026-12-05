@@ -209,7 +209,13 @@ func (e *Engine) SetBlock(x, y, z int, id uint16) bool {
 }
 
 // SetBlockCommand は /setblock と同じ順番(flags=2 で置き、そのあと近隣更新)。答え合わせ用。
+// BlockInput.place は置く前に Block.updateFromNeighbourShapes を通す。水を含むブロック
+// (SimpleWaterloggedBlock)はその updateShape で液体ティックを予約するので、ここで同じ予約をする。
+// 形そのもの(壁の柱・葉の距離など)の更新は placement の担当。
 func (e *Engine) SetBlockCommand(x, y, z int, id uint16) bool {
+	if f := fluidOf[id]; !isLiquid[id] && f.Kind != None && inRange(y) && e.W.Get(x, y, z) != id {
+		e.schedule(x, y, z, f.ftype(), e.tickDelay(f.Kind))
+	}
 	if !e.setBlock(x, y, z, id, flagClients) {
 		return false
 	}
