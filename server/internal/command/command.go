@@ -60,12 +60,14 @@ type Env interface {
 	// Op は名前のプレイヤーを OP にする(on)か外す。変わったときだけ true。
 	Op(name string, on bool) bool
 	Engine() Engine
+	World() World
 }
 
 // requiredLevel は各コマンドに必要な権限レベル(バニラと同じ。/ne は自作)。
 var requiredLevel = map[string]int{
 	"say": 2, "me": 0, "seed": 2, "list": 0, "tp": 2, "teleport": 2, "gamemode": 2,
 	"give": 2, "clear": 2, "op": 3, "deop": 3, "ne": 2,
+	"time": 2, "weather": 2, "difficulty": 2,
 }
 
 var gameModes = map[string]int{"survival": 0, "creative": 1, "adventure": 2, "spectator": 3}
@@ -108,6 +110,12 @@ func Run(env Env, input string) {
 		opCommand(env, input, rest, name == "op")
 	case "ne":
 		neCommand(env, rest)
+	case "time":
+		timeCommand(env, env.World(), input, rest)
+	case "weather":
+		weatherCommand(env, env.World(), input, rest)
+	case "difficulty":
+		difficultyCommand(env, env.World(), input, rest)
 	default:
 		unknown(env, input)
 	}

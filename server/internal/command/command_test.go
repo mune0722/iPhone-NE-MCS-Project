@@ -122,6 +122,7 @@ func (e *fakeEnv) Op(name string, on bool) bool {
 	return false
 }
 func (e *fakeEnv) Engine() Engine { return e.engine }
+func (e *fakeEnv) World() World   { return nil }
 
 // last は Alice に最後に送った文言。
 func (e *fakeEnv) last() Msg {

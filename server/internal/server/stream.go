@@ -126,6 +126,10 @@ func (s *Server) join(p *Player) {
 			o.send(spawnPacket(p))
 		}
 	}
+	p.send(s.world.difficultyPacket())
+	for _, b := range s.world.joinPackets() {
+		p.send(b)
+	}
 	s.sendItems(p)
 	p.joined = true
 	s.Logs.Info("%s が参加しました(%s)", p.name, p.addr)
@@ -225,6 +229,7 @@ func (s *Server) step() {
 	}
 	s.fl.Tick()
 	s.flushFluid()
+	s.tickWorld()
 	s.tickItems()
 	s.lightStep()
 	if s.tick%UnloadEvery == 0 {
@@ -241,6 +246,9 @@ func (s *Server) step() {
 		}
 	}
 	if s.tick%SaveEvery == 0 {
+		if err := s.world.save(s.cfg.WorldDir); err != nil {
+			s.Logs.Err("時計・天気の保存に失敗: %v", err)
+		}
 		if n, err := s.level.SaveAll(); err != nil {
 			s.Logs.Err("自動保存に失敗: %v", err)
 		} else if n > 0 {

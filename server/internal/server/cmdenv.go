@@ -159,3 +159,5 @@ func (e cmdEngine) Stats() string {
 	st := e.s.snapshot()
 	return fmt.Sprintf("TPS %.1f / MSPT %.2fms / エンジン %s %.2fms", st.TPS, st.MSPT, st.Engine, st.EngineMs)
 }
+
+func (e cmdEnv) World() command.World { return cmdWorld{e.s} }

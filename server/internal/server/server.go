@@ -65,6 +65,7 @@ type Server struct {
 	// 以下は tick ループの中だけで触る
 	level      *level.Level
 	fl         *fluid.Engine          // 水と溶岩の流れ
+	world      *worldState            // 時計・天気・難易度
 	items      map[int32]*entity.Item // 落ちているアイテム
 	lootSeq    *loot.Sequences        // ルートテーブルの乱数列(ワールドのシード由来)
 	flChanged  [][3]int               // 液体の計算でブロックが変わった場所(送信待ち)
@@ -114,6 +115,8 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	}
 	s.fl = fluid.New(fluidWorld{s.level})
 	s.items = map[int32]*entity.Item{}
+	s.world = newWorldState()
+	s.world.load(cfg.WorldDir)
 	s.lootSeq = loot.NewSequences(cfg.Seed)
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
 	if main == nil {
@@ -162,6 +165,9 @@ func (s *Server) Stop() {
 		p.close()
 	}
 	s.players = map[int32]*Player{}
+	if err := s.world.save(s.cfg.WorldDir); err != nil {
+		s.Logs.Err("時計・天気の保存に失敗: %v", err)
+	}
 	if n, err := s.level.SaveAll(); err != nil {
 		s.Logs.Err("ワールドの保存に失敗: %v", err)
 	} else {
