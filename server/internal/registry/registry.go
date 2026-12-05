@@ -13,6 +13,11 @@ var Full []byte
 //go:embed registry_ids.bin
 var IDsOnly []byte
 
+// Tags はバニラ 1.21.4 のタグ一式(tools/gen_tags.js で作ったもの)。
+//
+//go:embed tags.bin
+var Tags []byte
+
 const (
 	OverworldIndex = 0
 	PlainsIndex    = 39

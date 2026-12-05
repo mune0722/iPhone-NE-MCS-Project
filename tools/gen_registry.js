@@ -22,14 +22,18 @@ function write (file, packets) {
   fs.writeFileSync(path.join(out, file), Buffer.concat(parts))
 }
 
+// 1.21.3 の一覧に無く、1.21.4 で追加されたもの(本物のクライアント向けの ID 一覧の末尾に足す)
+const EXTRA = { 'minecraft:worldgen/biome': ['minecraft:pale_garden'], 'minecraft:trim_material': ['minecraft:resin'] }
+
 const full = []
 const idsOnly = []
 const info = {}
 for (const key of Object.keys(codec)) {
   const reg = codec[key]
   full.push({ name: 'registry_data', params: reg })
-  idsOnly.push({ name: 'registry_data', params: { id: reg.id, entries: reg.entries.map(e => ({ key: e.key })) } })
-  info[reg.id] = reg.entries.map(e => e.key)
+  const keys = reg.entries.map(e => e.key).concat(EXTRA[reg.id] || [])
+  idsOnly.push({ name: 'registry_data', params: { id: reg.id, entries: keys.map(key => ({ key })) } })
+  info[reg.id] = keys
 }
 write('registry_full.bin', full)
 write('registry_ids.bin', idsOnly)

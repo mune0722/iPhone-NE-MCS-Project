@@ -448,6 +448,7 @@ func (s *Server) handleLogin(c net.Conn, r *bufio.Reader, addr string) {
 	} else {
 		p.writeNow(registry.Full)
 	}
+	p.writeNow(registry.Tags)
 	p.writeNow(proto.NewPacket(proto.CfgFinish).Frame())
 	if err := p.expect(proto.SCfgFinish, nil); err != nil {
 		s.Logs.Warn("%s 設定中に切断: %v", name, err)
