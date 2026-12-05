@@ -6,6 +6,7 @@ package server
 
 import (
 	"bufio"
+	crand "crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -402,6 +403,9 @@ func (s *Server) handleLogin(c net.Conn, r *bufio.Reader, addr string) {
 	ok.UUID(uuid)
 	ok.String(name)
 	ok.VarInt(0)
+	var session [16]byte // 26.3: セッション ID(接続ごとにランダム)
+	crand.Read(session[:])
+	ok.UUID(session)
 	p.writeNow(ok.Frame())
 
 	// login_acknowledged を待つ
