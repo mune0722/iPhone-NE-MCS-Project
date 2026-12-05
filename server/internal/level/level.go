@@ -10,7 +10,6 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/gen"
-	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/terrain"
 )
 
 const Biome = "minecraft:plains"
@@ -277,10 +276,9 @@ func (l *Level) generate(cx, cz int) *chunk.Column {
 	return w.generate(cx, cz)
 }
 
-// genWorker は 1 つの goroutine 専用の生成器一式(terrain の Generator は並行に使えない)。
+// genWorker は 1 つの goroutine 専用の生成器(内部にキャッシュを持つので並行には使わない)。
 type genWorker struct {
-	terrain *terrain.Generator
-	gen     *gen.Generator
+	gen *gen.Generator
 }
 
 func (l *Level) worker() *genWorker {
@@ -288,7 +286,7 @@ func (l *Level) worker() *genWorker {
 	case w := <-l.workers:
 		return w
 	default:
-		return &genWorker{terrain: terrain.New(l.Seed), gen: gen.New(l.Seed)}
+		return &genWorker{gen: gen.New(l.Seed)}
 	}
 }
 
@@ -299,7 +297,7 @@ func (l *Level) release(w *genWorker) {
 	}
 }
 
-// generate はバニラ準拠の noise 段階(空気・石・水・溶岩)とバイオームまで。地表・彫り・地物はまだ。
+// generate はバニラ準拠の noise 段階・地表の段階とバイオームまで。洞窟の彫り・地物はまだ。
 func (w *genWorker) generate(cx, cz int) *chunk.Column {
 	c := chunk.New(cx, cz)
 	bs := w.gen.Biomes(cx, cz)
@@ -310,17 +308,9 @@ func (w *genWorker) generate(cx, cz int) *chunk.Column {
 		}
 		c.Biomes[si] = b
 	}
-	t := w.terrain.Fill(int32(cx), int32(cz))
-	for i, b := range t.Blocks {
-		var v uint16
-		switch b {
-		case terrain.Stone:
-			v = stStone
-		case terrain.Water:
-			v = stWater
-		case terrain.Lava:
-			v = stLava
-		default:
+	sf := w.gen.Surface(int32(cx), int32(cz))
+	for i, v := range sf.States {
+		if v == 0 {
 			continue
 		}
 		x, z, y := i&15, (i>>4)&15, i>>8+chunk.MinY

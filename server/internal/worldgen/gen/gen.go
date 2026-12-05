@@ -56,22 +56,10 @@ func New(seed int64) *Generator {
 // Biomes はチャンクの全区画のノイズバイオーム(区画ごと 4×4×4、並びは y<<4|z<<2|x)。
 // バニラの ChunkAccess.fillBiomesFromNoise と同じく、各クォート位置で climate を引いて表を探す。
 func (g *Generator) Biomes(cx, cz int) [Sections][64]string {
-	var out [Sections][64]string
-	g.mu.Lock() // density の Sampler と RTree の直前結果は共有状態を持たないが、念のため順序を固定する
+	g.mu.Lock()
 	defer g.mu.Unlock()
-	qx0, qz0 := int32(cx*4), int32(cz*4)
-	for si := 0; si < Sections; si++ {
-		qy0 := int32((MinY >> 2) + si*4)
-		// LevelChunkSection.fillBiomesFromNoise と同じ x→y→z の順(RTree の直前結果からの探索に効く)
-		for qx := int32(0); qx < 4; qx++ {
-			for qy := int32(0); qy < 4; qy++ {
-				for qz := int32(0); qz < 4; qz++ {
-					out[si][qy<<4|qz<<2|qx] = g.list.Find(g.climate.Sample(qx0+qx, qy0+qy, qz0+qz))
-				}
-			}
-		}
-	}
-	return out
+	g.noiseBiome(int32(cx*4), MinY>>2, int32(cz*4)) // 保存値(チャンクごとに直前の葉を空にして引いたもの)を作る
+	return *g.stored[[2]int32{int32(cx), int32(cz)}]
 }
 
 // noiseBiome はクォート座標のノイズバイオーム名(g.mu を持っている間に呼ぶ)。
