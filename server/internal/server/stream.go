@@ -44,11 +44,12 @@ func stateName(v uint16) string {
 // --- 参加 ---
 
 func (s *Server) spawnPoint() (float64, float64, float64) {
-	h := s.level.Height(0, 0)
+	x, z := s.level.Spawn()
+	h := s.level.Height(x, z)
 	if h < level.SeaLevel {
 		h = level.SeaLevel
 	}
-	return 0.5, float64(h + 1), 0.5
+	return float64(x) + 0.5, float64(h + 1), float64(z) + 0.5
 }
 
 func (s *Server) join(p *Player) {
@@ -93,7 +94,8 @@ func (s *Server) join(p *Player) {
 
 	sp := proto.NewPacket(proto.PSpawnPosition)
 	sp.String("minecraft:overworld")
-	sp.Position(0, int(p.y), 0)
+	sx, sz := s.level.Spawn()
+	sp.Position(sx, int(p.y), sz)
 	sp.F32(0)
 	sp.F32(0)
 	p.send(sp.Frame())

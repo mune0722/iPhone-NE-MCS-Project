@@ -29,6 +29,9 @@ type Level struct {
 	pending map[[2]int]bool // 裏で読み込み・生成中
 	jobs    chan [2]int     // 裏の作業の待ち行列
 	jobOnce sync.Once
+
+	spawnOnce      sync.Once
+	spawnX, spawnZ int
 }
 
 func New(dir string, seed int64) *Level {
@@ -324,4 +327,14 @@ func (w *genWorker) generate(cx, cz int) *chunk.Column {
 		c.Set(x, y, z, v)
 	}
 	return c
+}
+
+// Spawn はワールドの出発点(バニラの getOrigin が選ぶチャンクの北西の角)。初回だけ計算する。
+// TODO: 地表ができたら PlayerSpawnFinder.getSpawnPosInChunk でチャンク内の立てる場所を選ぶ。
+func (l *Level) Spawn() (x, z int) {
+	l.spawnOnce.Do(func() {
+		ox, oz := gen.New(l.Seed).SpawnOrigin()
+		l.spawnX, l.spawnZ = int(ox>>4)<<4, int(oz>>4)<<4
+	})
+	return l.spawnX, l.spawnZ
 }
