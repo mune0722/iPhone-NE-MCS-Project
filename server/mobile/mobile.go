@@ -42,7 +42,7 @@ func NewServer(port int, worldDir string, npu TickEngine) *Server {
 }
 
 // Console はサーバーのコンソールからコマンドを実行する(権限レベル 4。例: "op 名前")。結果はログに出る。
-func (m *Server) Console(cmd string) { m.s.Console(cmd) }
+func (m *Server) Console(line string) { m.s.Console(line) }
 
 func (m *Server) Start() error  { return m.s.Start() }
 func (m *Server) Stop()         { m.s.Stop() }
