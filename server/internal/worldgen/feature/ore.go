@@ -206,3 +206,9 @@ func (o *oreFeature) doPlace(reg *Region, rnd Random, x1, x2, z1, z2, y1, y2 flo
 	}
 	return placed > 0
 }
+
+// mthCos は Mth.cos(double)。
+func mthCos(x float64) float32 {
+	mthSin(0) // 表の初期化
+	return sinTab[int32(int64(float64(x*10430.378350470453)+16384.0)&65535)]
+}

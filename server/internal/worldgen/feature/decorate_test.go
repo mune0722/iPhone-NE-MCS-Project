@@ -128,7 +128,7 @@ func TestFeatureOracle(t *testing.T) {
 				t.Fatalf("ore の placed_feature が少ない: %d", len(ores))
 			}
 			enabled = func(n string) bool { return ores[n] }
-		case "simple", "disk":
+		case "simple", "disk", "tree":
 			// testdata/feature_simple.names(FeatureOracle に渡したのと同じ名前。ore 以外で実装済みの地物)
 			b, err := os.ReadFile("testdata/feature_" + tag + ".names")
 			if err != nil {

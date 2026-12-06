@@ -3,6 +3,8 @@ package feature
 import (
 	"strings"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/data"
+
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 )
 
@@ -36,6 +38,10 @@ func (s weightedState) state(_ *Region, r Random, _ Pos) (uint16, bool) {
 func parseStateProvider(v any) stateProvider {
 	switch t := v.(type) {
 	case string:
+		// レジストリの名前(block_state_provider/ の定義)を先に引く
+		if raw, ok := data.Get("block_state_provider/" + ns(t)); ok {
+			return parseStateProvider(rawToAny(raw))
+		}
 		if _, ok := blockstate.Blocks[t]; ok {
 			return simpleState(ParseState(t))
 		}
@@ -48,7 +54,10 @@ func parseStateProvider(v any) stateProvider {
 		case "simple_state_provider":
 			return simpleState(ParseState(t["state"]))
 		case "rule_based":
-			rb := ruleBasedState{fallback: parseStateProvider(t["fallback"])}
+			rb := ruleBasedState{}
+			if fb, ok := t["fallback"]; ok {
+				rb.fallback = parseStateProvider(fb)
+			}
 			for _, e := range asList(t["rules"]) {
 				em := asMap(e)
 				rb.ifTrue = append(rb.ifTrue, ParseBlockPredicate(em["if_true"]))
@@ -187,6 +196,9 @@ func (s ruleBasedState) state(reg *Region, r Random, p Pos) (uint16, bool) {
 		if c.Test(reg, p) {
 			return s.then[i].state(reg, r, p)
 		}
+	}
+	if s.fallback == nil {
+		return 0, false
 	}
 	return s.fallback.state(reg, r, p)
 }

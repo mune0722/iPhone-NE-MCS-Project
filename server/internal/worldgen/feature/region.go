@@ -208,6 +208,7 @@ type World struct {
 	src    Source
 	chunks map[[2]int32]*Chunk
 	sea    int
+	bes    map[[3]int32]map[string]any
 }
 
 func NewWorld(src Source) *World {
@@ -348,3 +349,39 @@ func (w *World) Provide(cx, cz int32, states []uint16) {
 
 // Drop はもう要らなくなったチャンクを捨てる。
 func (w *World) Drop(cx, cz int32) { delete(w.chunks, [2]int32{cx, cz}) }
+
+// SetBlockEntity は地物が置いたブロックエンティティ(スポナー・チェスト・蜂の巣など)の保存データ。
+// d には id を入れる。x・y・z は World.BlockEntities が補う。
+func (r *Region) SetBlockEntity(x, y, z int32, d map[string]any) {
+	if !r.CanWrite(x, z) || isOutside(y) {
+		return
+	}
+	if r.w.bes == nil {
+		r.w.bes = map[[3]int32]map[string]any{}
+	}
+	r.w.bes[[3]int32{x, y, z}] = d
+}
+
+// BlockEntities はチャンク (cx, cz) の地物が置いたブロックエンティティ(バニラの block_entities の 1 件ずつ。id・x・y・z を含む)。
+// 置いた後でブロックが変わった位置は含めない。
+func (w *World) BlockEntities(cx, cz int32) map[[3]int32]map[string]any {
+	out := map[[3]int32]map[string]any{}
+	c := w.chunks[[2]int32{cx, cz}]
+	for k, d := range w.bes {
+		if k[0]>>4 != cx || k[2]>>4 != cz {
+			continue
+		}
+		if c != nil {
+			s := c.State(k[0]&15, k[1], k[2]&15)
+			if blockstate.BlockEntityType(s) == "" {
+				continue
+			}
+		}
+		m := map[string]any{"x": k[0], "y": k[1], "z": k[2]}
+		for kk, v := range d {
+			m[kk] = v
+		}
+		out[k] = m
+	}
+	return out
+}
