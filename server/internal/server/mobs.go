@@ -3,6 +3,7 @@ package server
 import (
 	"math"
 	mrand "math/rand/v2"
+	"sort"
 	"strings"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
@@ -191,7 +192,6 @@ func floorI(v float64) int { return int(math.Floor(v)) }
 // updateMobTracking はプレイヤーごとに見える・見えないを更新する(addPairing / removePairing)。
 func (s *Server) updateMobTracking(e *mobEntry) {
 	m := e.m
-	rng := s.mobRange(m)
 	for pid := range e.seen {
 		if _, ok := s.players[pid]; !ok {
 			delete(e.seen, pid)
@@ -201,8 +201,7 @@ func (s *Server) updateMobTracking(e *mobEntry) {
 		if !p.joined {
 			continue
 		}
-		dx, dz := p.x-m.X, p.z-m.Z
-		vis := dx*dx+dz*dz <= rng*rng && p.chunks[[2]int{floorI(m.X) >> 4, floorI(m.Z) >> 4}]
+		vis := s.mobVisibleTo(m, p)
 		if vis && !e.seen[p.eid] {
 			e.seen[p.eid] = true
 			s.sendMobPairing(e, p)
@@ -227,8 +226,28 @@ func (s *Server) removeMob(e *mobEntry) {
 	}
 }
 
-// sendMobs は参加した人に、見える範囲のモブを見せる(join のあとで追跡の更新が拾うので、ここでは何もしない)。
-func (s *Server) sendMobs(p *Player) { _ = p }
+// sendMobs は参加した人に、見える範囲のモブを見せる(ChunkMap.addEntity 済みのエンティティへの updatePlayer)。
+func (s *Server) sendMobs(p *Player) {
+	ids := make([]int32, 0, len(s.mh.ents))
+	for id := range s.mh.ents {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(a, b int) bool { return ids[a] < ids[b] })
+	for _, id := range ids {
+		e := s.mh.ents[id]
+		if !e.seen[p.eid] && s.mobVisibleTo(e.m, p) {
+			e.seen[p.eid] = true
+			s.sendMobPairing(e, p)
+		}
+	}
+}
+
+// mobVisibleTo は TrackedEntity.updatePlayer の可視判定(円の範囲内で、チャンクを送ってある)。
+func (s *Server) mobVisibleTo(m *mob.Mob, p *Player) bool {
+	rng := s.mobRange(m)
+	dx, dz := p.x-m.X, p.z-m.Z
+	return dx*dx+dz*dz <= rng*rng && p.chunks[[2]int{floorI(m.X) >> 4, floorI(m.Z) >> 4}]
+}
 
 func (s *Server) sendToSeen(e *mobEntry, b []byte) {
 	for pid := range e.seen {

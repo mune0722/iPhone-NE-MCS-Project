@@ -135,6 +135,7 @@ func (s *Server) join(p *Player) {
 	}
 	s.sendItems(p)
 	s.sendOrbs(p)
+	s.sendMobs(p)
 	p.sendAllEffects()
 	p.sendHealth()
 	p.joined = true

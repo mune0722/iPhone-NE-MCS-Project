@@ -98,3 +98,22 @@ func TestMobDrops(t *testing.T) {
 		t.Fatal("豚肉・経験値なし", pork, len(s.orbs))
 	}
 }
+
+// 後から入った人にも、見える範囲のモブがすぐ見える(sendMobs)。
+func TestMobLateJoin(t *testing.T) {
+	s := New(Config{Port: 0, Seed: 1, ViewDistance: 8}, nil, 32)
+	s.level.Get(0, 0, 0)
+	m := s.summonMob("minecraft:pig", 0.5, 200, 0.5)
+	p := &Player{s: s, sv: newSurvival(), eid: 7, name: "L", out: make(chan []byte, 10000), closed: make(chan struct{}), chunks: map[[2]int]bool{{0, 0}: true}}
+	p.x, p.y, p.z = 0.5, 200, 0.5
+	s.players[7] = p
+	s.sendMobs(p)
+	if !s.mh.ents[m.ID].seen[7] || len(p.out) == 0 {
+		t.Fatal("見えない")
+	}
+	n := len(p.out)
+	s.sendMobs(p)
+	if len(p.out) != n {
+		t.Fatal("二重に送った")
+	}
+}
