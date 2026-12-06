@@ -80,14 +80,20 @@ func (w itemWorld) Fluid(x, y, z int) (int, float64) {
 
 // dropBlockLoot は Block.dropResources:サバイバル・アドベンチャーで、道具が合っていればルートテーブルを引いて落とす。
 func (s *Server) dropBlockLoot(p *Player, x, y, z int, old uint16) {
-	if p.gamemode == 1 || p.gamemode == 3 {
+	if p.gamemode == 1 || p.gamemode == 3 || !s.rules.Bool("block_drops") {
 		return
 	}
+	s.dropBlockLootWith(itemNames[p.inv[36+p.held].id], x, y, z, old)
+}
+
+// dropBlockLootNoTool は道具なし(素手)でのドロップ(/fill destroy など)。
+func (s *Server) dropBlockLootNoTool(x, y, z int, old uint16) { s.dropBlockLootWith("", x, y, z, old) }
+
+func (s *Server) dropBlockLootWith(held string, x, y, z int, old uint16) {
 	st := &blockstate.States[old]
 	if st.Air || !loot.HasTable(st.Block) {
 		return
 	}
-	held := itemNames[p.inv[36+p.held].id]
 	if !item.HasCorrectToolForDrops(held, st.Block, st.NeedsTool) {
 		return
 	}
@@ -303,4 +309,23 @@ func (s *Server) digAction(p *Player, status int32, x, y, z int) {
 		}
 		p.digging = false
 	}
+}
+
+var pTeleportEntity = vanilla.Packet("play", "clientbound", "teleport_entity")
+
+// sendEntityTeleport は ClientboundTeleportEntityPacket(位置・速度・向き・地面にいるか。相対指定なし)。
+func (s *Server) sendEntityTeleport(id int32, x, y, z, vx, vy, vz float64, yaw, pitch float32, onGround bool) {
+	pk := proto.NewPacket(pTeleportEntity)
+	pk.VarInt(id)
+	pk.F64(x)
+	pk.F64(y)
+	pk.F64(z)
+	pk.F64(vx)
+	pk.F64(vy)
+	pk.F64(vz)
+	pk.F32(yaw)
+	pk.F32(pitch)
+	pk.U32(0)
+	pk.Bool(onGround)
+	s.broadcastJoined(pk.Frame())
 }

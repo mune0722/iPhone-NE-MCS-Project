@@ -24,6 +24,14 @@ var table = func() map[string]string {
 	if err := json.Unmarshal(b, &m); err != nil {
 		panic(err)
 	}
+	for old, nw := range renamed {
+		if v, ok := m[old]; ok {
+			m[nw] = v
+		}
+	}
+	for _, k := range removed {
+		delete(m, k)
+	}
 	return m
 }()
 

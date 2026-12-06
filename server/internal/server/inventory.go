@@ -88,13 +88,18 @@ func (p *Player) giveStack(proto stack, maxStack, count int32) int32 {
 
 // clearItems は一致する物を取り除く(test なら数えるだけ)。
 func (p *Player) clearItems(item, limit int32, test bool) int32 {
+	return p.clearMatching(func(id int32) bool { return item == -1 || id == item }, limit, test)
+}
+
+// clearMatching は match に合う物を最大 limit 個(負なら無制限)取り除く(test なら数えるだけ)。
+func (p *Player) clearMatching(match func(int32) bool, limit int32, test bool) int32 {
 	if test {
 		limit = -1
 	}
 	var n int32
 	for slot := 9; slot < 46; slot++ {
 		st := &p.inv[slot]
-		if st.empty() || (item != -1 && st.id != item) {
+		if st.empty() || !match(st.id) {
 			continue
 		}
 		take := st.n

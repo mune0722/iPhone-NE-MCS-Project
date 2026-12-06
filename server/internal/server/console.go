@@ -10,20 +10,6 @@ import (
 
 // サーバーのコンソール(バニラの専用サーバーの標準入力と同じく、権限レベル 4 で実行する)。
 
-type consolePlayer struct{}
-
-func (consolePlayer) Name() string                           { return "Server" }
-func (consolePlayer) UUID() [16]byte                         { return [16]byte{} }
-func (consolePlayer) Pos() (float64, float64, float64)       { return 0, 0, 0 }
-func (consolePlayer) Teleport(x, y, z float64)               {}
-func (consolePlayer) GameMode() int                          { return 0 }
-func (consolePlayer) SetGameMode(int)                        {}
-func (consolePlayer) OpLevel() int                           { return 4 }
-func (consolePlayer) Give(item, maxStack, count int32) int32 { return 0 }
-func (consolePlayer) Clear(item, limit int32, test bool) int32 {
-	return 0
-}
-
 // plain はメッセージを 1 行の文字列にする(翻訳キーはそのまま、引数をかっこ内に)。
 func plain(m any) string {
 	switch v := m.(type) {
@@ -71,6 +57,6 @@ func (s *Server) Console(cmd string) {
 	}
 	s.enqueue(func() {
 		s.Logs.Info("> %s", cmd)
-		command.Run(cmdEnv{s: s}, cmd)
+		command.Run(cmdEnv{s}, nil, cmd)
 	})
 }

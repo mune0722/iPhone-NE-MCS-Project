@@ -6,6 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/nbt"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
@@ -410,4 +413,71 @@ func (c cmdWorld) Difficulty() int { return c.s.world.difficulty }
 func (c cmdWorld) SetDifficulty(d int) {
 	c.s.world.difficulty = d
 	c.s.broadcastJoined(c.s.world.difficultyPacket())
+}
+
+func (c cmdWorld) DefaultGameMode() int     { return c.s.cfg.GameMode }
+func (c cmdWorld) SetDefaultGameMode(m int) { c.s.cfg.GameMode = m }
+
+func (c cmdWorld) WorldSpawn() (x, y, z int, yaw, pitch float32) {
+	if sp := c.s.spawn; sp != nil {
+		return sp.x, sp.y, sp.z, sp.yaw, sp.pitch
+	}
+	sx, sz := c.s.level.Spawn()
+	h := max(c.s.level.Height(sx, sz), level.SeaLevel)
+	return sx, h + 1, sz, 0, 0
+}
+
+func (c cmdWorld) SetWorldSpawn(x, y, z int, yaw, pitch float32) {
+	c.s.spawn = &worldSpawn{x, y, z, yaw, pitch}
+}
+
+func (c cmdWorld) Loaded(x, z int) bool { return c.s.level.Peek(x>>4, z>>4) != nil }
+
+func (c cmdWorld) InWorld(x, y, z int) bool {
+	return y >= chunk.MinY && y < chunk.MinY+chunk.Height && x >= -30000000 && x < 30000000 && z >= -30000000 && z < 30000000
+}
+
+func (c cmdWorld) InSpawnableBounds(x, y, z int) bool { return c.InWorld(x, y, z) }
+
+func (c cmdWorld) BlockState(x, y, z int) (int32, bool) {
+	if !c.InWorld(x, y, z) || !c.Loaded(x, z) {
+		return 0, false
+	}
+	return int32(c.s.level.Get(x, y, z)), true
+}
+
+func (c cmdWorld) SetBlockState(x, y, z int, state int32) bool {
+	if !c.InWorld(x, y, z) {
+		return false
+	}
+	old := c.s.level.Get(x, y, z)
+	if blockstate.States[old].BlockEntity && uint16(state) != old {
+		c.s.removeBlockEntity(x, y, z, false)
+	}
+	c.s.fl.SetBlockCommand(x, y, z, uint16(state))
+	c.s.flushFluid()
+	c.s.blockUpdate(x, y, z, nil)
+	c.s.stats.edit()
+	return old != uint16(state)
+}
+
+func (c cmdWorld) BreakBlock(x, y, z int, drop bool) bool {
+	if !c.InWorld(x, y, z) {
+		return false
+	}
+	old := c.s.level.Get(x, y, z)
+	if blockstate.States[old].Air {
+		return false
+	}
+	if blockstate.States[old].BlockEntity {
+		c.s.removeBlockEntity(x, y, z, drop)
+	}
+	if drop && c.s.rules.Bool("block_drops") {
+		c.s.dropBlockLootNoTool(x, y, z, old)
+	}
+	c.s.fl.Destroy(x, y, z)
+	c.s.flushFluid()
+	c.s.blockUpdate(x, y, z, nil)
+	c.s.stats.edit()
+	return true
 }

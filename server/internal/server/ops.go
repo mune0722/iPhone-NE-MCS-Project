@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 )
 
 // opEntry は ops.json の 1 件(バニラと同じ形)。
@@ -91,7 +91,7 @@ func (s *Server) setOp(name string, u [16]byte, on bool) bool {
 	for _, p := range s.players {
 		if p.joined && p.uuid == u {
 			p.opLevel = level
-			p.send(registry.CommandsPacket(level))
+			p.send(command.CommandsPacket(level))
 			p.sendEntityEvent(24 + level)
 		}
 	}

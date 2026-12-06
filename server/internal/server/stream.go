@@ -8,6 +8,7 @@ import (
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
@@ -46,6 +47,9 @@ func stateName(v uint16) string {
 // --- 参加 ---
 
 func (s *Server) spawnPoint() (float64, float64, float64) {
+	if sp := s.spawn; sp != nil {
+		return float64(sp.x) + 0.5, float64(sp.y), float64(sp.z) + 0.5
+	}
 	x, z := s.level.Spawn()
 	h := s.level.Height(x, z)
 	if h < level.SeaLevel {
@@ -79,7 +83,7 @@ func (s *Server) join(p *Player) {
 	lg.Bool(false)
 	lg.Bool(false)
 	p.send(lg.Frame())
-	p.send(registry.CommandsPacket(p.opLevel)) // コマンドの一覧と入力補完(権限に合わせた木)
+	p.send(command.CommandsPacket(p.opLevel)) // コマンドの一覧と入力補完(権限に合わせた木)
 	p.sendEntityEvent(24 + p.opLevel)
 
 	ab := proto.NewPacket(proto.PAbilities)

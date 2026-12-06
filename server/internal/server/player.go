@@ -142,6 +142,9 @@ func (p *Player) close() {
 	})
 }
 
+// closeAfterFlush は送ったパケットが出るのを少し待ってから切る(キックの文言を届けるため)。
+func (p *Player) closeAfterFlush() { time.AfterFunc(300*time.Millisecond, p.close) }
+
 func (p *Player) systemMsg(msg, color string) {
 	pk := proto.NewPacket(proto.PSystemChat)
 	pk.TextNBTColor(msg, color)

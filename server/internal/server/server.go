@@ -14,12 +14,14 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/loot"
 	"math/rand"
 	"net"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/fluid"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/gamerule"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/lightnet"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
@@ -90,6 +92,18 @@ type Server struct {
 	engineName string
 	lastLight  level.LightStats
 	ops        []opEntry
+	rules      *gamerule.Rules       // ゲームルール
+	sb         *command.Scoreboard   // スコアボード
+	access     *access               // BAN 一覧とホワイトリスト
+	tags       map[[16]byte][]string // エンティティのタグ(/tag)
+	noSave     bool                  // /save-off
+	spawn      *worldSpawn           // /setworldspawn で決めたスポーン地点
+}
+
+// worldSpawn は /setworldspawn のスポーン地点。
+type worldSpawn struct {
+	x, y, z    int
+	yaw, pitch float32
 }
 
 // New はサーバーを作る。main は光の計算エンジン(nil なら CPU 版)、batch はその1回あたりの区画数。
@@ -126,6 +140,11 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.orbs = map[int32]*entity.Orb{}
 	s.world = newWorldState()
 	s.world.load(cfg.WorldDir)
+	s.rules = gamerule.New()
+	s.rules.Load(cfg.WorldDir)
+	s.sb = command.NewScoreboard()
+	s.access = newAccess(filepath.Dir(cfg.OpsFile))
+	s.hookRules()
 	s.lootSeq = loot.NewSequences(cfg.Seed)
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
 	if main == nil {
@@ -178,6 +197,7 @@ func (s *Server) Stop() {
 	if err := s.world.save(s.cfg.WorldDir); err != nil {
 		s.Logs.Err("時計・天気の保存に失敗: %v", err)
 	}
+	s.saveRules()
 	if n, err := s.level.SaveAll(); err != nil {
 		s.Logs.Err("ワールドの保存に失敗: %v", err)
 	} else {
@@ -354,6 +374,16 @@ func (s *Server) handleLogin(c net.Conn, r *bufio.Reader, addr string) {
 	name := pr.String()
 	uuid := pr.UUID()
 
+	if m := s.loginDenied(name, uuid, addr); m != nil {
+		pk := proto.NewPacket(proto.LoginDisconnect)
+		b, _ := json.Marshal(m)
+		pk.String(string(b))
+		c.Write(pk.Frame())
+		c.Close()
+		s.Logs.Info("%s(%s) はログインを断りました", name, addr)
+		return
+	}
+
 	p := newPlayer(s, c, r, name, uuid)
 	p.addr = addr
 
@@ -514,7 +544,7 @@ func spawnPacket(p *Player) []byte {
 
 func (s *Server) command(p *Player, cmd string) {
 	s.Logs.Info("%s がコマンド: /%s", p.name, cmd)
-	command.Run(cmdEnv{s: s, p: p}, cmd)
+	command.Run(cmdEnv{s}, cmdPlayer{p}, cmd)
 }
 
 // --- 統計 ---

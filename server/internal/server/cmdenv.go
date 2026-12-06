@@ -3,26 +3,19 @@ package server
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/gamerule"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
 
 // cmdEnv はコマンドから見たサーバー(tick ループの中だけで使う)。
-type cmdEnv struct {
-	s *Server
-	p *Player
-}
+type cmdEnv struct{ s *Server }
 
-func (e cmdEnv) Self() command.Player {
-	if e.p == nil {
-		return consolePlayer{}
-	}
-	return cmdPlayer{e.p}
-}
-
-// Players は参加中のプレイヤーを参加順に返す。
-func (e cmdEnv) Players() []command.Player {
+func (e cmdEnv) joinedPlayers() []*Player {
 	var ps []*Player
 	for _, p := range e.s.players {
 		if p.joined {
@@ -30,6 +23,12 @@ func (e cmdEnv) Players() []command.Player {
 		}
 	}
 	sort.Slice(ps, func(i, j int) bool { return ps[i].eid < ps[j].eid })
+	return ps
+}
+
+// Players は参加中のプレイヤーを参加順に返す。
+func (e cmdEnv) Players() []command.Player {
+	ps := e.joinedPlayers()
 	out := make([]command.Player, len(ps))
 	for i, p := range ps {
 		out[i] = cmdPlayer{p}
@@ -37,51 +36,121 @@ func (e cmdEnv) Players() []command.Player {
 	return out
 }
 
-func (e cmdEnv) Find(name string) command.Player {
+// Entities はプレイヤー・落ちているアイテム・経験値オーブ(これからモブもここに足す)。
+func (e cmdEnv) Entities() []command.Entity {
+	var out []command.Entity
+	for _, p := range e.joinedPlayers() {
+		out = append(out, cmdPlayer{p})
+	}
+	var ids []int
+	for id := range e.s.items {
+		ids = append(ids, int(id))
+	}
+	sort.Ints(ids)
+	for _, id := range ids {
+		if it := e.s.items[int32(id)]; !it.Removed {
+			out = append(out, cmdItem{e.s, it})
+		}
+	}
+	ids = ids[:0]
+	for id := range e.s.orbs {
+		ids = append(ids, int(id))
+	}
+	sort.Ints(ids)
+	for _, id := range ids {
+		if o := e.s.orbs[int32(id)]; !o.Removed {
+			out = append(out, cmdOrb{e.s, o})
+		}
+	}
+	return out
+}
+
+func (e cmdEnv) PlayerByName(name string) command.Player {
 	for _, p := range e.s.players {
-		if p.joined && p.name == name {
+		if p.joined && strings.EqualFold(p.name, name) {
 			return cmdPlayer{p}
 		}
 	}
 	return nil
 }
 
-func (e cmdEnv) Seed() int64 { return e.s.cfg.Seed }
+func (e cmdEnv) EntityByUUID(u [16]byte) command.Entity {
+	for _, en := range e.Entities() {
+		if en.UUID() == u {
+			return en
+		}
+	}
+	return nil
+}
+
+func (e cmdEnv) Seed() int64                     { return e.s.cfg.Seed }
+func (e cmdEnv) MaxPlayers() int                 { return 20 }
+func (e cmdEnv) Rules() *gamerule.Rules          { return e.s.rules }
+func (e cmdEnv) Scoreboard() *command.Scoreboard { return e.s.sb }
 
 func (e cmdEnv) Broadcast(m command.Msg) {
 	e.s.broadcast(systemChat(m))
+	e.s.Logs.Info("%s", plain(m))
 }
 
-func (e cmdEnv) Reply(to command.Player, m command.Msg) {
-	if _, ok := to.(consolePlayer); ok {
+func (e cmdEnv) Tell(to command.Entity, m command.Msg) {
+	if to == nil {
 		e.s.Logs.Info("%s", plain(m))
 		return
 	}
-	to.(cmdPlayer).p.send(systemChat(m))
+	if cp, ok := to.(cmdPlayer); ok {
+		cp.p.send(systemChat(m))
+	}
 }
 
-// Disguised は発言として送る(バニラの disguised_chat と同じ形: 本文、チャットの種類、発言者の名前、送り先なし)。
-func (e cmdEnv) Disguised(text string, chat int32, name command.Msg) {
+func disguisedPacket(text command.Msg, chat int32, name command.Msg, target command.Msg) []byte {
 	pk := proto.NewPacket(proto.PDisguisedChat)
-	pk.TextNBT(text)
+	pk.Write(command.Encode(text))
 	pk.VarInt(chat)
 	pk.Write(command.Encode(name))
-	pk.Bool(false)
-	e.s.broadcast(pk.Frame())
+	if target == nil {
+		pk.Bool(false)
+	} else {
+		pk.Bool(true)
+		pk.Write(command.Encode(target))
+	}
+	return pk.Frame()
+}
+
+// Disguised は発言として送る(バニラの disguised_chat と同じ形: 本文、チャットの種類、発言者の名前、送り先)。
+func (e cmdEnv) Disguised(text command.Msg, chat int32, name command.Msg) {
+	e.s.broadcast(disguisedPacket(text, chat, name, nil))
+	e.s.Logs.Info("%s", plain(text))
+}
+
+func (e cmdEnv) DisguisedTo(to command.Entity, text command.Msg, chat int32, name command.Msg, target command.Msg) {
+	if cp, ok := to.(cmdPlayer); ok {
+		cp.p.send(disguisedPacket(text, chat, name, target))
+	}
+}
+
+func (e cmdEnv) ResolveProfile(name string) command.Profile {
+	for _, p := range e.s.players {
+		if p.joined && strings.EqualFold(p.name, name) {
+			return command.Profile{Name: p.name, UUID: p.uuid}
+		}
+	}
+	return command.Profile{Name: name, UUID: offlineUUID(name)}
 }
 
 // Op は名前の OP を付ける(on)か外す。
 func (e cmdEnv) Op(name string, on bool) bool {
-	u := offlineUUID(name)
-	for _, p := range e.s.players {
-		if p.joined && p.name == name {
-			u = p.uuid
-		}
-	}
-	return e.s.setOp(name, u, on)
+	return e.s.setOp(name, e.ResolveProfile(name).UUID, on)
 }
 
 func (e cmdEnv) Engine() command.Engine { return cmdEngine{e.s} }
+func (e cmdEnv) Admin() command.Admin   { return cmdAdmin{e.s} }
+func (e cmdEnv) World() command.World   { return cmdWorld{e.s} }
+
+// TestPredicate はデータパックの述語。いまは述語を持たないので常に false。
+func (e cmdEnv) TestPredicate(id string, en command.Entity) bool { return false }
+
+func (e cmdEnv) Unimplemented(path string) { e.s.Logs.Warn("未実装のコマンド: %s", path) }
 
 func systemChat(m command.Msg) []byte {
 	pk := proto.NewPacket(proto.PSystemChat)
@@ -90,30 +159,139 @@ func systemChat(m command.Msg) []byte {
 	return pk.Frame()
 }
 
+// --- 共通の補助 ---
+
+func (s *Server) tagsOf(u [16]byte) *[]string {
+	if s.tags == nil {
+		s.tags = map[[16]byte][]string{}
+	}
+	t := s.tags[u]
+	return &t
+}
+
+func (s *Server) tagList(u [16]byte) []string { return append([]string(nil), s.tags[u]...) }
+
+func (s *Server) addTag(u [16]byte, t string) bool {
+	if s.tags == nil {
+		s.tags = map[[16]byte][]string{}
+	}
+	for _, x := range s.tags[u] {
+		if x == t {
+			return false
+		}
+	}
+	if len(s.tags[u]) >= 1024 {
+		return false
+	}
+	s.tags[u] = append(s.tags[u], t)
+	return true
+}
+
+func (s *Server) removeTag(u [16]byte, t string) bool {
+	l := s.tags[u]
+	for i, x := range l {
+		if x == t {
+			s.tags[u] = append(l[:i:i], l[i+1:]...)
+			return true
+		}
+	}
+	return false
+}
+
+func uuidInts(u [16]byte) []int32 {
+	f := func(i int) int32 {
+		return int32(uint32(u[i])<<24 | uint32(u[i+1])<<16 | uint32(u[i+2])<<8 | uint32(u[i+3]))
+	}
+	return []int32{f(0), f(4), f(8), f(12)}
+}
+
+func entityDisplayName(name, typ string, u [16]byte, suggest string) command.Msg {
+	m := command.Msg{"text": name, "insertion": name,
+		"hover_event": command.Msg{"action": "show_entity", "id": typ, "uuid": uuidInts(u), "name": command.Msg{"text": name}}}
+	if suggest != "" {
+		m["click_event"] = command.Msg{"action": "suggest_command", "command": suggest}
+	}
+	return m
+}
+
+// --- プレイヤー ---
+
 // cmdPlayer は *Player を command.Player にしたもの。
 type cmdPlayer struct{ p *Player }
 
-func (c cmdPlayer) Name() string   { return c.p.name }
+func (c cmdPlayer) ID() int32      { return c.p.eid }
 func (c cmdPlayer) UUID() [16]byte { return c.p.uuid }
-func (c cmdPlayer) Pos() (float64, float64, float64) {
-	return c.p.x, c.p.y, c.p.z
+func (c cmdPlayer) Type() string   { return "minecraft:player" }
+func (c cmdPlayer) Name() string   { return c.p.name }
+func (c cmdPlayer) DisplayName() command.Msg {
+	return entityDisplayName(c.p.name, "minecraft:player", c.p.uuid, "/tell "+c.p.name+" ")
 }
+func (c cmdPlayer) Pos() command.Vec3       { return command.Vec3{X: c.p.x, Y: c.p.y, Z: c.p.z} }
+func (c cmdPlayer) Rot() (float32, float32) { return c.p.yaw, c.p.pitch }
+func (c cmdPlayer) EyeHeight() float64      { return c.p.eyeHeight() }
+func (c cmdPlayer) Alive() bool             { return !c.p.sv.dead }
+func (c cmdPlayer) Size() (float64, float64) {
+	if c.p.sneak {
+		return 0.6, 1.5
+	}
+	return 0.6, 1.8
+}
+func (c cmdPlayer) Tags() []string           { return c.p.s.tagList(c.p.uuid) }
+func (c cmdPlayer) AddTag(t string) bool     { return c.p.s.addTag(c.p.uuid, t) }
+func (c cmdPlayer) RemoveTag(t string) bool  { return c.p.s.removeTag(c.p.uuid, t) }
+func (c cmdPlayer) Kill()                    { c.p.s.hurt(c.p, "minecraft:generic_kill", 3.4028235e38) }
+func (c cmdPlayer) AsPlayer() command.Player { return c }
+
+func (c cmdPlayer) NBT() map[string]any {
+	p := c.p
+	tags := []any{}
+	for _, t := range p.s.tagList(p.uuid) {
+		tags = append(tags, t)
+	}
+	d := map[string]any{
+		"Pos":              []any{p.x, p.y, p.z},
+		"Rotation":         []any{p.yaw, p.pitch},
+		"Health":           p.sv.health,
+		"foodLevel":        p.sv.food,
+		"XpLevel":          p.sv.xpLevel,
+		"XpTotal":          p.sv.xpTotal,
+		"XpP":              p.sv.xpProgress,
+		"playerGameType":   int32(p.gamemode),
+		"OnGround":         boolByte(p.onGround),
+		"SelectedItemSlot": int32(p.held),
+		"Dimension":        "minecraft:overworld",
+	}
+	if len(tags) > 0 {
+		d["Tags"] = tags
+	}
+	return d
+}
+
 func (c cmdPlayer) GameMode() int { return c.p.gamemode }
 func (c cmdPlayer) OpLevel() int  { return c.p.opLevel }
+func (c cmdPlayer) IP() string {
+	a := c.p.addr
+	if i := strings.LastIndexByte(a, ':'); i >= 0 {
+		return a[:i]
+	}
+	return a
+}
 
 func (c cmdPlayer) Give(item, maxStack, count int32) int32 {
 	return c.p.giveItems(item, maxStack, count)
 }
 
-func (c cmdPlayer) Clear(item, limit int32, test bool) int32 {
-	return c.p.clearItems(item, limit, test)
+func (c cmdPlayer) Clear(match func(int32) bool, limit int32, test bool) int32 {
+	return c.p.clearMatching(match, limit, test)
 }
 
-func (c cmdPlayer) Teleport(x, y, z float64) {
-	c.p.s.stopSleepInBed(c.p, true, true) // ServerPlayer.teleportTo
-	c.p.x, c.p.y, c.p.z = x, y, z
-	c.p.moved = true
-	c.p.teleport()
+func (c cmdPlayer) TeleportTo(x, y, z float64, yaw, pitch float32) {
+	p := c.p
+	p.s.stopSleepInBed(p, true, true) // ServerPlayer.teleportTo
+	p.x, p.y, p.z = x, y, z
+	p.yaw, p.pitch = yaw, pitch
+	p.moved = true
+	p.teleport()
 }
 
 // SetGameMode はバニラと同じ順に送る: game_event(reason 3)、全員への player_info(update_game_mode)、本人の能力。
@@ -150,7 +328,172 @@ func abilitiesFor(mode int) int8 {
 	return 0
 }
 
-// cmdEngine は計算エンジンの切り替え(/ne)。
+func (c cmdPlayer) SetSpawn(dim string, x, y, z int, yaw, pitch float32) {
+	c.p.s.setRespawnPosition(c.p, &respawnConfig{x, y, z, yaw, pitch, true}, false)
+}
+
+// --- Living ---
+
+func (c cmdPlayer) AddEffect(id string, dur, amp int32, ambient, visible bool) bool {
+	return c.p.s.addEffect(c.p, &effect{id: id, amp: amp, dur: dur, ambient: ambient, visible: visible, showIcon: visible})
+}
+func (c cmdPlayer) RemoveEffect(id string) bool { return c.p.s.removeEffect(c.p, id) }
+func (c cmdPlayer) ClearEffects() bool          { return c.p.s.clearEffects(c.p) }
+func (c cmdPlayer) Hurt(dt string, amount float32) bool {
+	return c.p.s.hurt(c.p, dt, amount)
+}
+
+// --- Experienced ---
+
+func (c cmdPlayer) XPLevel() int32 { return c.p.sv.xpLevel }
+func (c cmdPlayer) XPPoints() int32 {
+	return int32(c.p.sv.xpProgress * float32(xpNeeded(c.p.sv.xpLevel)))
+}
+func (c cmdPlayer) GiveXPPoints(n int32) {
+	c.p.s.giveExperiencePoints(c.p, n)
+	c.p.sendExperience()
+}
+func (c cmdPlayer) GiveXPLevels(n int32) {
+	c.p.s.giveExperienceLevels(c.p, n)
+	c.p.sendExperience()
+}
+func (c cmdPlayer) SetXPPoints(n int32) bool {
+	if n >= xpNeeded(c.p.sv.xpLevel) {
+		return false
+	}
+	c.p.sv.xpProgress = float32(n) / float32(xpNeeded(c.p.sv.xpLevel))
+	c.p.sv.xpTotal = 0 // 下で足し直す
+	c.p.sv.xpTotal = totalXPFor(c.p.sv.xpLevel) + n
+	c.p.sendExperience()
+	return true
+}
+func (c cmdPlayer) SetXPLevels(n int32) {
+	sv := &c.p.sv
+	sv.xpLevel = n
+	sv.xpTotal = totalXPFor(n) + int32(sv.xpProgress*float32(xpNeeded(n)))
+	c.p.sendExperience()
+}
+
+// totalXPFor はそのレベルに入った時点の累計。
+func totalXPFor(level int32) int32 {
+	var t int32
+	for l := int32(0); l < level; l++ {
+		t += xpNeeded(l)
+	}
+	return t
+}
+
+// --- Titled / Kickable ---
+
+var (
+	pSetTitle     = vanilla.Packet("play", "clientbound", "set_title_text")
+	pSetSubtitle  = vanilla.Packet("play", "clientbound", "set_subtitle_text")
+	pSetActionBar = vanilla.Packet("play", "clientbound", "set_action_bar_text")
+	pSetTitleTime = vanilla.Packet("play", "clientbound", "set_titles_animation")
+	pClearTitles  = vanilla.Packet("play", "clientbound", "clear_titles")
+)
+
+func (c cmdPlayer) SendTitle(kind string, m command.Msg) {
+	id := pSetTitle
+	switch kind {
+	case "subtitle":
+		id = pSetSubtitle
+	case "actionbar":
+		id = pSetActionBar
+	}
+	pk := proto.NewPacket(id)
+	pk.Write(command.Encode(m))
+	c.p.send(pk.Frame())
+}
+
+func (c cmdPlayer) SetTitleTimes(in, stay, out int32) {
+	pk := proto.NewPacket(pSetTitleTime)
+	pk.I32(in)
+	pk.I32(stay)
+	pk.I32(out)
+	c.p.send(pk.Frame())
+}
+
+func (c cmdPlayer) ClearTitle(reset bool) {
+	pk := proto.NewPacket(pClearTitles)
+	pk.Bool(reset)
+	c.p.send(pk.Frame())
+}
+
+func (c cmdPlayer) Kick(reason command.Msg) {
+	pk := proto.NewPacket(proto.PKick)
+	pk.Write(command.Encode(reason))
+	c.p.send(pk.Frame())
+	c.p.closeAfterFlush()
+}
+
+// --- アイテム・経験値オーブ ---
+
+type cmdItem struct {
+	s  *Server
+	it *entity.Item
+}
+
+func (c cmdItem) ID() int32      { return c.it.ID }
+func (c cmdItem) UUID() [16]byte { return c.it.UUID }
+func (c cmdItem) Type() string   { return "minecraft:item" }
+func (c cmdItem) Name() string   { return "Item" }
+func (c cmdItem) DisplayName() command.Msg {
+	return entityDisplayName("Item", "minecraft:item", c.it.UUID, "")
+}
+func (c cmdItem) Pos() command.Vec3        { return command.Vec3{X: c.it.X, Y: c.it.Y, Z: c.it.Z} }
+func (c cmdItem) Rot() (float32, float32)  { return 0, 0 }
+func (c cmdItem) EyeHeight() float64       { return 0.125 }
+func (c cmdItem) Alive() bool              { return !c.it.Removed }
+func (c cmdItem) Size() (float64, float64) { return 0.25, 0.25 }
+func (c cmdItem) TeleportTo(x, y, z float64, yaw, pitch float32) {
+	c.it.X, c.it.Y, c.it.Z = x, y, z
+	c.it.HasImpulse = true
+	c.s.sendEntityTeleport(c.it.ID, x, y, z, c.it.VX, c.it.VY, c.it.VZ, yaw, pitch, c.it.OnGround)
+}
+func (c cmdItem) Tags() []string           { return c.s.tagList(c.it.UUID) }
+func (c cmdItem) AddTag(t string) bool     { return c.s.addTag(c.it.UUID, t) }
+func (c cmdItem) RemoveTag(t string) bool  { return c.s.removeTag(c.it.UUID, t) }
+func (c cmdItem) Kill()                    { c.it.Removed = true }
+func (c cmdItem) AsPlayer() command.Player { return nil }
+func (c cmdItem) NBT() map[string]any {
+	return map[string]any{"Pos": []any{c.it.X, c.it.Y, c.it.Z}, "Age": int16(c.it.Age), "PickupDelay": int16(c.it.PickupDelay),
+		"OnGround": boolByte(c.it.OnGround)}
+}
+
+type cmdOrb struct {
+	s *Server
+	o *entity.Orb
+}
+
+func (c cmdOrb) ID() int32      { return c.o.ID }
+func (c cmdOrb) UUID() [16]byte { return c.o.UUID }
+func (c cmdOrb) Type() string   { return "minecraft:experience_orb" }
+func (c cmdOrb) Name() string   { return "Experience Orb" }
+func (c cmdOrb) DisplayName() command.Msg {
+	return entityDisplayName("Experience Orb", "minecraft:experience_orb", c.o.UUID, "")
+}
+func (c cmdOrb) Pos() command.Vec3        { return command.Vec3{X: c.o.X, Y: c.o.Y, Z: c.o.Z} }
+func (c cmdOrb) Rot() (float32, float32)  { return 0, 0 }
+func (c cmdOrb) EyeHeight() float64       { return 0.125 }
+func (c cmdOrb) Alive() bool              { return !c.o.Removed }
+func (c cmdOrb) Size() (float64, float64) { return 0.5, 0.5 }
+func (c cmdOrb) TeleportTo(x, y, z float64, yaw, pitch float32) {
+	c.o.X, c.o.Y, c.o.Z = x, y, z
+	c.o.HasImpulse = true
+	c.s.sendEntityTeleport(c.o.ID, x, y, z, c.o.VX, c.o.VY, c.o.VZ, yaw, pitch, c.o.OnGround)
+}
+func (c cmdOrb) Tags() []string           { return c.s.tagList(c.o.UUID) }
+func (c cmdOrb) AddTag(t string) bool     { return c.s.addTag(c.o.UUID, t) }
+func (c cmdOrb) RemoveTag(t string) bool  { return c.s.removeTag(c.o.UUID, t) }
+func (c cmdOrb) Kill()                    { c.o.Removed = true }
+func (c cmdOrb) AsPlayer() command.Player { return nil }
+func (c cmdOrb) NBT() map[string]any {
+	return map[string]any{"Pos": []any{c.o.X, c.o.Y, c.o.Z}, "Age": int16(c.o.Age), "Value": int16(c.o.Value), "Count": int32(c.o.Count)}
+}
+
+// --- エンジン(/ne) ---
+
 type cmdEngine struct{ s *Server }
 
 func (e cmdEngine) Name() string { return e.s.current().Name() }
@@ -169,5 +512,3 @@ func (e cmdEngine) Stats() string {
 	st := e.s.snapshot()
 	return fmt.Sprintf("TPS %.1f / MSPT %.2fms / エンジン %s %.2fms", st.TPS, st.MSPT, st.Engine, st.EngineMs)
 }
-
-func (e cmdEnv) World() command.World { return cmdWorld{e.s} }
