@@ -224,7 +224,8 @@ func (t *tree) Place(reg *Region, r Random, origin Pos) bool {
 		return false
 	}
 	bb := boundsOf(all)
-	c.updateLeaves(bb)
+	full, sx, sy, sz := c.updateLeaves(bb)
+	c.updateShapeAtEdge(full, sx, sy, sz, bb.minX, bb.minY, bb.minZ)
 	return true
 }
 
@@ -245,9 +246,9 @@ func (b boundingBox) inside(p Pos) bool {
 }
 
 // updateLeaves は TreeFeature.updateLeaves(幹からの距離で葉の distance を設定する)。
-func (c *treeCtx) updateLeaves(bb boundingBox) {
-	sx, sy, sz := bb.maxX-bb.minX+1, bb.maxY-bb.minY+1, bb.maxZ-bb.minZ+1
-	full := make([]bool, int(sx)*int(sy)*int(sz))
+func (c *treeCtx) updateLeaves(bb boundingBox) (full []bool, sx, sy, sz int32) {
+	sx, sy, sz = bb.maxX-bb.minX+1, bb.maxY-bb.minY+1, bb.maxZ-bb.minZ+1
+	full = make([]bool, int(sx)*int(sy)*int(sz))
 	at := func(p Pos) int { return (int(p.X-bb.minX)*int(sy)+int(p.Y-bb.minY))*int(sz) + int(p.Z-bb.minZ) }
 	for _, p := range c.deco.Slice() {
 		if bb.inside(p) {
@@ -307,6 +308,7 @@ func (c *treeCtx) updateLeaves(bb boundingBox) {
 			}
 		}
 	}
+	return full, sx, sy, sz
 }
 
 func atoi32(s string) int32 {

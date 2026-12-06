@@ -115,6 +115,43 @@ public class FeatureOracle {
     // 地物の段階ではまだ光が計算されていない(ブロックの明るさは 0 として扱う)
     @Override public int getBrightness(LightLayer layer, BlockPos pos) { return 0; }
     @Override public int getRawBrightness(BlockPos pos, int skyDarken) { return 0; }
+    // WorldGenRegion.setBlock から ServerLevel.updatePOIOnBlockStateChange(サーバーを要求して落ちる。
+    // POI は地物の結果に影響しない)だけを除いた写し。ブロックエンティティの DUMMY 登録まで同じにする
+    @Override public boolean setBlock(BlockPos pos, net.minecraft.world.level.block.state.BlockState st, int flags, int depth) {
+      if (!ensureCanWrite(pos)) return false;
+      net.minecraft.world.level.chunk.ChunkAccess chunk = getChunk(pos);
+      net.minecraft.world.level.block.state.BlockState old = chunk.setBlockState(pos, st, flags);
+      if (st.hasBlockEntity()) {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putInt("x", pos.getX()); tag.putInt("y", pos.getY()); tag.putInt("z", pos.getZ());
+        tag.putString("id", "DUMMY");
+        chunk.setBlockEntityNbt(tag);
+      } else if (old != null && old.hasBlockEntity()) {
+        chunk.removeBlockEntity(pos);
+      }
+      if ((flags & 16) == 0) {
+        BlockPos pp = st.getPostProcessPos(this, pos);
+        if (pp != null) getChunk(pp).markPosForPostProcessing(pp);
+      }
+      return true;
+    }
+  }
+
+  // CherryFoliagePlacer のコーデックは corner_hole_chance の書き出しに wide_bottom_layer_hole_chance のゲッターを使う(バニラ側の取り違え)。
+  // 実サーバーは jar 内の JSON(corner=wide の値)を読むが、コードから作ったレジストリは本来の値(0.5)になるので、JSON 側に合わせる
+  static void fixCherryFoliage(HolderLookup.Provider lookup) throws Exception {
+    lookup.lookupOrThrow(Registries.FEATURE).listElements().forEach(h -> {
+      try {
+        Object f = h.value();
+        if (!(f instanceof net.minecraft.world.level.levelgen.feature.TreeFeature)) return;
+        Field ff = f.getClass().getDeclaredField("foliagePlacer"); ff.setAccessible(true);
+        Object fp = ff.get(f);
+        if (!(fp instanceof net.minecraft.world.level.levelgen.feature.foliageplacers.CherryFoliagePlacer)) return;
+        Field w = fp.getClass().getDeclaredField("wideBottomLayerHoleChance"), c = fp.getClass().getDeclaredField("cornerHoleChance");
+        w.setAccessible(true); c.setAccessible(true);
+        U.putFloat(fp, U.objectFieldOffset(c), w.getFloat(fp));
+      } catch (Exception e) { throw new RuntimeException(e); }
+    });
   }
 
   public static void main(String[] a) throws Exception {
@@ -125,6 +162,7 @@ public class FeatureOracle {
     bindTags("block", BuiltInRegistries.BLOCK, null);
     bindTags("fluid", BuiltInRegistries.FLUID, null);
     HolderLookup.Provider lookup = VanillaRegistries.createWorldLookup();
+    fixCherryFoliage(lookup);
     long seed = Long.parseLong(a[0]);
     String mode = a[1];
     Set<String> enabled = mode.equals("ALL") || mode.equals("REAL") ? null : new HashSet<>(Arrays.asList(mode.split(",")));
