@@ -448,7 +448,7 @@ func (n *Navigation) resetStuckTimeout() {
 // IsStableDestination は PathNavigation.isStableDestination(足元が不透明な固体)。
 func (n *Navigation) IsStableDestination(x, y, z int) bool {
 	s := st(n.m.W, x, y-1, z)
-	return s.Occlude
+	return s.Occlude && s.OccFaces == "FFFFFF" // isSolidRender(遮る形が丸ごと 1 ブロック)
 }
 
 // pathTypeFromState は WalkNodeEvaluator.getPathTypeFromState(状態だけで決まる。バニラから表にしてある)。
