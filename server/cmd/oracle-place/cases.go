@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"math/rand"
+	"os"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
@@ -162,6 +164,10 @@ func GenCases(suite string) []Case {
 		return broad()
 	case suite == "conn":
 		return conn()
+	case suite == "rs":
+		return rs()
+	case strings.HasPrefix(suite, "file:"):
+		return fileCases(suite[5:])
 	case strings.HasPrefix(suite, "items:"):
 		for _, n := range strings.Split(suite[6:], ",") {
 			it := "minecraft:" + n
@@ -276,6 +282,110 @@ func conn() []Case {
 				}
 			}
 		}
+	}
+	return out
+}
+
+// rs は、レッドストーン回路まわり(粉・トーチ・リピーター・ランプ・ドア類・観察者・動力レールなど)を、
+// 周りに信号源や回路部品をランダムに置いて調べる。
+func rs() []Case {
+	rnd := rand.New(rand.NewSource(7))
+	var out []Case
+	pick := func(p []string) string { return p[rnd.Intn(len(p))] }
+	dirs := []string{"north", "east", "south", "west"}
+	d4 := func() string { return pick(dirs) }
+	pool := func() string {
+		switch rnd.Intn(18) {
+		case 0, 1:
+			return "air"
+		case 2:
+			return "minecraft:stone"
+		case 3:
+			return "minecraft:redstone_block"
+		case 4:
+			return "minecraft:redstone_wire[north=side,east=side,south=side,west=side,power=" + fmt.Sprint(rnd.Intn(16)) + "]"
+		case 5:
+			return "minecraft:redstone_torch[lit=" + pick([]string{"true", "false"}) + "]"
+		case 6:
+			return "minecraft:redstone_wall_torch[facing=" + d4() + ",lit=" + pick([]string{"true", "false"}) + "]"
+		case 7:
+			return "minecraft:repeater[facing=" + d4() + ",powered=" + pick([]string{"true", "false"}) + ",delay=" + fmt.Sprint(1+rnd.Intn(4)) + "]"
+		case 8:
+			return "minecraft:observer[facing=" + d4() + ",powered=" + pick([]string{"true", "false"}) + "]"
+		case 9:
+			return "minecraft:lever[face=floor,facing=" + d4() + ",powered=" + pick([]string{"true", "false"}) + "]"
+		case 10:
+			return "minecraft:stone_button[face=floor,facing=" + d4() + ",powered=" + pick([]string{"true", "false"}) + "]"
+		case 11:
+			return "minecraft:redstone_lamp[lit=" + pick([]string{"true", "false"}) + "]"
+		case 12:
+			return "minecraft:powered_rail[shape=north_south,powered=" + pick([]string{"true", "false"}) + "]"
+		case 13:
+			return "minecraft:oak_door[facing=" + d4() + ",half=lower,hinge=left,open=false,powered=false]"
+		case 14:
+			return "minecraft:oak_slab[type=top]"
+		case 15:
+			return "minecraft:glass"
+		case 16:
+			return "minecraft:stone_pressure_plate[powered=" + pick([]string{"true", "false"}) + "]"
+		default:
+			return "minecraft:target"
+		}
+	}
+	items := []struct {
+		item string
+		n    int
+	}{
+		{"minecraft:redstone", 300}, {"minecraft:redstone_torch", 150}, {"minecraft:repeater", 150}, {"minecraft:observer", 100},
+		{"minecraft:redstone_lamp", 100}, {"minecraft:oak_door", 100}, {"minecraft:oak_trapdoor", 80}, {"minecraft:oak_fence_gate", 80},
+		{"minecraft:powered_rail", 100}, {"minecraft:note_block", 40}, {"minecraft:dispenser", 40}, {"minecraft:redstone_block", 100},
+		{"minecraft:lever", 60}, {"minecraft:stone_button", 60}, {"minecraft:stone", 150},
+	}
+	for _, sp := range items {
+		for i := 0; i < sp.n; i++ {
+			setup := []Block{{X: -2, Y: 0, Z: -2, X2: 2, Y2: 0, Z2: 2, State: "minecraft:stone", Fill: true}}
+			for _, o := range [][3]int{{1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {1, 1, 1}, {-1, 1, -1}} {
+				if s := pool(); s != "air" {
+					setup = append(setup, Block{X: o[0], Y: o[1], Z: o[2], State: s})
+				}
+			}
+			if rnd.Intn(2) == 0 {
+				if s := pool(); s != "air" {
+					setup = append(setup, Block{X: 0, Y: 2, Z: 0, State: s})
+				}
+			}
+			y := yaws[rnd.Intn(len(yaws))]
+			cu := cursorsFor(1)[rnd.Intn(4)]
+			out = append(out, Case{Item: sp.item, Setup: setup, Click: [3]int{0, 0, 0}, Face: 1, Cursor: cu, Yaw: y, Pitch: 0})
+		}
+	}
+	return out
+}
+
+// fileCases は、手で書いた場面を読む。1行1件で「アイテム;yaw;x,y,z 状態;x,y,z 状態;...」(床は自動で y=0 に石)。
+func fileCases(path string) []Case {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var out []Case
+	for _, line := range strings.Split(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		f := strings.Split(line, ";")
+		yaw, _ := strconv.ParseFloat(f[1], 32)
+		setup := []Block{{X: -2, Y: 0, Z: -2, X2: 2, Y2: 0, Z2: 2, State: "minecraft:stone", Fill: true}}
+		for _, p := range f[2:] {
+			var x, y, z int
+			var st string
+			i := strings.Index(p, " ")
+			fmt.Sscanf(p[:i], "%d,%d,%d", &x, &y, &z)
+			st = p[i+1:]
+			setup = append(setup, Block{X: x, Y: y, Z: z, State: st})
+		}
+		out = append(out, Case{Item: f[0], Setup: setup, Click: [3]int{0, 0, 0}, Face: 1, Cursor: [3]float64{0.75, 1, 0.75}, Yaw: float32(yaw)})
 	}
 	return out
 }

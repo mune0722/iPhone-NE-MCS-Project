@@ -165,7 +165,7 @@ func (cx *ctx) markAndNotify(pos [3]int, old, s uint16, flags, rec int) {
 		cx.updateNeighborsAt(pos, bname(old))
 	}
 	if flags&flagKnownShape == 0 && rec > 0 {
-		i := flags &^ (flagUpdateClients | flagSuppressDrops)
+		i := flags &^ (flagUpdateNeighbors | flagSuppressDrops) // flags & -34
 		cx.updateIndirectNeighbourShapes(old, pos, i, rec-1)
 		cx.updateNeighbourShapes(pos, i, rec-1)
 		cx.updateIndirectNeighbourShapes(cx.w.at(pos), pos, i, rec-1)

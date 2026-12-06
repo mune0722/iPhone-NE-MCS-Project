@@ -195,10 +195,12 @@ func (r *railState) place(powered, first bool, shape string) *railState {
 		}
 	}
 	if sh == "" {
-		if n || s {
+		// 縦も横も隣にレールがあるときは、もとの形(引数 shape)を残す
+		if (n || s) && (w || e) {
+			sh = shape
+		} else if n || s {
 			sh = "north_south"
-		}
-		if w || e {
+		} else if w || e {
 			sh = "east_west"
 		}
 		if !r.isStraight {

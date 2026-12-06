@@ -117,6 +117,10 @@ func (cx *ctx) blockState(name string) (uint16, bool) {
 		}
 		return with(s, "type", t), true
 	case strings.HasSuffix(name, "_trapdoor"):
+		// TrapDoorBlock.getStateForPlacement: 隣から信号が来ていれば open=powered=true
+		if cx.hasNeighborSignal(cx.pos) {
+			s = with(with(s, "open", "true"), "powered", "true")
+		}
 		if !cx.replaceClicked && isHorizontal(cx.c.Face) {
 			s = withDir(s, "facing", cx.c.Face)
 			if cx.cursorY() > 0.5 {
@@ -135,6 +139,9 @@ func (cx *ctx) blockState(name string) (uint16, bool) {
 			return 0, false
 		}
 		s = withDir(s, "facing", cx.hdir)
+		// DoorBlock.getStateForPlacement: 下か上の段に信号が来ていれば open=powered=true
+		sig := boolStr(cx.hasNeighborSignal(cx.pos) || cx.hasNeighborSignal(above))
+		s = with(with(s, "open", sig), "powered", sig)
 		return with(s, "hinge", cx.doorHinge()), true
 	case strings.HasSuffix(name, "_bed"):
 		head := rel(cx.pos, cx.hdir)
@@ -204,6 +211,8 @@ func (cx *ctx) blockState(name string) (uint16, bool) {
 		return withDir(s, "facing", Opposite(cx.hdir)), true
 	case strings.HasSuffix(name, "_fence_gate"):
 		s = withDir(s, "facing", cx.hdir)
+		sig := boolStr(cx.hasNeighborSignal(cx.pos))
+		s = with(with(s, "open", sig), "powered", sig)
 		inWall := isWall(cx.w.at(rel(cx.pos, clockwise(cx.hdir)))) || isWall(cx.w.at(rel(cx.pos, counterClockwise(cx.hdir))))
 		return with(s, "in_wall", boolStr(inWall)), true
 	case name == "bell":
@@ -256,7 +265,14 @@ func (cx *ctx) blockState(name string) (uint16, bool) {
 	}
 	if hasProp(s, "facing") {
 		s = withDir(s, "facing", dirByRule(cx, ruleFor(name)))
+		if name == "repeater" {
+			// RepeaterBlock.getStateForPlacement: 横の信号で固定されるか
+			s = with(s, "locked", boolStr(cx.diodeIsLocked(s, cx.pos)))
+		}
 		return s, true
+	}
+	if name == "redstone_lamp" {
+		return with(s, "lit", boolStr(cx.hasNeighborSignal(cx.pos))), true
 	}
 	return s, true
 }

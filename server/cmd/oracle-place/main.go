@@ -63,7 +63,12 @@ func (c Case) Key() string {
 // Result はバニラが起こした変化(原点からの相対位置、最後の状態)。
 type Result struct {
 	Changes map[string]string // "x,y,z" -> 状態の文字列
+	// Init は、FREEZE=1 で記録したとき、場面を作った直後(クリック前)のバニラの実際の状態のうち、
+	// setup の文字列と違った場所。setblock で起きた隣接更新(粉の電力など)を含む。
+	Init map[string]string `json:"init,omitempty"`
 }
+
+var freezeMode = os.Getenv("FREEZE") != ""
 
 func main() {
 	mode := flag.String("mode", "both", "record / compare / both")
@@ -167,7 +172,11 @@ func record(cases []Case, rec map[string]Result, cache, addr, rconAddr string, l
 		fmt.Println("接続:", err)
 		os.Exit(1)
 	}
-	rc.Cmd("tick rate 100")
+	if freezeMode {
+		rc.Cmd("tick freeze")
+	} else {
+		rc.Cmd("tick rate 100")
+	}
 	rc.Cmd("gamemode creative Oracle")
 	rc.Cmd("tp Oracle 0.5 -1 4.5 0 0")
 	time.Sleep(500 * time.Millisecond)
@@ -179,6 +188,9 @@ func record(cases []Case, rec map[string]Result, cache, addr, rconAddr string, l
 			fmt.Println("アイテムがない:", c.Item)
 			continue
 		}
+		if freezeMode {
+			bot.Reset()
+		}
 		rc.Cmd("fill -4 -4 -4 4 4 3 air")
 		initial := map[string]string{}
 		for _, b := range c.Setup {
@@ -189,6 +201,28 @@ func record(cases []Case, rec map[string]Result, cache, addr, rconAddr string, l
 			}
 			sid, _ := blockstate.Parse(b.State)
 			b.each(func(x, y, z int) { initial[rel(x, y, z)] = blockstate.Format(sid) })
+		}
+		var initChanges map[string]string
+		if freezeMode {
+			time.Sleep(60 * time.Millisecond)
+			cur := map[string]string{}
+			for _, u := range bot.Collect() {
+				if u.X < -4 || u.X > 4 || u.Y < -4 || u.Y > 4 || u.Z < -4 || u.Z > 4 || int(u.State) >= len(blockstate.States) {
+					continue
+				}
+				cur[rel(u.X, u.Y, u.Z)] = blockstate.Format(int32(u.State))
+			}
+			initChanges = map[string]string{}
+			for k, v := range cur {
+				old, ok := initial[k]
+				if !ok {
+					old = "minecraft:air"
+				}
+				if old != v {
+					initChanges[k] = v
+					initial[k] = v
+				}
+			}
 		}
 		var ups []Update
 		if len(c.Break) == 3 {
@@ -215,7 +249,7 @@ func record(cases []Case, rec map[string]Result, cache, addr, rconAddr string, l
 			}
 			final[rel(u.X, u.Y, u.Z)] = blockstate.Format(int32(u.State))
 		}
-		res := Result{Changes: map[string]string{}}
+		res := Result{Changes: map[string]string{}, Init: initChanges}
 		air := "minecraft:air"
 		for k, v := range final {
 			old, ok := initial[k]
@@ -228,7 +262,7 @@ func record(cases []Case, rec map[string]Result, cache, addr, rconAddr string, l
 		}
 		rec[c.Key()] = res
 		if os.Getenv("DBG") != "" {
-			fmt.Printf("%d %v %v (%.2fs)\n", i, c.Face, res.Changes, time.Since(t0).Seconds())
+			fmt.Printf("%d init=%v\n   chg=%v\n", i, res.Init, res.Changes)
 		}
 		if (i+1)%200 == 0 {
 			fmt.Printf("  %d/%d (%.0fs)\n", i+1, len(todo), time.Since(t0).Seconds())
@@ -282,6 +316,13 @@ func compare(cases []Case, rec map[string]Result, show int) {
 				w[[3]int{x, y, z}] = uint16(sid)
 				initial[rel(x, y, z)] = blockstate.Format(sid)
 			})
+		}
+		for k, v := range r.Init {
+			var x, y, z int
+			fmt.Sscanf(k, "%d,%d,%d", &x, &y, &z)
+			sid, _ := blockstate.Parse(v)
+			w[[3]int{x, y, z}] = uint16(sid)
+			initial[k] = v
 		}
 		got := map[string]string{}
 		func() {

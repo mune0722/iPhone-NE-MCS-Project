@@ -6,13 +6,21 @@ import "math"
 var sinTable = func() [65536]float32 {
 	var t [65536]float32
 	for i := range t {
-		t[i] = float32(math.Sin(float64(i) * math.Pi * 2.0 / 65536.0))
+		t[i] = float32(math.Sin(float64(i) / 10430.378350470453))
 	}
 	return t
 }()
 
-func mthSin(f float32) float32 { return sinTable[int32(f*10430.378)&0xFFFF] }
-func mthCos(f float32) float32 { return sinTable[int32(f*10430.378+16384.0)&0xFFFF] }
+// Mth.sin(double) / cos(double)。引数は float から double に広げて渡される。積と 16384.0 の和は融合させない。
+func mthSin(f float32) float32 {
+	d := float64(f)
+	return sinTable[int64(float64(d*10430.378350470453))&0xFFFF]
+}
+
+func mthCos(f float32) float32 {
+	d := float64(f)
+	return sinTable[int64(float64(float64(d*10430.378350470453)+16384.0))&0xFFFF]
+}
 
 var horizontal2D = [4]int{South, West, North, East}
 
@@ -69,8 +77,8 @@ func makeDirs(a, b, c int) [6]int {
 
 // OrderedByNearest は、向いている方向に近い順に6方向を並べる(Direction.orderedByNearest)。
 func OrderedByNearest(yaw, pitch float32) [6]int {
-	f := pitch * (math.Pi / 180)
-	g := -yaw * (math.Pi / 180)
+	f := pitch * float32(0.017453292)
+	g := -yaw * float32(0.017453292)
 	h := mthSin(f)
 	i := mthCos(f)
 	j := mthSin(g)
