@@ -18,7 +18,7 @@ func TestChest(t *testing.T) {
 	// 北向き: LEFT の相手は東(時計回り)
 	s.level.Set(0, 300, 0, uint16(left))
 	s.level.Set(1, 300, 0, uint16(right))
-	p.inv[36] = stack{item.ID("minecraft:stone"), 64}
+	p.inv[36] = stack{id: item.ID("minecraft:stone"), n: 64}
 	s.openChest(p, 0, 300, 0)
 	if p.nslots() != 54+36 {
 		t.Fatalf("2 つ続きになっていない: %d", p.nslots())

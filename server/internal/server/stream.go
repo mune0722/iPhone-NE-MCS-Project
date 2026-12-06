@@ -408,6 +408,9 @@ func (s *Server) dig(p *Player, x, y, z int) {
 			s.awardExperience(float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, xp)
 		}
 	}
+	if p.gamemode != 1 {
+		s.mineBlock(p, old) // 道具の耐久値(落とす物は減る前の道具で決めている)
+	}
 	s.fl.Destroy(x, y, z) // 水を含むブロックなら水が残る。周りに液体ティックを予約する
 	s.stats.edit()
 	s.Logs.Info("%s が %s を壊しました (%d, %d, %d)", p.name, stateName(old), x, y, z)

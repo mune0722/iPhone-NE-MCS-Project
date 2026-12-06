@@ -273,7 +273,7 @@ func (s *Server) dropItemStack(x, y, z float64, st stack) {
 			Y:  floorF(y) + mrand.Float64()*(1-w),
 			Z:  floorF(z) + mrand.Float64()*(1-w) + w/2,
 			VX: tri(0, 0.11485000171139836), VY: tri(0.2, 0.11485000171139836), VZ: tri(0, 0.11485000171139836),
-			Stack:       entity.Stack{Item: item.Name(st.id), Count: int(n)},
+			Stack:       entity.Stack{Item: item.Name(st.id), Count: int(n), Damage: int(st.dmg)},
 			PickupDelay: entity.DefaultPickupDelay,
 			MaxStack:    int(item.MaxStack(st.id)),
 		}

@@ -1,6 +1,10 @@
 package server
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
+)
 
 func TestExperience(t *testing.T) {
 	s := New(Config{Port: 0, Seed: 1}, nil, 32)
@@ -30,5 +34,30 @@ func TestExperience(t *testing.T) {
 	}
 	if len(s.orbs) != 0 || p.sv.xpTotal != 30 {
 		t.Fatal(len(s.orbs), p.sv.xpTotal)
+	}
+}
+
+func TestToolWear(t *testing.T) {
+	s := New(Config{Port: 0, Seed: 1}, nil, 32)
+	p := &Player{s: s, sv: newSurvival(), eid: 1, name: "T", out: make(chan []byte, 10000), closed: make(chan struct{})}
+	pick := itemID("wooden_pickaxe")
+	p.inv[36] = stack{id: pick, n: 1}
+	stone := s.level.Get(0, -64, 0) // 岩盤でも硬さ ≠ 0 なら減る
+	for i := 0; i < 58; i++ {
+		s.mineBlock(p, stone)
+	}
+	if p.inv[36].dmg != 58 {
+		t.Fatal(p.inv[36].dmg)
+	}
+	s.mineBlock(p, stone) // 59 で壊れる
+	if !p.inv[36].empty() {
+		t.Fatal("壊れない", p.inv[36])
+	}
+	// 通信の形: 部品の差分に damage が入る
+	pk := &proto.W{}
+	writeStack(pk, stack{id: pick, n: 1, dmg: 5})
+	r := proto.NewR(pk.Bytes())
+	if got := readStack(r); got != (stack{id: pick, n: 1, dmg: 5}) {
+		t.Fatal(got)
 	}
 }

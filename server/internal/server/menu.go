@@ -186,7 +186,7 @@ func (p *Player) updateResult() {
 	g, w := p.gridItems()
 	res := p.slotRef(0)
 	if r, ok := item.Craft(g, w, w); ok {
-		*res = stack{r.Result, r.Count}
+		*res = stack{id: r.Result, n: r.Count}
 	} else {
 		*res = stack{}
 	}
@@ -208,11 +208,11 @@ func (p *Player) onTakeResult() {
 			*st = stack{}
 		}
 		if rem != 0 {
-			r := stack{rem, 1}
+			r := stack{id: rem, n: 1}
 			switch {
 			case st.empty():
 				*st = r
-			case st.id == r.id:
+			case sameItem(*st, r):
 				st.n += r.n
 			default:
 				if !p.addToInventory(&r) {
@@ -236,8 +236,8 @@ func (p *Player) safeInsert(i int, st stack, n int32) stack {
 		return st
 	}
 	if cur.empty() {
-		*cur = stack{st.id, k}
-	} else if cur.id == st.id {
+		*cur = stack{id: st.id, n: k, dmg: st.dmg}
+	} else if sameItem(*cur, st) {
 		cur.n += k
 	} else {
 		return st
@@ -269,7 +269,7 @@ func (p *Player) tryRemove(i int, n, decrement int32) (stack, bool) {
 	if n <= 0 {
 		return stack{}, false
 	}
-	out := stack{cur.id, n}
+	out := stack{id: cur.id, n: n, dmg: cur.dmg}
 	cur.n -= n
 	if cur.n == 0 {
 		*cur = stack{}
@@ -297,7 +297,7 @@ func (p *Player) moveItemStackTo(st *stack, start, end int, reverse bool) bool {
 	if item.MaxStack(st.id) > 1 {
 		for j := i; !st.empty() && in(j); j += step {
 			cur := p.slotRef(j)
-			if cur.empty() || cur.id != st.id {
+			if cur.empty() || !sameItem(*cur, *st) {
 				continue
 			}
 			k := p.slotMax(j, *cur)
@@ -317,7 +317,7 @@ func (p *Player) moveItemStackTo(st *stack, start, end int, reverse bool) bool {
 			cur := p.slotRef(j)
 			if cur.empty() && p.mayPlace(j, *st) {
 				l := min(st.n, p.slotMax(j, *st))
-				*cur = stack{st.id, l}
+				*cur = stack{id: st.id, n: l, dmg: st.dmg}
 				st.n -= l
 				if st.n == 0 {
 					*st = stack{}
@@ -441,7 +441,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 				return
 			}
 			cur := p.slotRef(slot)
-			if (cur.empty() || cur.id == p.carried.id) && p.mayPlace(slot, p.carried) && (m.qcType == 2 || p.carried.n > int32(len(m.qcSlots))) {
+			if (cur.empty() || sameItem(*cur, p.carried)) && p.mayPlace(slot, p.carried) && (m.qcType == 2 || p.carried.n > int32(len(m.qcSlots))) {
 				for _, s := range m.qcSlots {
 					if s == slot {
 						return
@@ -462,7 +462,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 				left := c.n
 				for _, s := range m.qcSlots {
 					cur := p.slotRef(s)
-					if (cur.empty() || cur.id == c.id) && p.mayPlace(s, c) && (m.qcType == 2 || p.carried.n >= int32(len(m.qcSlots))) {
+					if (cur.empty() || sameItem(*cur, c)) && p.mayPlace(s, c) && (m.qcType == 2 || p.carried.n >= int32(len(m.qcSlots))) {
 						j := cur.n
 						k := min(item.MaxStack(c.id), p.slotMax(s, c))
 						var per int32
@@ -476,7 +476,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 						}
 						mm := min(per+j, k)
 						left -= mm - j
-						*cur = stack{c.id, mm}
+						*cur = stack{id: c.id, n: mm, dmg: c.dmg}
 					}
 				}
 				c.n = left
@@ -499,7 +499,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 					p.s.dropFromPlayer(p, p.carried, true)
 					p.carried = stack{}
 				} else {
-					p.s.dropFromPlayer(p, stack{p.carried.id, 1}, true)
+					p.s.dropFromPlayer(p, stack{id: p.carried.id, n: 1, dmg: p.carried.dmg}, true)
 					p.carried.n--
 					if p.carried.n == 0 {
 						p.carried = stack{}
@@ -513,7 +513,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 		}
 		if kind == clickQuickMove {
 			st := p.quickMove(slot)
-			for !st.empty() && p.slotRef(slot).id == st.id {
+			for !st.empty() && sameItem(*p.slotRef(slot), st) {
 				st = p.quickMove(slot)
 			}
 			return
@@ -536,7 +536,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 				p.carried = out
 			}
 		} else if p.mayPlace(slot, p.carried) {
-			if cur.id == p.carried.id {
+			if sameItem(cur, p.carried) {
 				c := p.carried.n
 				if !primary {
 					c = 1
@@ -545,7 +545,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 			} else if p.carried.n <= p.slotMax(slot, p.carried) {
 				*p.slotRef(slot), p.carried = p.carried, cur
 			}
-		} else if cur.id == p.carried.id {
+		} else if sameItem(cur, p.carried) {
 			if out, ok := p.tryRemove(slot, cur.n, item.MaxStack(p.carried.id)-p.carried.n); ok {
 				p.carried.n += out.n
 			}
@@ -581,7 +581,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 			if p.mayPlace(slot, other) {
 				j := p.slotMax(slot, other)
 				if other.n > j {
-					*p.slotRef(slot) = stack{other.id, j}
+					*p.slotRef(slot) = stack{id: other.id, n: j, dmg: other.dmg}
 					hb.n -= j
 				} else {
 					*hb = stack{}
@@ -591,7 +591,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 		case !p.isResult(slot) && p.mayPlace(slot, other):
 			k := p.slotMax(slot, other)
 			if other.n > k {
-				*p.slotRef(slot) = stack{other.id, k}
+				*p.slotRef(slot) = stack{id: other.id, n: k, dmg: other.dmg}
 				hb.n -= k
 				c := cur
 				if !p.addToInventory(&c) {
@@ -605,7 +605,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 	case kind == clickClone:
 		if p.gamemode == 1 && p.carried.empty() && valid(slot) {
 			if cur := *p.slotRef(slot); !cur.empty() {
-				p.carried = stack{cur.id, item.MaxStack(cur.id)}
+				p.carried = stack{id: cur.id, n: item.MaxStack(cur.id), dmg: cur.dmg}
 			}
 		}
 	case kind == clickThrow:
@@ -626,7 +626,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 		}
 		p.s.dropFromPlayer(p, out, true)
 		if button == 1 {
-			for !out.empty() && p.slotRef(slot).id == out.id && !p.slotRef(slot).empty() {
+			for !out.empty() && sameItem(*p.slotRef(slot), out) && !p.slotRef(slot).empty() {
 				if out, ok = p.tryRemove(slot, j, math.MaxInt32); !ok {
 					break
 				}
@@ -647,7 +647,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 		for pass := 0; pass < 2; pass++ {
 			for i := j; i >= 0 && i < n && p.carried.n < item.MaxStack(p.carried.id); i += k {
 				s := p.slotRef(i)
-				if s.empty() || s.id != p.carried.id || p.isResult(i) {
+				if s.empty() || !sameItem(*s, p.carried) || p.isResult(i) {
 					continue
 				}
 				if pass == 0 && s.n == item.MaxStack(s.id) {
@@ -667,7 +667,7 @@ func (p *Player) addToInventory(st *stack) bool {
 	for pass := 0; pass < 2 && !st.empty(); pass++ {
 		for _, slot := range invOrder {
 			cur := &p.inv[slot]
-			if pass == 0 && (cur.empty() || cur.id != st.id || cur.n >= max) {
+			if pass == 0 && (cur.empty() || !sameItem(*cur, *st) || cur.n >= max) {
 				continue
 			}
 			if pass == 1 && !cur.empty() {
@@ -727,9 +727,9 @@ func (p *Player) sendMenu() {
 	pk.VarInt(int32(n))
 	for i := 0; i < n; i++ {
 		s := p.slotRef(i)
-		writeSlot(pk, s.id, s.n)
+		writeStack(pk, *s)
 	}
-	writeSlot(pk, p.carried.id, p.carried.n)
+	writeStack(pk, p.carried)
 	p.send(pk.Frame())
 	if f := p.furnaceMenu(); f != nil {
 		copy(m.fsent[:], f.items())
@@ -794,7 +794,7 @@ func (s *Server) dropFromPlayer(p *Player, st stack, thrown bool) {
 	name := item.Name(st.id)
 	it := &entity.Item{
 		ID: s.nextEID, X: p.x, Y: p.y + 1.62 - 0.3, Z: p.z,
-		Stack: entity.Stack{Item: name, Count: int(st.n)}, PickupDelay: 40, MaxStack: int(item.MaxStack(st.id)),
+		Stack: entity.Stack{Item: name, Count: int(st.n), Damage: int(st.dmg)}, PickupDelay: 40, MaxStack: int(item.MaxStack(st.id)),
 	}
 	yaw, pitch := float64(p.yaw)*math.Pi/180, float64(p.pitch)*math.Pi/180
 	sp, cp := math.Sin(pitch), math.Cos(pitch)
@@ -818,7 +818,7 @@ func (s *Server) dropFromPlayerRandom(p *Player, st stack) {
 	}
 	it := &entity.Item{
 		ID: s.nextEID, X: p.x, Y: p.y + 1.62 - 0.3, Z: p.z,
-		Stack: entity.Stack{Item: item.Name(st.id), Count: int(st.n)}, PickupDelay: 40, MaxStack: int(item.MaxStack(st.id)),
+		Stack: entity.Stack{Item: item.Name(st.id), Count: int(st.n), Damage: int(st.dmg)}, PickupDelay: 40, MaxStack: int(item.MaxStack(st.id)),
 	}
 	f := mrand.Float64() * 0.5
 	a := mrand.Float64() * 2 * math.Pi

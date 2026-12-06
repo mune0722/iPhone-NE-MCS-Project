@@ -82,7 +82,7 @@ func (f *furnace) totalCookTime() int32 {
 // old は置き換える前の中身。items を書き換えたあとに呼ぶ。
 func (f *furnace) itemChanged(slot int, old stack) {
 	cur := f.items()[slot]
-	same := !cur.empty() && !old.empty() && old.id == cur.id
+	same := !cur.empty() && !old.empty() && sameItem(old, cur)
 	if slot == furnaceSlotInput && !same {
 		f.cookTotal = f.totalCookTime()
 		f.cook = 0
@@ -104,7 +104,7 @@ func (f *furnace) canBurn(res stack) bool {
 	if out.empty() {
 		return true
 	}
-	if out.id != res.id {
+	if !sameItem(out, res) {
 		return false
 	}
 	return out.n+res.n <= min(furnaceMaxStack, item.MaxStack(res.id))
@@ -119,7 +119,7 @@ func (f *furnace) burn(res stack) {
 		it[furnaceSlotResult].n += res.n
 	}
 	if it[furnaceSlotInput].id == idWetSponge && !it[furnaceSlotFuel].empty() && it[furnaceSlotFuel].id == idBucket {
-		it[furnaceSlotFuel] = stack{idWaterBucket, 1}
+		it[furnaceSlotFuel] = stack{id: idWaterBucket, n: 1}
 	}
 	it[furnaceSlotInput].n--
 	if it[furnaceSlotInput].n <= 0 {
@@ -138,9 +138,9 @@ func (f *furnace) consumeFuel(drop func(stack)) {
 	}
 	if rem != 0 {
 		if fuel.empty() {
-			fuel = stack{rem, 1}
+			fuel = stack{id: rem, n: 1}
 		} else {
-			drop(stack{rem, 1})
+			drop(stack{id: rem, n: 1})
 		}
 	}
 	it[furnaceSlotFuel] = fuel
@@ -159,7 +159,7 @@ func (f *furnace) tick(drop func(stack)) (wasLit, lit, changed bool) {
 	if lit || (hasFuel && hasIn) {
 		if hasIn {
 			if r := f.recipe(in); r != nil {
-				res := stack{r.Result, r.Count}
+				res := stack{id: r.Result, n: r.Count}
 				if f.canBurn(res) {
 					if !lit {
 						burn := item.BurnTime(f.kind, fuel.id)

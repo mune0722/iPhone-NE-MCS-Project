@@ -16,8 +16,9 @@ type World interface {
 
 // Stack はアイテムの山。
 type Stack struct {
-	Item  string
-	Count int
+	Item   string
+	Count  int
+	Damage int // minecraft:damage
 }
 
 const (
@@ -275,7 +276,7 @@ func (i *Item) Mergable() bool { return !i.Removed && i.mergable() }
 // TryMerge は近くの同じアイテム o と合体する(ItemEntity.tryToMerge)。
 // 数の多い方に少ない方が入る。入りきらなかった分は残る。
 func (i *Item) TryMerge(o *Item) {
-	if i == o || i.Removed || o.Removed || i.Stack.Item != o.Stack.Item || !o.mergable() || i.Stack.Count+o.Stack.Count > i.MaxStack {
+	if i == o || i.Removed || o.Removed || i.Stack.Item != o.Stack.Item || i.Stack.Damage != o.Stack.Damage || !o.mergable() || i.Stack.Count+o.Stack.Count > i.MaxStack {
 		return
 	}
 	if o.Stack.Count < i.Stack.Count {

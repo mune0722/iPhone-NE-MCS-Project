@@ -6,9 +6,13 @@ import (
 
 // stack は 1 つのスロットの中身(id 0 か n 0 なら空)。
 type stack struct {
-	id int32
-	n  int32
+	id  int32
+	n   int32
+	dmg int32 // minecraft:damage(耐久値の減り。0 なら部品なし)
 }
+
+// sameItem は ItemStack.isSameItemSameComponents。
+func sameItem(a, b stack) bool { return a.id == b.id && a.dmg == b.dmg }
 
 func (s stack) empty() bool { return s.id == 0 || s.n == 0 }
 
@@ -16,12 +20,12 @@ func (s stack) empty() bool { return s.id == 0 || s.n == 0 }
 func (p *Player) initInventory() {
 	hotbar := []string{"stone", "oak_planks", "glass", "torch", "redstone", "redstone_block", "redstone_lamp", "oak_stairs", "water_bucket"}
 	for i, n := range hotbar {
-		p.inv[36+i] = stack{itemID(n), 1}
+		p.inv[36+i] = stack{id: itemID(n), n: 1}
 	}
 	extra := map[int]string{9: "glowstone", 10: "oak_leaves", 11: "grass_block", 12: "diamond_hoe",
 		13: "oak_log", 14: "cobblestone", 15: "sand", 16: "lava_bucket", 17: "white_wool"}
 	for slot, n := range extra {
-		p.inv[slot] = stack{itemID(n), 1}
+		p.inv[slot] = stack{id: itemID(n), n: 1}
 	}
 }
 
@@ -31,7 +35,7 @@ func (p *Player) setSlot(slot int, item, count int32) {
 		p.inv[slot] = stack{}
 		return
 	}
-	p.inv[slot] = stack{item, count}
+	p.inv[slot] = stack{id: item, n: count}
 }
 
 // invOrder はアイテムを入れる順(バニラと同じ。ホットバーが先、次にメインの 27 個)。
@@ -48,13 +52,19 @@ var invOrder = func() []int {
 
 // giveItems は既にあるスタックに足し、残りを空きに入れる。入りきらない分は捨てる(落とすアイテムは未実装)。
 func (p *Player) giveItems(item, maxStack, count int32) int32 {
+	return p.giveStack(stack{id: item}, maxStack, count)
+}
+
+// giveStack は部品も含めて同じ物に足す。
+func (p *Player) giveStack(proto stack, maxStack, count int32) int32 {
+	item := proto.id
 	rem := count
 	var placed int32
 	for pass := 0; pass < 2 && rem > 0; pass++ {
 		for _, slot := range invOrder {
 			st := &p.inv[slot]
 			if pass == 0 {
-				if st.empty() || st.id != item || st.n >= maxStack {
+				if st.empty() || st.id != item || st.dmg != proto.dmg || st.n >= maxStack {
 					continue
 				}
 			} else if !st.empty() {
@@ -62,7 +72,7 @@ func (p *Player) giveItems(item, maxStack, count int32) int32 {
 			}
 			add := min(maxStack-st.n, rem)
 			if pass == 1 {
-				st.id = item
+				st.id, st.dmg = item, proto.dmg
 			}
 			st.n += add
 			rem -= add

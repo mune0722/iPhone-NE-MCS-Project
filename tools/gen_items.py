@@ -44,6 +44,8 @@ for f in sorted(os.listdir(comp)):
         e['slot'] = c['minecraft:equippable']['slot']
     if 'minecraft:max_damage' in c:
         e['dmg'] = c['minecraft:max_damage']
+    if 'minecraft:tool' in c:
+        e['dpb'] = c['minecraft:tool'].get('damage_per_block', 1)
     if 'minecraft:food' in c:
         fd = c['minecraft:food']
         e['food'] = [fd['nutrition'], fd['saturation'], fd.get('can_always_eat', False)]

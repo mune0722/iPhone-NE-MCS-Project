@@ -21,6 +21,7 @@ type info struct {
 	Max  int32   `json:"max"`
 	Slot string  `json:"slot"`
 	Dmg  int32   `json:"dmg"`
+	DPB  int32   `json:"dpb"`  // minecraft:tool の damage_per_block(道具でなければ 0)
 	Food []any   `json:"food"` // [nutrition, saturation, can_always_eat]
 	Use  float64 `json:"use"`  // consume_seconds(consumable がなければ 0)
 	Rem  string  `json:"rem"`  // use_remainder
@@ -138,3 +139,9 @@ func Remainder(id int32) int32 {
 
 // InTag はアイテムがタグ(minecraft:planks など、# なし)に入っているか。
 func InTag(tag string, id int32) bool { return tagIDs[strings.TrimPrefix(tag, "#")][id] }
+
+// MaxDamage は minecraft:max_damage(耐久値がなければ 0)。
+func MaxDamage(id int32) int32 { return byName[names[id]].Dmg }
+
+// DamagePerBlock は minecraft:tool の damage_per_block(道具でなければ 0)。
+func DamagePerBlock(id int32) int32 { return byName[names[id]].DPB }

@@ -84,7 +84,7 @@ func applyOp(f *furnace, op oracleOp) {
 			f.setItem(op.Slot, stack{})
 			return
 		}
-		f.setItem(op.Slot, stack{id, op.Count})
+		f.setItem(op.Slot, stack{id: id, n: op.Count})
 	case "merge":
 		for k, v := range op.NBT {
 			switch k {
@@ -182,8 +182,8 @@ func TestFurnaceOracleFuels(t *testing.T) {
 	for kind, fuels := range d.Fuels {
 		for name, w := range fuels {
 			f := newFurnace(kind)
-			f.setItem(0, stack{item.ID(inputs[kind]), 1})
-			f.setItem(1, stack{item.ID(name), 1})
+			f.setItem(0, stack{id: item.ID(inputs[kind]), n: 1})
+			f.setItem(1, stack{id: item.ID(name), n: 1})
 			f.tick(func(stack) {})
 			var slot1 any
 			if st := f.items()[1]; !st.empty() {
@@ -206,8 +206,8 @@ func TestFurnaceOracleRecipes(t *testing.T) {
 	for kind, m := range d.Recipes {
 		for in, w := range m {
 			f := newFurnace(kind)
-			f.setItem(0, stack{item.ID(in), 1})
-			f.setItem(1, stack{item.ID("minecraft:coal"), 1})
+			f.setItem(0, stack{id: item.ID(in), n: 1})
+			f.setItem(1, stack{id: item.ID("minecraft:coal"), n: 1})
 			f.cook = 198
 			if f.cookTotal != w.Total {
 				t.Errorf("%s の %s: 焼く時間 %d, want %d", kind, in, f.cookTotal, w.Total)
@@ -255,8 +255,8 @@ func newFurnaceTestServer(t *testing.T) (*Server, *Player) {
 // 画面から入れて tick で焼け、誰も開いていなくても進み、結果を取ると経験値が出て、壊すと中身が出る。
 func TestFurnaceInGame(t *testing.T) {
 	s, p := newFurnaceTestServer(t)
-	p.inv[36] = stack{item.ID("minecraft:raw_iron"), 3}
-	p.inv[37] = stack{item.ID("minecraft:coal"), 1}
+	p.inv[36] = stack{id: item.ID("minecraft:raw_iron"), n: 3}
+	p.inv[37] = stack{id: item.ID("minecraft:coal"), n: 1}
 	s.openFurnace(p, 0, 300, 0)
 	if p.nslots() != 39 {
 		t.Fatalf("スロット数 %d", p.nslots())
@@ -268,7 +268,7 @@ func TestFurnaceInGame(t *testing.T) {
 		t.Fatalf("入っていない: %v total %d", f.items(), f.cookTotal)
 	}
 	// 結果スロットには置けない
-	p.carried = stack{item.ID("minecraft:dirt"), 1}
+	p.carried = stack{id: item.ID("minecraft:dirt"), n: 1}
 	p.handleClick(p.cur().id, 2, 0, clickPickup)
 	if !f.items()[2].empty() {
 		t.Fatal("結果スロットに置けてしまった")

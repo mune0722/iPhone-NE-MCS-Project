@@ -406,7 +406,7 @@ func (s *Server) tickUsing(p *Player) {
 	}
 	p.inv[slot] = st
 	if rem != 0 {
-		r := stack{rem, 1}
+		r := stack{id: rem, n: 1}
 		if st.empty() {
 			p.inv[slot] = r
 		} else if !p.addToInventory(&r) {

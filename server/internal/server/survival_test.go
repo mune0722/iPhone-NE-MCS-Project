@@ -47,7 +47,7 @@ func TestFallDamageAndFood(t *testing.T) {
 func TestEat(t *testing.T) {
 	s := New(Config{Port: 0, Seed: 1}, nil, 32)
 	p := &Player{s: s, gamemode: 0, sv: newSurvival(), eid: 1, name: "T", out: make(chan []byte, 1000), closed: make(chan struct{})}
-	p.inv[36] = stack{item.ID("minecraft:mushroom_stew"), 1}
+	p.inv[36] = stack{id: item.ID("minecraft:mushroom_stew"), n: 1}
 	s.useItem(p, 0)
 	if p.sv.useSlot != -1 {
 		t.Fatal("満腹なのに食べ始めた")
@@ -71,10 +71,10 @@ func TestPlayerDataRoundTrip(t *testing.T) {
 	p := &Player{s: s, gamemode: 0, sv: newSurvival(), uuid: [16]byte{1, 2, 3}}
 	p.x, p.y, p.z, p.yaw, p.held = 1.5, 70, -3.25, 90, 4
 	p.sv.health, p.sv.food, p.sv.saturation = 7.5, 12, 1.25
-	p.inv[36] = stack{item.ID("minecraft:apple"), 5}
-	p.inv[20] = stack{item.ID("minecraft:stone"), 64}
-	p.inv[5] = stack{item.ID("minecraft:iron_helmet"), 1}
-	p.inv[45] = stack{item.ID("minecraft:shield"), 1}
+	p.inv[36] = stack{id: item.ID("minecraft:apple"), n: 5}
+	p.inv[20] = stack{id: item.ID("minecraft:stone"), n: 64}
+	p.inv[5] = stack{id: item.ID("minecraft:iron_helmet"), n: 1}
+	p.inv[45] = stack{id: item.ID("minecraft:shield"), n: 1}
 	if err := s.savePlayer(p); err != nil {
 		t.Fatal(err)
 	}

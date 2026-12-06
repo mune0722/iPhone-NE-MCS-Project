@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
 
 type Player struct {
@@ -171,14 +172,50 @@ func (p *Player) keepAlive() {
 }
 
 func writeSlot(pk *proto.W, item int32, count int32) {
-	if item == 0 || count == 0 {
+	writeStack(pk, stack{id: item, n: count})
+}
+
+// compDamage は data_component_type の minecraft:damage の番号。
+var compDamage = vanilla.Registries["minecraft:data_component_type"]["minecraft:damage"]
+
+// writeStack は ItemStack.OPTIONAL_STREAM_CODEC(数・アイテム・部品の差分 追加/削除)。
+func writeStack(pk *proto.W, st stack) {
+	if st.empty() {
 		pk.VarInt(0)
 		return
 	}
-	pk.VarInt(count)
-	pk.VarInt(item)
+	pk.VarInt(st.n)
+	pk.VarInt(st.id)
+	if st.dmg != 0 {
+		pk.VarInt(1)
+		pk.VarInt(0)
+		pk.VarInt(compDamage)
+		pk.VarInt(st.dmg)
+		return
+	}
 	pk.VarInt(0)
 	pk.VarInt(0)
+}
+
+// readStack は ItemStack.OPTIONAL_STREAM_CODEC を読む。知らない部品が来たらそこで読むのをやめる(以降の部品は捨てる)。
+// 部品は最後のフィールドなので、ここで止めても後ろの読み取りには影響しない使い方に限る。
+func readStack(r *proto.R) stack {
+	n := r.VarInt()
+	if n <= 0 {
+		return stack{}
+	}
+	st := stack{id: r.VarInt(), n: n}
+	added := r.VarInt()
+	r.VarInt() // 削除の数
+	for i := int32(0); i < added; i++ {
+		switch r.VarInt() {
+		case compDamage:
+			st.dmg = r.VarInt()
+		default:
+			return st
+		}
+	}
+	return st
 }
 
 func (p *Player) sendInventory() {
@@ -187,7 +224,7 @@ func (p *Player) sendInventory() {
 	pk.VarInt(0)
 	pk.VarInt(46)
 	for slot := 0; slot < 46; slot++ {
-		writeSlot(pk, p.inv[slot].id, p.inv[slot].n)
+		writeStack(pk, p.inv[slot])
 	}
 	writeSlot(pk, 0, 0)
 	p.send(pk.Frame())
@@ -303,14 +340,13 @@ func (p *Player) readLoop() {
 			})
 		case proto.SPCreativeSlot:
 			slot := int(r.I16())
-			count := r.VarInt()
-			var item int32
-			if count > 0 {
-				item = r.VarInt()
-			}
+			st := readStack(r)
 			if slot >= 0 && slot < 46 {
 				s.enqueue(func() {
-					p.setSlot(slot, item, count)
+					p.setSlot(slot, st.id, st.n)
+					if slot >= 0 && slot < 46 {
+						p.inv[slot].dmg = st.dmg
+					}
 					if slot >= 1 && slot <= 4 && !p.cur().table {
 						p.updateResult()
 						p.sendInventory()

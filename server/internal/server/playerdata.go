@@ -17,7 +17,11 @@ func (s *Server) playerPath(p *Player) string {
 var equipSlots = map[int]string{5: "head", 6: "chest", 7: "legs", 8: "feet", 45: "offhand"}
 
 func itemNBT(st stack) map[string]any {
-	return map[string]any{"id": item.Name(st.id), "count": st.n}
+	m := map[string]any{"id": item.Name(st.id), "count": st.n}
+	if st.dmg != 0 {
+		m["components"] = map[string]any{"minecraft:damage": st.dmg}
+	}
+	return m
 }
 
 func nbtStack(v any) stack {
@@ -31,7 +35,11 @@ func nbtStack(v any) stack {
 	if id == 0 {
 		return stack{}
 	}
-	return stack{id, n}
+	st := stack{id: id, n: n}
+	if c, ok := m["components"].(map[string]any); ok {
+		st.dmg, _ = c["minecraft:damage"].(int32)
+	}
+	return st
 }
 
 // menuSlot はバニラの Inventory の番号(0-8 ホットバー、9-35 メイン)をメニューの番号にする。
