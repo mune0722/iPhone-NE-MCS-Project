@@ -23,7 +23,7 @@ func newDecorator(seed int64) *decorator {
 }
 
 // finish は地物まで終えたチャンクのブロック状態を返す(呼んだワーカーの生成器で足りない彫りを作る)。
-func (d *decorator) finish(g *gen.Generator, cx, cz int32) []uint16 {
+func (d *decorator) finish(g *gen.Generator, cx, cz int32) ([]uint16, map[[3]int32]map[string]any) {
 	// 1. 必要な彫りのうち、まだないものをロックの外で作る
 	d.mu.Lock()
 	var need [][2]int32
@@ -57,9 +57,10 @@ func (d *decorator) finish(g *gen.Generator, cx, cz int32) []uint16 {
 		}
 	}
 	out := append([]uint16(nil), d.w.Chunk(cx, cz).States...)
+	bes := d.w.BlockEntities(cx, cz)
 	d.finished[[2]int32{cx, cz}] = true
 	d.evict(cx, cz)
-	return out
+	return out, bes
 }
 
 // needed は k の彫りが、(cx, cz) を完成させるためにまだ要るか(k を読む装飾がまだ残っているか)。

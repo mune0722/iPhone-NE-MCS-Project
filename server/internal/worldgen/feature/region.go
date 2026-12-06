@@ -371,6 +371,7 @@ func (w *World) BlockEntities(cx, cz int32) map[[3]int32]map[string]any {
 		if k[0]>>4 != cx || k[2]>>4 != cz {
 			continue
 		}
+		delete(w.bes, k) // 取り出したら渡し済み(チャンクの確定後に 1 度だけ呼ぶ)
 		if c != nil {
 			s := c.State(k[0]&15, k[1], k[2]&15)
 			if blockstate.BlockEntityType(s) == "" {

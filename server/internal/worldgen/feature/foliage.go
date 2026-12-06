@@ -143,7 +143,7 @@ func parseFoliagePlacer(m map[string]any) foliagePlacer {
 			if y != 0 {
 				return dx == rng && dz == rng && rng > 0
 			}
-			return (dx > 1 || dz <= 1) && dx != 0 && dz != 0
+			return (dx > 1 || dz > 1) && dx != 0 && dz != 0
 		}
 		return b
 	case "mega_pine_foliage_placer":

@@ -325,13 +325,16 @@ func (w *genWorker) generate(cx, cz int) *chunk.Column {
 		}
 		c.Biomes[si] = b
 	}
-	states := w.deco.finish(w.gen, int32(cx), int32(cz)) // 地物まで
+	states, bes := w.deco.finish(w.gen, int32(cx), int32(cz)) // 地物まで
 	for i, v := range states {
 		if v == 0 {
 			continue
 		}
 		x, z, y := i&15, (i>>4)&15, i>>8+chunk.MinY
 		c.Set(x, y, z, v)
+	}
+	for k, d := range bes {
+		c.SetBlockEntity(int(k[0]), int(k[1]), int(k[2]), d)
 	}
 	return c
 }

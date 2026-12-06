@@ -45,6 +45,12 @@ func parseTreeDecorator(m map[string]any) treeDecorator {
 		return placeOnGround{optInt(m, "tries", 128), optInt(m, "radius", 2), optInt(m, "height", 1), parseStateProvider(m["block_state_provider"])}
 	case "beehive":
 		return beehive{float32(asFloat(m["probability"]))}
+	case "attached_to_logs":
+		a := attachedToLogs{prob: float32(asFloat(m["probability"])), provider: parseStateProvider(m["block_provider"])}
+		for _, v := range asList(m["directions"]) {
+			a.dirs = append(a.dirs, dirIndex(v.(string)))
+		}
+		return a
 	case "cocoa":
 		return cocoa{float32(asFloat(m["probability"]))}
 	}
@@ -317,4 +323,30 @@ func (b beehive) place(d *decoCtx) {
 		})
 	}
 	d.c.reg.SetBlockEntity(at.X, at.Y, at.Z, map[string]any{"id": "minecraft:beehive", "bees": bees})
+}
+
+// attachedToLogs は AttachedToLogsDecorator(丸太の隣にブロックを付ける。倒木の log_decorators 用)。
+type attachedToLogs struct {
+	prob     float32
+	provider stateProvider
+	dirs     []int
+}
+
+func (a attachedToLogs) place(d *decoCtx) {
+	r := d.c.r
+	logs := append([]Pos(nil), d.logs...)
+	// Util.shuffledCopy
+	for i := len(logs); i > 1; i-- {
+		j := int(r.NextIntN(int32(i)))
+		logs[i-1], logs[j] = logs[j], logs[i-1]
+	}
+	for _, p := range logs {
+		dir := a.dirs[r.NextIntN(int32(len(a.dirs)))]
+		q := p.Rel(dir)
+		if r.NextFloat() <= a.prob && d.isAir(q) {
+			if s, ok := a.provider.state(d.c.reg, r, q); ok {
+				d.setBlock(q, s)
+			}
+		}
+	}
 }
