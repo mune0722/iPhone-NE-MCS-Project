@@ -64,6 +64,12 @@ func parseStateProvider(v any) stateProvider {
 			return rb
 		case "randomized_int":
 			return randomizedIntState{parseStateProvider(t["source"]), t["property"].(string), ParseIntProvider(t["values"])}
+		case "rotated":
+			rp := rotatedState{inner: parseStateProvider(t["state"]), dir: -1}
+			if d, ok := t["direction"]; ok {
+				rp.dir = dirIndex(d.(string))
+			}
+			return rp
 		case "weighted":
 			w := weightedState{}
 			for _, e := range asList(t["entries"]) {
@@ -204,4 +210,29 @@ func itoa32(v int32) string {
 		b[i] = '-'
 	}
 	return string(b[i:])
+}
+
+// rotatedState は RotatedBlockProvider(向きを乱数で選び、軸・向きの性質に反映する)。
+type rotatedState struct {
+	inner stateProvider
+	dir   int // -1 なら Direction.getRandom(random)
+}
+
+func (p rotatedState) state(reg *Region, r Random, pos Pos) (uint16, bool) {
+	d := p.dir
+	if d < 0 {
+		d = int(r.NextIntN(6)) // Util.getRandom(Direction.values(), random)
+	}
+	s, ok := p.inner.state(reg, r, pos)
+	if _, has := blockstate.States[s].Props["axis"]; has {
+		if id, ok := blockstate.With(int32(s), "axis", dirAxis(d)); ok {
+			s = uint16(id)
+		}
+	}
+	if _, has := blockstate.States[s].Props["facing"]; has {
+		if id, ok := blockstate.With(int32(s), "facing", dirName(d)); ok {
+			s = uint16(id)
+		}
+	}
+	return s, ok
 }
