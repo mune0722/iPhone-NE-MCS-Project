@@ -89,6 +89,21 @@ func (cx *ctx) shape(s uint16, dir int, n uint16, pos, npos [3]int) ShapeResult 
 		if axisOf(dir) == axisOf(clockwise(dirOf(prop(s, "facing")))) && !cx.canSurvive(s, pos) {
 			return broken()
 		}
+	case isA(name, "BedBlock"):
+		// BedBlock.updateShape:相方の向きの隣だけ見て、相方が(別の側の)ベッドでなければ消える
+		f := dirOf(prop(s, "facing"))
+		toward := f
+		if prop(s, "part") != "foot" {
+			toward = Opposite(f)
+		}
+		if dir == toward {
+			if isAs(n, "BedBlock") && prop(n, "part") != prop(s, "part") {
+				r.State = with(s, "occupied", prop(n, "occupied"))
+			} else {
+				r.State = 0
+			}
+		}
+		return r
 	case isA(name, "DoorBlock"):
 		upper := prop(s, "half") == "upper"
 		if axisOf(dir) == 1 && upper == (dir == Down) {
