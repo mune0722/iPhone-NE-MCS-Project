@@ -71,10 +71,14 @@ func skyDarkenAt(clockTicks int64, rain, thunder float32) int {
 	return int(float32(15) - skyLightLevel(clockTicks, rain, thunder))
 }
 
-// skyDarken は今のオーバーワールドの skyDarken。
-func (w *worldState) skyDarken() int {
-	return skyDarkenAt(w.clocks["minecraft:overworld"].ticks, w.rainLevel, w.thunderLevel)
+// updateSkyBrightness は ServerLevel.updateSkyBrightness(skyDarken を計算し直して覚える)。
+// バニラの skyDarken は tick の中(天気・寝過ごしの後)でだけ更新されるキャッシュで、/time set などでは変わらない。
+func (w *worldState) updateSkyBrightness() {
+	w.skyDark = skyDarkenAt(w.clocks["minecraft:overworld"].ticks, w.rainLevel, w.thunderLevel)
 }
+
+// skyDarken は覚えている skyDarken。
+func (w *worldState) skyDarken() int { return w.skyDark }
 
 // isBrightOutside は Level.isBrightOutside(固定時間でなく skyDarken < 4。オーバーワールドは固定時間ではない)。
 func (w *worldState) isBrightOutside() bool { return w.skyDarken() < 4 }

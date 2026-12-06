@@ -39,6 +39,9 @@ type Player struct {
 	inv        [46]stack // インベントリ(窓 0 の番号どおり)
 	opLevel    int       // 権限レベル(0〜4)
 	tpID       int32
+	sleepPos   *[3]int        // 寝ているベッド(頭)の場所
+	sleepCount int            // sleepCounter(寝てからの tick。起きた後は 110 まで数える)
+	respawn    *respawnConfig // リスポーン地点
 
 	// 送ったチャンクと、これから送るチャンク
 	chunks       map[[2]int]bool
@@ -250,6 +253,9 @@ func (p *Player) readLoop() {
 			x, y, z := r.F64(), r.F64(), r.F64()
 			g := r.U8()&1 != 0
 			s.enqueue(func() {
+				if p.sleeping() { // 眠っている間の位置はサーバーが決める
+					return
+				}
 				dx, dy, dz, was := x-p.x, y-p.y, z-p.z, p.onGround
 				p.x, p.y, p.z, p.onGround, p.moved = x, y, z, g, true
 				s.afterMove(p, dx, dy, dz, was, g)
@@ -259,6 +265,10 @@ func (p *Player) readLoop() {
 			yaw, pitch := r.F32(), r.F32()
 			g := r.U8()&1 != 0
 			s.enqueue(func() {
+				if p.sleeping() {
+					p.yaw, p.pitch, p.moved = yaw, pitch, true
+					return
+				}
 				dx, dy, dz, was := x-p.x, y-p.y, z-p.z, p.onGround
 				p.x, p.y, p.z, p.yaw, p.pitch, p.onGround, p.moved = x, y, z, yaw, pitch, g, true
 				s.afterMove(p, dx, dy, dz, was, g)
@@ -326,6 +336,8 @@ func (p *Player) readLoop() {
 		case pPlayerCmd:
 			r.VarInt()
 			switch r.VarInt() {
+			case 0: // STOP_SLEEPING
+				s.enqueue(func() { s.stopSleepInBed(p, false, true) })
 			case 1:
 				s.enqueue(func() { p.sv.sprinting = true })
 			case 2:

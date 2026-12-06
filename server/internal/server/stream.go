@@ -119,6 +119,9 @@ func (s *Server) join(p *Player) {
 			o.send(infoPacket(p))
 			p.send(spawnPacket(o))
 			o.send(spawnPacket(p))
+			if o.sleeping() {
+				p.send(sleepDataPacket(o))
+			}
 		}
 	}
 	p.send(s.world.difficultyPacket())
@@ -129,6 +132,7 @@ func (s *Server) join(p *Player) {
 	s.sendOrbs(p)
 	p.sendHealth()
 	p.joined = true
+	s.updateSleepingPlayerList() // onTrackingStart
 	s.Logs.Info("%s が参加しました(%s)", p.name, p.addr)
 	s.chat(fmt.Sprintf("%s が参加しました", p.name), "yellow")
 }
@@ -423,6 +427,10 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 	cur0 := s.level.Get(x, y, z)
 	// ブロックを使う(useWithoutItem):しゃがんで何か持っているとき以外
 	if !(p.sneak && !p.inv[36+p.held].empty()) {
+		if isBedBlock(cur0) && p.gamemode != 3 && !p.sv.dead {
+			s.useBed(p, x, y, z)
+			return
+		}
 		switch stateName(cur0) {
 		case "crafting_table":
 			p.openCraftingTable()

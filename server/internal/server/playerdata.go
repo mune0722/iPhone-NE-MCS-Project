@@ -92,6 +92,13 @@ func (s *Server) savePlayer(p *Player) error {
 		"XpLevel":             sv.xpLevel,
 		"XpP":                 sv.xpProgress,
 		"XpTotal":             sv.xpTotal,
+		"SleepTimer":          int16(p.sleepCount),
+	}
+	if p.respawn != nil {
+		data["respawn"] = p.respawn.nbt()
+	}
+	if p.sleepPos != nil {
+		data["sleeping_pos"] = []int32{int32(p.sleepPos[0]), int32(p.sleepPos[1]), int32(p.sleepPos[2])}
 	}
 	return writeRoot(s.playerPath(p), data)
 }
@@ -177,6 +184,20 @@ func (s *Server) loadPlayer(p *Player) bool {
 			if v, ok := eq[name]; ok {
 				p.inv[slot] = nbtStack(v)
 			}
+		}
+	}
+	p.respawn = respawnFromNBT(d["respawn"])
+	p.sleepCount = 0
+	if v, ok := d["SleepTimer"].(int16); ok {
+		p.sleepCount = int(v)
+	}
+	// 寝たまま保存されていたら、起き上がる(読み込み済みのチャンクにあるときだけ。なければ姿勢を戻すだけ)
+	if sp, ok := d["sleeping_pos"].([]int32); ok && len(sp) == 3 {
+		p.sleepPos = &[3]int{int(sp[0]), int(sp[1]), int(sp[2])}
+		if s.level.Peek(int(sp[0])>>4, int(sp[2])>>4) != nil {
+			s.stopSleeping(p)
+		} else {
+			p.sleepPos = nil
 		}
 	}
 	return true

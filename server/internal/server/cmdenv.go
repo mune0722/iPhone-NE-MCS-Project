@@ -110,6 +110,7 @@ func (c cmdPlayer) Clear(item, limit int32, test bool) int32 {
 }
 
 func (c cmdPlayer) Teleport(x, y, z float64) {
+	c.p.s.stopSleepInBed(c.p, true, true) // ServerPlayer.teleportTo
 	c.p.x, c.p.y, c.p.z = x, y, z
 	c.p.moved = true
 	c.p.teleport()

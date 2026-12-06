@@ -57,10 +57,13 @@ type worldState struct {
 	thunderLevel, oThunderLevel      float32
 
 	difficulty int
+
+	skyDark                   int // Level.skyDarken(updateSkyBrightness が更新する)
+	playersSleepingPercentage int // ゲームルール players_sleeping_percentage(既定 100)
 }
 
 func newWorldState() *worldState {
-	w := &worldState{clocks: map[string]*clock{}, advanceTime: true, advanceWeather: true, difficulty: 1, dirtyClocks: map[string]bool{}}
+	w := &worldState{clocks: map[string]*clock{}, advanceTime: true, advanceWeather: true, difficulty: 1, playersSleepingPercentage: 100, dirtyClocks: map[string]bool{}}
 	for _, id := range clockIDs {
 		w.clocks[id] = &clock{rate: 1}
 	}
@@ -122,6 +125,7 @@ func writeRoot(path string, root map[string]any) error {
 }
 
 func (w *worldState) load(worldDir string) {
+	defer w.updateSkyBrightness() // ServerLevel の生成時に一度計算される
 	if worldDir == "" {
 		return
 	}
@@ -344,8 +348,11 @@ func (s *Server) tickWorld() {
 	for _, b := range w.tickWeather() {
 		s.broadcastJoined(b)
 	}
+	s.tickSleepSkip() // ServerLevel.tick: 寝過ごし → updateSkyBrightness
+	w.updateSkyBrightness()
 	for _, p := range s.players {
 		if p.joined {
+			s.tickSleeping(p)
 			s.tickSurvival(p)
 		}
 	}

@@ -171,6 +171,7 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 	if sv.dead || amount <= 0 || (p.invulnerableMode() && !dt.bypass) { // Player.hurtServer の abilities.invulnerable
 		return false
 	}
+	s.stopSleepInBed(p, true, true) // LivingEntity.hurtServer: 起こされる(その後の無敵時間で無効になっても起きる)
 	if float32(sv.invulnerable) > 10 {
 		if amount <= sv.lastHurt {
 			return false
@@ -217,6 +218,7 @@ var damageTypes = map[string]struct {
 // die は ServerPlayer.die:死亡画面を出し、持ち物をばらまき、全員に死亡メッセージを出す。
 func (s *Server) die(p *Player, damageType string) {
 	p.sv.dead = true
+	s.stopSleepInBed(p, true, true) // LivingEntity.die
 	p.sendHealth()
 	key := damageTypes[damageType].msg
 	if key == "" {
@@ -257,7 +259,16 @@ func (s *Server) respawn(p *Player) {
 		return
 	}
 	p.sv = newSurvival()
+	p.sleepCount = 0
 	p.x, p.y, p.z = s.spawnPoint()
+	if p.respawn != nil { // findRespawnPositionAndUseSpawnBlock
+		if v, yaw, pitch, ok := s.findRespawn(p.respawn); ok {
+			p.x, p.y, p.z, p.yaw, p.pitch = v.x, v.y, v.z, yaw, pitch
+		} else {
+			p.respawn = nil // ベッドがなくなっていた: 設定を消し、メッセージの合図(NO_RESPAWN_BLOCK_AVAILABLE)を送る
+			p.send(gameEvent(0, 0))
+		}
+	}
 	pk := proto.NewPacket(pRespawn)
 	s.writeSpawnInfo(pk, p)
 	pk.I8(0)
@@ -425,6 +436,9 @@ const (
 
 // eyeHeight は立ち 1.62、しゃがみ 1.27(Avatar の姿勢ごとの目の高さ)。
 func (p *Player) eyeHeight() float64 {
+	if p.sleeping() {
+		return float64(float32(0.2))
+	}
 	if p.sneak {
 		return 1.27
 	}

@@ -55,6 +55,7 @@ type Config struct {
 
 type Server struct {
 	cfg        Config
+	sleep      sleepStatus           // SleepStatus
 	containers map[[3]int]*container // 開いているチェストなど(かまどは動いている間ずっと)
 	furnaces   map[[3]int]*furnace   // メモリにあるチャンクのかまど・燻製器・溶鉱炉
 	orbs       map[int32]*entity.Orb // 経験値オーブ
@@ -418,8 +419,10 @@ func (s *Server) leave(p *Player) {
 	if _, ok := s.players[p.eid]; !ok {
 		return
 	}
+	s.stopSleepInBed(p, true, false) // ServerPlayer.disconnect
 	delete(s.players, p.eid)
-	p.closeMenu(false) // 持っているアイテムを戻し、チェストを閉じる
+	s.updateSleepingPlayerList() // onTrackingEnd
+	p.closeMenu(false)           // 持っているアイテムを戻し、チェストを閉じる
 	if p.joined {
 		if err := s.savePlayer(p); err != nil {
 			s.Logs.Err("%s のデータの保存に失敗: %v", p.name, err)

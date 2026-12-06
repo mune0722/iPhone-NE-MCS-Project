@@ -266,3 +266,14 @@ func difficultyCommand(env Env, w World, input, rest string) {
 	env.Reply(self, errLine("command.unknown.argument"))
 	env.Reply(self, contextLine(input, true))
 }
+
+// WakeUpFromSleep は ServerLevel.tick の寝過ごし(タイムライン day のマーカー wake_up_from_sleep まで時計を進める)。
+// 今ちょうどその時刻なら動かさない(ClockTimeMarker.occursAt)。動かすときは新しい ticks と true を返す。
+func WakeUpFromSleep(cur int64) (int64, bool) {
+	tl := timelines["minecraft:day"]
+	t := tl.markers["minecraft:wake_up_from_sleep"]
+	if cur%tl.period == t {
+		return cur, false
+	}
+	return moveToMarker(cur, t, tl.period), true
+}
