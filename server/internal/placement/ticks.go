@@ -19,6 +19,11 @@ type torchToggle struct {
 type LevelState struct {
 	Now     int64 // Level.getGameTime
 	toggles []torchToggle
+	// Handling は ServerLevel.isHandlingTick:ブロックティック・液体ティック・ランダムティック・ブロックイベントの処理中(エンティティとブロックエンティティの処理中は false)。
+	Handling bool
+	// Moving は動いているピストンのブロックエンティティ(PistonMovingBlockEntity)。Order はティッカーの登録順。
+	Moving map[[3]int]*MovingPiston
+	Order  []*MovingPiston
 }
 
 // EntityWorld は、エンティティに依存するティック(感圧板・ボタンの矢・トロッコ)のための、World の任意の拡張。

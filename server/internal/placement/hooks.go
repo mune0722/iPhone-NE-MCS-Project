@@ -23,6 +23,8 @@ func (cx *ctx) onPlace(pos [3]int, s, old uint16, moved bool) {
 		cx.torchNotifyNeighbors(pos, s)
 	case isA(name, "DiodeBlock"):
 		cx.diodeUpdateNeighborsInFront(pos, s)
+	case isA(name, "PistonBaseBlock"):
+		cx.pistonOnPlace(pos, s, old)
 	case isA(name, "ObserverBlock"):
 		if bname(old) != name && isPoweredProp(s) && !cx.hasScheduledTick(pos, name) {
 			t := with(s, "powered", "false")
@@ -62,6 +64,8 @@ func (cx *ctx) affectNeighborsAfterRemoval(pos [3]int, old uint16, moved bool) {
 		if !moved && isPoweredProp(old) && cx.hasScheduledTick(pos, name) {
 			cx.observerUpdateNeighborsInFront(pos, with(old, "powered", "false"))
 		}
+	case isA(name, "PistonHeadBlock"):
+		cx.pistonHeadRemoved(pos, old)
 	case isA(name, "LeverBlock"), isA(name, "ButtonBlock"):
 		if !moved && isPoweredProp(old) {
 			cx.leverUpdateNeighbours(pos, old)
@@ -103,6 +107,10 @@ func (cx *ctx) neighborChanged(pos, from [3]int, block string) {
 		cx.noteNeighborChanged(pos, s)
 	case isA(name, "DispenserBlock"):
 		cx.dispenserNeighborChanged(pos, s)
+	case isA(name, "PistonBaseBlock"):
+		cx.pistonCheckIfExtend(pos, s)
+	case isA(name, "PistonHeadBlock"):
+		cx.pistonHeadNeighborChanged(pos, s)
 	}
 }
 

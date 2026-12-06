@@ -48,6 +48,10 @@ type Engine struct {
 	OnBroken func(x, y, z int, old uint16)
 	// OnFalling は、ブロックが落下するエンティティになるべき位置(FallingBlockEntity.fall)。
 	OnFalling func(x, y, z int)
+	// OnBlockEvent は、ブロックイベント(ピストンの伸び縮みなど)が成功したときに呼ばれる(クライアントへ ClientboundBlockEventPacket を送るのに使う)。
+	OnBlockEvent func(x, y, z int, block string, typ, data int)
+	// OnMoving は、動くピストンのブロックエンティティができたときに呼ばれる(クライアントへ送るのに使う)。
+	OnMoving func(m *placement.MovingPiston)
 	// MaxPerTick は 1 tick に処理する液体ティックの上限(バニラは 65536)。
 	MaxPerTick int
 
@@ -57,12 +61,14 @@ type Engine struct {
 	Counter *ticks.Counter
 	Level   placement.LevelState // トーチの履歴など、レベルごとの状態
 	cmp     map[[3]int]int       // コンパレーターのブロックエンティティの出力
+	events  []placement.BlockEvent
+	evset   map[placement.BlockEvent]bool
 }
 
 // New はエンジンを作る。
 func New(w World) *Engine {
 	c := &ticks.Counter{}
-	return &Engine{W: w, Rules: DefaultRules(), MaxPerTick: 65536, cmp: map[[3]int]int{}, Counter: c, Ticks: ticks.New[ftype](c), Blocks: ticks.New[string](c)}
+	return &Engine{W: w, Rules: DefaultRules(), MaxPerTick: 65536, cmp: map[[3]int]int{}, evset: map[placement.BlockEvent]bool{}, Counter: c, Ticks: ticks.New[ftype](c), Blocks: ticks.New[string](c)}
 }
 
 // Pending は予約されている液体ティックの数。
@@ -127,11 +133,65 @@ func (e *Engine) Tick() {
 		ok = func(x, z int) bool { return ld.IsLoaded(x>>4, z>>4) }
 	}
 	changes0 := e.Stats.Changes
+	e.Level.Handling = true
 	e.Blocks.Run(e.Now, e.MaxPerTick, ok, func(x, y, z int, b string) { e.tickBlock(x, y, z, b) })
 	n := e.Ticks.Run(e.Now, e.MaxPerTick, ok, func(x, y, z int, t ftype) { e.tickFluid(x, y, z, t) })
 	e.Stats.Ticks += int64(n)
 	e.Stats.LastTicks = n
+	e.runBlockEvents(ok)
+	e.Level.Handling = false
+	e.tickMoving()
 	e.Stats.LastChange = int(e.Stats.Changes - changes0)
+}
+
+// runBlockEvents は ServerLevel.runBlockEvents:積まれた順に処理する(処理中に積まれたものも同じ回で)。読み込まれていないチャンクのものは残す。
+func (e *Engine) runBlockEvents(ok func(x, z int) bool) {
+	var keep []placement.BlockEvent
+	for len(e.events) > 0 {
+		ev := e.events[0]
+		e.events = e.events[1:]
+		delete(e.evset, ev)
+		if ok != nil && !ok(ev.Pos[0]>>4, ev.Pos[2]>>4) {
+			keep = append(keep, ev)
+			continue
+		}
+		o := e.ops()
+		success := o.TriggerEvent(ev)
+		e.apply(o.Result())
+		if success && e.OnBlockEvent != nil {
+			e.OnBlockEvent(ev.Pos[0], ev.Pos[1], ev.Pos[2], ev.Block, ev.Type, ev.Data)
+		}
+	}
+	for _, ev := range keep {
+		e.addEvent(ev)
+	}
+}
+
+func (e *Engine) addEvent(ev placement.BlockEvent) {
+	if !e.evset[ev] {
+		e.evset[ev] = true
+		e.events = append(e.events, ev)
+	}
+}
+
+// tickMoving は、動くピストンのブロックエンティティのティック(登録順。このティックのうちに作られたものは次から)。
+func (e *Engine) tickMoving() {
+	list := append([]*placement.MovingPiston(nil), e.Level.Order...)
+	for _, m := range list {
+		if m.Removed() {
+			continue
+		}
+		o := e.ops()
+		o.TickMoving(m)
+		e.apply(o.Result())
+	}
+	out := e.Level.Order[:0]
+	for _, m := range e.Level.Order {
+		if !m.Removed() {
+			out = append(out, m)
+		}
+	}
+	e.Level.Order = out
 }
 
 // tickBlock は ServerLevel.tickBlock:その位置のブロックが予約と同じときだけ処理する。
@@ -182,13 +242,20 @@ func (e *Engine) SetBlockCommand(x, y, z int, id uint16) bool {
 // Destroy はブロックを壊す:液体を含むブロックなら液体が残る(Level.destroyBlock)。
 func (e *Engine) Destroy(x, y, z int) {
 	f := e.fluidAt(x, y, z)
+	old := e.get(x, y, z)
 	e.setBlock(x, y, z, LegacyBlock(f), flagNeighbors|flagClients)
+	o := e.ops()
+	o.Destroyed([3]int{x, y, z}, old) // Block.destroy(動くピストンの根元のピストンを消す)
+	e.apply(o.Result())
 }
 
 // view は placement に見せるワールド(予約済みのブロックティックも教える)。
 type view struct{ e *Engine }
 
 func (v view) Get(x, y, z int) uint16 { return v.e.get(x, y, z) }
+
+// LevelState は placement がピストンのブロックエンティティなどを引くための、レベルごとの状態。
+func (v view) LevelState() *placement.LevelState { return &v.e.Level }
 func (v view) HasBlockTick(x, y, z int, block string) bool {
 	return v.e.Blocks.Has(x, y, z, block)
 }
@@ -291,6 +358,14 @@ func (e *Engine) apply(r placement.Result) bool {
 	for _, b := range r.Broken {
 		if e.OnBroken != nil {
 			e.OnBroken(b.Pos[0], b.Pos[1], b.Pos[2], b.State)
+		}
+	}
+	for _, ev := range r.BlockEvents {
+		e.addEvent(ev)
+	}
+	for _, m := range r.NewMoving {
+		if e.OnMoving != nil && !m.Removed() {
+			e.OnMoving(m)
 		}
 	}
 	for _, p := range r.Falling {

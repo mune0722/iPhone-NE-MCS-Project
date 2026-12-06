@@ -11,6 +11,9 @@ const (
 
 type Ops struct{ cx *ctx }
 
+// Level はこの操作が使うレベルごとの状態(ブロックイベントの処理やピストンのブロックエンティティ用)。
+func (o *Ops) Level() *LevelState { return o.cx.lvl() }
+
 // NewOps は w の上で操作する Ops を作る。ls はティック処理でトーチの履歴などを使うときの、レベルの状態(無ければ nil)。
 func NewOps(w World, ls *LevelState) *Ops {
 	return &Ops{cx: &ctx{w: newOverlay(w), ls: ls}}

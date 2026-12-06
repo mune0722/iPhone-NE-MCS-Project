@@ -23,6 +23,9 @@ type ctx struct {
 	liquidTicks    []FluidTick
 	cmp            map[[3]int]int // コンパレーターの出力(ブロックエンティティ)の、この操作での更新
 	cmpLog         [][3]int
+	newMoving      []*MovingPiston
+	events         []BlockEvent // Level.blockEvent で積んだブロックイベント
+	scratch        *LevelState  // ls が無い操作(プレイヤーの設置など)で、World も持っていないときの空の状態
 }
 
 func (cx *ctx) cursorY() float64 { return float64(cx.c.Y) + cx.c.CY - float64(cx.pos[1]) } // pos.y からの高さ
@@ -98,6 +101,10 @@ type Result struct {
 	LiquidTicks []FluidTick
 	// Comparators はコンパレーターのブロックエンティティの出力の更新(変わった順)。
 	Comparators []CmpOutput
+	// BlockEvents は Level.blockEvent で積まれたブロックイベント(積んだ順)。重複の除去と処理は呼び出し側(ServerLevel.blockEvents)。
+	BlockEvents []BlockEvent
+	// NewMoving はこの操作で作られた、動くピストンのブロックエンティティ(クライアントに知らせる)。
+	NewMoving []*MovingPiston
 }
 
 // Place は click の結果起こる変化を返す。置けなければ nil。
@@ -163,7 +170,7 @@ func (cx *ctx) result() Result {
 	for _, k := range cx.w.log {
 		out = append(out, Change{k[0], k[1], k[2], cx.w.m[k]})
 	}
-	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks, Broken: cx.broken, Falling: cx.falling, LiquidTicks: cx.liquidTicks, Comparators: cx.cmpResult()}
+	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks, Broken: cx.broken, Falling: cx.falling, LiquidTicks: cx.liquidTicks, Comparators: cx.cmpResult(), BlockEvents: cx.events, NewMoving: cx.newMoving}
 }
 
 // Settle は、pos のブロックが(プレイヤーの破壊・コマンド・流体などで)変わったあとの、まわりの形の更新。

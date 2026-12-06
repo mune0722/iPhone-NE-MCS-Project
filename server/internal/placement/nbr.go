@@ -154,6 +154,9 @@ func (cx *ctx) setBlock(pos [3]int, s uint16, flags, rec int) bool {
 	}
 	cx.w.set(pos[0], pos[1], pos[2], s)
 	if bname(old) != bname(s) {
+		if bname(old) == "moving_piston" {
+			cx.removeMoving(pos) // ブロックが変わるとブロックエンティティも消える
+		}
 		cx.affectNeighborsAfterRemoval(pos, old, flags&flagMovedByPiston != 0)
 	}
 	if cx.w.at(pos) == s || bname(cx.w.at(pos)) == bname(s) {

@@ -1,0 +1,73 @@
+package fluid
+
+import (
+	"testing"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
+)
+
+func bs(t *testing.T, name string, props map[string]string) uint16 {
+	t.Helper()
+	id, ok := blockstate.ID("minecraft:"+name, props)
+	if !ok {
+		t.Fatalf("no state %s %v", name, props)
+	}
+	return uint16(id)
+}
+
+// 粘着なしピストンが石を押して、腕が伸び、止まる。
+func TestPistonExtends(t *testing.T) {
+	w := newMapWorld()
+	e := New(w)
+	w.Set(0, 1, 0, bs(t, "piston", map[string]string{"facing": "east", "extended": "false"}))
+	w.Set(1, 1, 0, idStone)
+	w.Set(0, 1, 1, bs(t, "redstone_block", nil))
+	// 隣の更新で動き出す:ピストンに近隣更新を出す
+	e.updateNeighborsAt(0, 1, 1)
+	run(e, 1)
+	if got := blockstate.Format(int32(w.Get(0, 1, 0))); got == "" || prop(w.Get(0, 1, 0), "extended") != "true" {
+		t.Fatalf("ピストンが伸びていない: %s", got)
+	}
+	run(e, 4)
+	if n := blockstate.States[w.Get(1, 1, 0)].Block; n != "minecraft:piston_head" {
+		t.Fatalf("(1,1,0)=%s", n)
+	}
+	if n := blockstate.States[w.Get(2, 1, 0)].Block; n != "minecraft:stone" {
+		t.Fatalf("(2,1,0)=%s", n)
+	}
+	// 電源を外すと縮む
+	w.Set(0, 1, 1, idAir)
+	e.updateNeighborsAt(0, 1, 1)
+	run(e, 6)
+	if p := w.Get(0, 1, 0); prop(p, "extended") != "false" {
+		t.Fatalf("縮んでいない")
+	}
+	if n := blockstate.States[w.Get(1, 1, 0)].Block; n != "minecraft:air" {
+		t.Fatalf("(1,1,0)=%s", n)
+	}
+}
+
+func prop(s uint16, k string) string { return blockstate.States[s].Props[k] }
+
+// 粘着ピストンは縮むとき、腕の先のブロックを引き戻す。
+func TestStickyPistonPulls(t *testing.T) {
+	w := newMapWorld()
+	e := New(w)
+	w.Set(0, 1, 0, bs(t, "sticky_piston", map[string]string{"facing": "east", "extended": "false"}))
+	w.Set(1, 1, 0, idStone)
+	w.Set(0, 1, 1, bs(t, "redstone_block", nil))
+	e.updateNeighborsAt(0, 1, 1)
+	run(e, 6)
+	if n := blockstate.States[w.Get(2, 1, 0)].Block; n != "minecraft:stone" {
+		t.Fatalf("(2,1,0)=%s", n)
+	}
+	w.Set(0, 1, 1, idAir)
+	e.updateNeighborsAt(0, 1, 1)
+	run(e, 6)
+	if n := blockstate.States[w.Get(1, 1, 0)].Block; n != "minecraft:stone" {
+		t.Fatalf("(1,1,0)=%s", n)
+	}
+	if n := blockstate.States[w.Get(2, 1, 0)].Block; n != "minecraft:air" {
+		t.Fatalf("(2,1,0)=%s", n)
+	}
+}

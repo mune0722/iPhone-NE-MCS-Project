@@ -93,6 +93,12 @@ func (cx *ctx) shape(s uint16, dir int, n uint16, pos, npos [3]int) ShapeResult 
 		}
 	}
 	switch {
+	case name == "piston_head":
+		// PistonHeadBlock.updateShape:根元の向きの隣が変わって、根元が無くなっていたら消える
+		if Opposite(dir) == dirOf(prop(s, "facing")) && !cx.canSurvive(s, pos) {
+			r.State = airState()
+		}
+		return r
 	case isA(name, "WallHangingSignBlock"):
 		if axisOf(dir) == axisOf(clockwise(dirOf(prop(s, "facing")))) && !cx.canSurvive(s, pos) {
 			return broken()
