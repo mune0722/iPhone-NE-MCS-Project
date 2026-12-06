@@ -130,6 +130,7 @@ func (s *Server) join(p *Player) {
 	}
 	s.sendItems(p)
 	s.sendOrbs(p)
+	p.sendAllEffects()
 	p.sendHealth()
 	p.joined = true
 	s.updateSleepingPlayerList() // onTrackingStart

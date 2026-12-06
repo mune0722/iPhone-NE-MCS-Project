@@ -47,6 +47,11 @@ type survival struct {
 	fireTicks      int32 // remainingFireTicks
 	lastAir        int32
 	lastFlags      int8
+	effects        map[string]*effect
+	attrs          map[string]map[string]modifier // 属性 → 修飾子の id → 値
+	absorption     float32
+	lastAbsorption float32
+	tickCount      int
 	xpLevel        int32
 	xpProgress     float32
 	xpTotal        int32
@@ -90,8 +95,13 @@ func (s *Server) tickSurvival(p *Player) {
 	if sv.dead {
 		return
 	}
+	sv.tickCount++
 	if sv.invulnerable > 0 {
 		sv.invulnerable--
+	}
+	s.tickEffects(p)
+	if sv.dead {
+		return
 	}
 	if sv.takeXpDelay > 0 {
 		sv.takeXpDelay--
@@ -111,7 +121,7 @@ func (s *Server) tickSurvival(p *Player) {
 				sv.food = max(sv.food-1, 0)
 			}
 		}
-		hurt := sv.health > 0 && sv.health < 20
+		hurt := sv.health > 0 && sv.health < p.maxHealth()
 		switch {
 		case sv.saturation > 0 && hurt && sv.food >= 20:
 			sv.foodTimer++
@@ -150,7 +160,7 @@ func (s *Server) tickSurvival(p *Player) {
 
 func (p *Player) heal(f float32) {
 	if p.sv.health > 0 {
-		p.sv.health = min(p.sv.health+f, 20)
+		p.sv.health = min(p.sv.health+f, p.maxHealth())
 	}
 }
 
@@ -171,6 +181,9 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 	if sv.dead || amount <= 0 || (p.invulnerableMode() && !dt.bypass) { // Player.hurtServer の abilities.invulnerable
 		return false
 	}
+	if dt.fire && p.hasEffect("minecraft:fire_resistance") {
+		return false
+	}
 	s.stopSleepInBed(p, true, true) // LivingEntity.hurtServer: 起こされる(その後の無敵時間で無効になっても起きる)
 	if float32(sv.invulnerable) > 10 {
 		if amount <= sv.lastHurt {
@@ -182,6 +195,14 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 		sv.invulnerable = 20
 	}
 	amount = s.damageAfterArmor(p, damageType, amount) // LivingEntity.getDamageAfterArmorAbsorb
+	// getDamageAfterMagicAbsorb: 耐性(#bypasses_effects・#bypasses_resistance は除く、防護のエンチャントは未対応)
+	if r := sv.effects["minecraft:resistance"]; r != nil && damageType != "minecraft:starve" && damageType != "minecraft:out_of_world" && damageType != "minecraft:generic_kill" {
+		amount = max(amount*float32(25-(r.amp+1)*5)/25, 0)
+	}
+	// 衝撃吸収(Player.actuallyHurt)
+	after := max(amount-sv.absorption, 0)
+	p.setAbsorption(sv.absorption - (amount - after))
+	amount = after
 	sv.health = max(sv.health-amount, 0)
 	p.addExhaustion(dt.exhaustion) // Player.actuallyHurt
 	ev := proto.NewPacket(pDamageEvent)
@@ -213,6 +234,8 @@ var damageTypes = map[string]struct {
 	"minecraft:in_fire":      {0.1, "death.attack.inFire", false, true},
 	"minecraft:out_of_world": {0, "death.attack.outOfWorld", true, false},
 	"minecraft:generic_kill": {0, "death.attack.genericKill", true, false},
+	"minecraft:magic":        {0, "death.attack.magic", false, false},
+	"minecraft:wither":       {0, "death.attack.wither", false, false},
 }
 
 // die は ServerPlayer.die:死亡画面を出し、持ち物をばらまき、全員に死亡メッセージを出す。
@@ -323,7 +346,7 @@ func (s *Server) checkFall(p *Player, dy float64, onGround bool) {
 			}
 		}
 		// LivingEntity.calculateFallDamage: floor((距離 + 1e-6 - 安全距離 3) × 倍率 × 属性 1)
-		dmg := int(math.Floor((sv.fallDistance + 1e-6 - 3) * float64(mult) * 1))
+		dmg := int(math.Floor((sv.fallDistance + 1e-6 - p.attrValue("minecraft:safe_fall_distance")) * float64(mult) * p.attrValue("minecraft:fall_damage_multiplier")))
 		if dmg > 0 && !p.invulnerableMode() {
 			s.hurt(p, "minecraft:fall", float32(dmg))
 		}
@@ -405,8 +428,8 @@ func (s *Server) tickUsing(p *Player) {
 		sv.food = min(max(sv.food+n, 0), 20)
 		sv.saturation = min(max(sv.saturation+sat, 0), float32(sv.food))
 	}
-	// 効果(金のリンゴの再生など)は効果の仕組みがまだないので未対応
-	if p.gamemode == 1 { // 無限の素材なら減らさない
+	s.applyConsumeEffects(p, st.id) // 金のリンゴの効果・牛乳など
+	if p.gamemode == 1 {            // 無限の素材なら減らさない
 		return
 	}
 	rem := item.UseRemainder(st.id)
@@ -521,7 +544,7 @@ func (s *Server) tickEnvironment(p *Player) {
 	}
 	// 息
 	if s.eyeInWater(p) {
-		if !p.invulnerableMode() {
+		if !p.invulnerableMode() && !p.hasEffect("minecraft:water_breathing") && !p.hasEffect("minecraft:conduit_power") {
 			sv.air-- // decreaseAirSupply(水中呼吸のエンチャントは未対応)
 			if sv.air == -20 {
 				sv.air = 0
@@ -546,6 +569,22 @@ func (s *Server) sendSelfData(p *Player) {
 	}
 	if sv.sprinting {
 		flags |= 0x08
+	}
+	if p.hasEffect("minecraft:invisibility") {
+		flags |= 0x20
+	}
+	if p.hasEffect("minecraft:glowing") {
+		flags |= 0x40
+	}
+	if sv.absorption != sv.lastAbsorption { // Player.DATA_PLAYER_ABSORPTION_ID(17、FLOAT)
+		sv.lastAbsorption = sv.absorption
+		a := proto.NewPacket(pEntityData)
+		a.VarInt(p.eid)
+		a.U8(17)
+		a.VarInt(3)
+		a.F32(sv.absorption)
+		a.U8(0xff)
+		s.broadcastJoined(a.Frame())
 	}
 	if flags == sv.lastFlags && sv.air == sv.lastAir {
 		return

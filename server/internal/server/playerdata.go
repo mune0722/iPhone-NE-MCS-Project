@@ -90,6 +90,8 @@ func (s *Server) savePlayer(p *Player) error {
 		"playerGameType":      int32(p.gamemode),
 		"Dimension":           "minecraft:overworld",
 		"XpLevel":             sv.xpLevel,
+		"AbsorptionAmount":    sv.absorption,
+		"active_effects":      effectsNBT(sv.effects),
 		"XpP":                 sv.xpProgress,
 		"XpTotal":             sv.xpTotal,
 		"SleepTimer":          int16(p.sleepCount),
@@ -166,6 +168,24 @@ func (s *Server) loadPlayer(p *Player) bool {
 	if v, ok := d["XpTotal"].(int32); ok {
 		sv.xpTotal = v
 	}
+	if list, ok := d["active_effects"].([]any); ok {
+		for _, v := range list {
+			if e := nbtEffect(v); e != nil {
+				if sv.effects == nil {
+					sv.effects = map[string]*effect{}
+				}
+				sv.effects[e.id] = e
+			}
+		}
+	}
+	p.sv = sv // 修飾子は p.sv に付ける
+	for _, e := range sv.effects {
+		p.modifyEffectAttr(e, true)
+	}
+	sv = p.sv
+	if v, ok := d["AbsorptionAmount"].(float32); ok {
+		sv.absorption = v
+	}
 	sv.dead = sv.health <= 0 // 死んだまま抜けた(クライアントは体力 0 を受け取ると死亡画面を出す)
 	p.sv = sv
 	p.inv = [46]stack{}
@@ -211,4 +231,47 @@ func (s *Server) saveAllPlayers() {
 			}
 		}
 	}
+}
+
+// effectsNBT は MobEffectInstance.CODEC の形(id・amplifier・duration・ambient・show_particles・show_icon・hidden_effect)。
+func effectsNBT(m map[string]*effect) []any {
+	out := []any{}
+	for _, e := range m {
+		out = append(out, effectNBT(e))
+	}
+	return out
+}
+
+func effectNBT(e *effect) map[string]any {
+	d := map[string]any{"id": e.id, "amplifier": int8(e.amp), "duration": e.dur,
+		"ambient": boolByte(e.ambient), "show_particles": boolByte(e.visible), "show_icon": boolByte(e.showIcon)}
+	if e.hidden != nil {
+		d["hidden_effect"] = effectNBT(e.hidden)
+	}
+	return d
+}
+
+func nbtEffect(v any) *effect {
+	m, _ := v.(map[string]any)
+	id, _ := m["id"].(string)
+	if id == "" {
+		return nil
+	}
+	e := &effect{id: id, visible: true, showIcon: true}
+	if a, ok := m["amplifier"].(int8); ok {
+		e.amp = int32(a)
+	}
+	e.dur, _ = m["duration"].(int32)
+	b := func(k string, def bool) bool {
+		if x, ok := m[k].(int8); ok {
+			return x != 0
+		}
+		return def
+	}
+	e.ambient, e.visible = b("ambient", false), b("show_particles", true)
+	e.showIcon = b("show_icon", e.visible)
+	if h, ok := m["hidden_effect"]; ok {
+		e.hidden = nbtEffect(h)
+	}
+	return e
 }

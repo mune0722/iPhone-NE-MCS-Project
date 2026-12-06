@@ -18,16 +18,17 @@ import (
 var itemsGz []byte
 
 type info struct {
-	Max    int32   `json:"max"`
-	Slot   string  `json:"slot"`
-	Dmg    int32   `json:"dmg"`
-	DPB    int32   `json:"dpb"`    // minecraft:tool の damage_per_block(道具でなければ 0)
-	Armor  float64 `json:"armor"`  // attribute_modifiers の minecraft:armor(add_value の合計)
-	Tough  float64 `json:"tough"`  // minecraft:armor_toughness
-	Resist string  `json:"resist"` // minecraft:damage_resistant の types(#minecraft:is_fire など)
-	Food   []any   `json:"food"`   // [nutrition, saturation, can_always_eat]
-	Use    float64 `json:"use"`    // consume_seconds(consumable がなければ 0)
-	Rem    string  `json:"rem"`    // use_remainder
+	Max    int32           `json:"max"`
+	Slot   string          `json:"slot"`
+	Dmg    int32           `json:"dmg"`
+	DPB    int32           `json:"dpb"`    // minecraft:tool の damage_per_block(道具でなければ 0)
+	OCE    json.RawMessage `json:"oce"`    // consumable の on_consume_effects
+	Armor  float64         `json:"armor"`  // attribute_modifiers の minecraft:armor(add_value の合計)
+	Tough  float64         `json:"tough"`  // minecraft:armor_toughness
+	Resist string          `json:"resist"` // minecraft:damage_resistant の types(#minecraft:is_fire など)
+	Food   []any           `json:"food"`   // [nutrition, saturation, can_always_eat]
+	Use    float64         `json:"use"`    // consume_seconds(consumable がなければ 0)
+	Rem    string          `json:"rem"`    // use_remainder
 	// Fuel は minecraft:cooking_fuel をブロック(かまど・燻製器・溶鉱炉)ごとに解決した [燃焼時間, 速度倍率]。
 	Fuel map[string][2]float64 `json:"fuel"`
 }
@@ -154,3 +155,32 @@ func Armor(id int32) (armor, toughness float64) { e := byName[names[id]]; return
 
 // DamageResistant は minecraft:damage_resistant の types(なければ "")。
 func DamageResistant(id int32) string { return byName[names[id]].Resist }
+
+// ConsumeEffect は consumable の on_consume_effects の 1 つ。
+type ConsumeEffect struct {
+	Type        string          `json:"type"`
+	Effects     json.RawMessage `json:"effects"` // apply_effects なら効果の配列、remove_effects なら id か id の配列かタグ
+	Probability *float32        `json:"probability"`
+	Diameter    *float32        `json:"diameter"` // teleport_randomly
+}
+
+// EffectSpec は MobEffectInstance のコーデック(省略時: ambient false、show_particles true、show_icon は show_particles と同じ)。
+type EffectSpec struct {
+	ID            string `json:"id"`
+	Amplifier     int32  `json:"amplifier"`
+	Duration      int32  `json:"duration"`
+	Ambient       bool   `json:"ambient"`
+	ShowParticles *bool  `json:"show_particles"`
+	ShowIcon      *bool  `json:"show_icon"`
+}
+
+// ConsumeEffects は on_consume_effects(なければ nil)。
+func ConsumeEffects(id int32) []ConsumeEffect {
+	raw := byName[names[id]].OCE
+	if len(raw) == 0 {
+		return nil
+	}
+	var out []ConsumeEffect
+	json.Unmarshal(raw, &out)
+	return out
+}

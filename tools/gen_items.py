@@ -57,6 +57,8 @@ for f in sorted(os.listdir(comp)):
         e['food'] = [fd['nutrition'], fd['saturation'], fd.get('can_always_eat', False)]
     if 'minecraft:consumable' in c:
         e['use'] = c['minecraft:consumable'].get('consume_seconds', 1.6)
+    if 'minecraft:consumable' in c and c['minecraft:consumable'].get('on_consume_effects'):
+        e['oce'] = c['minecraft:consumable']['on_consume_effects']
     if 'minecraft:use_remainder' in c:
         e['rem'] = c['minecraft:use_remainder']['id']
     if 'minecraft:cooking_fuel' in c:
