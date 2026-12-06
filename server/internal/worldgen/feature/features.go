@@ -12,6 +12,7 @@ func init() {
 	featureTypes["weighted_random_selector"] = parseWeightedRandomSelector
 	featureTypes["random_boolean_selector"] = parseRandomBooleanSelector
 	featureTypes["sequence"] = parseSequence
+	featureTypes["overlay"] = parseOverlay
 	featureTypes["spring_feature"] = parseSpring
 	featureTypes["simple_block"] = parseSimpleBlock
 }
@@ -234,4 +235,27 @@ func (s *spring) Place(reg *Region, r Random, pos Pos) bool {
 		return true
 	}
 	return false
+}
+
+// ---- overlay ----
+
+// overlay は OverlayFeature(置き換えずに全部を順に置く。結果は論理和で、途中で止めない)。
+type overlay struct{ features []*PlacedFeature }
+
+func parseOverlay(m map[string]any) Feature {
+	s := &overlay{}
+	for _, e := range asList(m["features"]) {
+		s.features = append(s.features, loadPlacedRef(e))
+	}
+	return s
+}
+
+func (s *overlay) Place(reg *Region, r Random, pos Pos) bool {
+	ok := false
+	for _, f := range s.features {
+		if placeNested(reg, f, r, pos) {
+			ok = true
+		}
+	}
+	return ok
 }
