@@ -8,6 +8,7 @@ import (
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/level"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/nbt"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
@@ -351,6 +352,7 @@ func (s *Server) tickWorld() {
 	for _, b := range w.tickWeather() {
 		s.broadcastJoined(b)
 	}
+	s.borderTick()
 	s.tickSleepSkip() // ServerLevel.tick: 寝過ごし → updateSkyBrightness
 	w.updateSkyBrightness()
 	for _, p := range s.players {
@@ -367,6 +369,8 @@ func (s *Server) tickWorld() {
 // --- command.World ---
 
 type cmdWorld struct{ s *Server }
+
+func (c cmdWorld) Border() command.Border { return cmdBorder{c.s} }
 
 func (c cmdWorld) GameTime() int64 { return c.s.world.gameTime }
 

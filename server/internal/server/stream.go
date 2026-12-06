@@ -129,6 +129,7 @@ func (s *Server) join(p *Player) {
 		}
 	}
 	p.send(s.world.difficultyPacket())
+	p.send(s.border.initPacket(s.world.gameTime))
 	for _, b := range s.world.joinPackets() {
 		p.send(b)
 	}

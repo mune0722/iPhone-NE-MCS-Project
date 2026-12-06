@@ -190,3 +190,28 @@ func rconOutput(out []Msg) string {
 	}
 	return b.String()
 }
+
+// testBorder は Border の最小の実装(テスト用。動く境界は即時に目標へ)。
+type testBorder struct {
+	cx, cz, size, dmg, buf float64
+	wt, wb                 int
+}
+
+func (b *testBorder) Size() float64                   { return b.size }
+func (b *testBorder) LerpTime() int64                 { return 0 }
+func (b *testBorder) Center() (x, z float64)          { return b.cx, b.cz }
+func (b *testBorder) Damage() float64                 { return b.dmg }
+func (b *testBorder) Buffer() float64                 { return b.buf }
+func (b *testBorder) WarningTime() int                { return b.wt }
+func (b *testBorder) WarningBlocks() int              { return b.wb }
+func (b *testBorder) SetCenter(x, z float64)          { b.cx, b.cz = x, z }
+func (b *testBorder) SetSize(s float64)               { b.size = s }
+func (b *testBorder) LerpSize(_, to float64, _ int64) { b.size = to }
+func (b *testBorder) SetDamage(v float64)             { b.dmg = v }
+func (b *testBorder) SetBuffer(v float64)             { b.buf = v }
+func (b *testBorder) SetWarningTime(t int)            { b.wt = t }
+func (b *testBorder) SetWarningBlocks(n int)          { b.wb = n }
+
+var tb = &testBorder{size: 5.9999968e7, dmg: 0.2, buf: 5, wt: 300, wb: 5}
+
+func (w *testWorld) Border() Border { return tb }

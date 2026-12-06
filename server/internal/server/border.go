@@ -1,0 +1,223 @@
+package server
+
+import (
+	"math"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
+)
+
+var (
+	pInitBorder   = vanilla.Packet("play", "clientbound", "initialize_border")
+	pBorderCenter = vanilla.Packet("play", "clientbound", "set_border_center")
+	pBorderSize   = vanilla.Packet("play", "clientbound", "set_border_size")
+	pBorderLerp   = vanilla.Packet("play", "clientbound", "set_border_lerp_size")
+	pBorderDelay  = vanilla.Packet("play", "clientbound", "set_border_warning_delay")
+	pBorderDist   = vanilla.Packet("play", "clientbound", "set_border_warning_distance")
+)
+
+const (
+	borderMaxSize = 5.9999968e7
+	borderAbsMax  = 29999984
+)
+
+// border は WorldBorder(静的な大きさか、ゲーム時刻に沿って直線で変わる大きさ)。
+type border struct {
+	cx, cz     float64
+	size       float64 // 静的な大きさ(動いている間は lerpFrom)
+	lerpTo     float64
+	lerpStart  int64 // lerpSizeBetween に渡されたゲーム時刻
+	lerpDur    int64 // 0 なら静的
+	damage     float64
+	buffer     float64 // safe_zone
+	warnBlocks int32
+	warnTime   int32 // tick
+}
+
+func newBorder() *border {
+	return &border{size: borderMaxSize, lerpTo: borderMaxSize, damage: 0.2, buffer: 5, warnBlocks: 5, warnTime: 300}
+}
+
+func (b *border) moving(now int64) bool { return b.lerpDur > 0 && now < b.lerpStart+b.lerpDur }
+
+// getSize は MovingBorderExtent.calculateSize(Mth.lerp(進み, 元, 先))。
+func (b *border) getSize(now int64) float64 {
+	if !b.moving(now) {
+		if b.lerpDur > 0 {
+			return b.lerpTo
+		}
+		return b.size
+	}
+	t := float64(now-b.lerpStart) / float64(b.lerpDur)
+	return b.size + (b.lerpTo-b.size)*t
+}
+
+func (b *border) lerpTime(now int64) int64 {
+	if !b.moving(now) {
+		return 0
+	}
+	return b.lerpStart + b.lerpDur - now
+}
+
+func (b *border) lerpTarget(now int64) float64 {
+	if b.lerpDur > 0 {
+		return b.lerpTo
+	}
+	return b.size
+}
+
+// settle は動きが終わった境界を静的にする(StaticBorderExtent への update)。
+func (b *border) settle(now int64) {
+	if b.lerpDur > 0 && now >= b.lerpStart+b.lerpDur {
+		b.size, b.lerpDur = b.lerpTo, 0
+	}
+}
+
+func (b *border) minX(now int64) float64 { return b.cx - b.getSize(now)/2 }
+func (b *border) maxX(now int64) float64 { return b.cx + b.getSize(now)/2 }
+func (b *border) minZ(now int64) float64 { return b.cz - b.getSize(now)/2 }
+func (b *border) maxZ(now int64) float64 { return b.cz + b.getSize(now)/2 }
+
+// 実際の範囲は ±最大座標で打ち切られる(WorldBorder.getMinX など)。
+func clampAbs(v float64) float64 { return math.Max(-borderAbsMax, math.Min(borderAbsMax, v)) }
+
+func (b *border) initPacket(now int64) []byte {
+	pk := proto.NewPacket(pInitBorder)
+	pk.F64(b.cx)
+	pk.F64(b.cz)
+	pk.F64(b.getSize(now))
+	pk.F64(b.lerpTarget(now))
+	pk.VarLong(b.lerpTime(now))
+	pk.VarInt(borderAbsMax)
+	pk.VarInt(b.warnBlocks)
+	pk.VarInt(b.warnTime)
+	return pk.Frame()
+}
+
+// borderTick は 1 tick の境界処理(動きの終了と、外にいるプレイヤーへのダメージ)。
+func (s *Server) borderTick() {
+	b := s.border
+	now := s.world.gameTime
+	b.settle(now)
+	for _, p := range s.players {
+		if !p.joined || p.sv.dead {
+			continue
+		}
+		// AABB が境界内か(幅 0.6)
+		const hw = 0.3
+		if p.x-hw >= b.minX(now) && p.x+hw <= b.maxX(now) && p.z-hw >= b.minZ(now) && p.z+hw <= b.maxZ(now) {
+			continue
+		}
+		d := math.Min(math.Min(p.x-b.minX(now), b.maxX(now)-p.x), math.Min(p.z-b.minZ(now), b.maxZ(now)-p.z))
+		d -= b.buffer
+		if d < 0 && b.damage > 0 {
+			s.hurt(p, "minecraft:outside_border", float32(math.Max(1, math.Floor(-d*b.damage))))
+		}
+	}
+}
+
+// --- command.Border ---
+
+type cmdBorder struct{ s *Server }
+
+func (c cmdBorder) now() int64             { return c.s.world.gameTime }
+func (c cmdBorder) Size() float64          { return c.s.border.getSize(c.now()) }
+func (c cmdBorder) LerpTime() int64        { return c.s.border.lerpTime(c.now()) }
+func (c cmdBorder) Center() (x, z float64) { return c.s.border.cx, c.s.border.cz }
+func (c cmdBorder) Damage() float64        { return c.s.border.damage }
+func (c cmdBorder) Buffer() float64        { return c.s.border.buffer }
+func (c cmdBorder) WarningTime() int       { return int(c.s.border.warnTime) }
+func (c cmdBorder) WarningBlocks() int     { return int(c.s.border.warnBlocks) }
+
+func (c cmdBorder) SetCenter(x, z float64) {
+	b := c.s.border
+	b.cx, b.cz = x, z
+	pk := proto.NewPacket(pBorderCenter)
+	pk.F64(x)
+	pk.F64(z)
+	c.s.broadcastJoined(pk.Frame())
+}
+
+func (c cmdBorder) SetSize(size float64) {
+	b := c.s.border
+	b.size, b.lerpTo, b.lerpDur = size, size, 0
+	pk := proto.NewPacket(pBorderSize)
+	pk.F64(size)
+	c.s.broadcastJoined(pk.Frame())
+}
+
+func (c cmdBorder) LerpSize(from, to float64, ticks int64) {
+	b := c.s.border
+	b.size, b.lerpTo, b.lerpStart, b.lerpDur = from, to, c.now(), ticks
+	pk := proto.NewPacket(pBorderLerp)
+	pk.F64(from)
+	pk.F64(to)
+	pk.VarLong(ticks)
+	c.s.broadcastJoined(pk.Frame())
+}
+
+func (c cmdBorder) SetDamage(v float64) { c.s.border.damage = v }
+func (c cmdBorder) SetBuffer(v float64) { c.s.border.buffer = v }
+
+func (c cmdBorder) SetWarningTime(t int) {
+	c.s.border.warnTime = int32(t)
+	pk := proto.NewPacket(pBorderDelay)
+	pk.VarInt(int32(t))
+	c.s.broadcastJoined(pk.Frame())
+}
+
+func (c cmdBorder) SetWarningBlocks(n int) {
+	c.s.border.warnBlocks = int32(n)
+	pk := proto.NewPacket(pBorderDist)
+	pk.VarInt(int32(n))
+	c.s.broadcastJoined(pk.Frame())
+}
+
+// --- 保存 ---
+
+func (s *Server) loadBorder() {
+	if s.cfg.WorldDir == "" {
+		return
+	}
+	d := readDat(dataPath(s.cfg.WorldDir, "ne_world_border"))
+	if d == nil {
+		return
+	}
+	b := s.border
+	f := func(k string, dst *float64) {
+		if v, ok := d[k].(float64); ok {
+			*dst = v
+		}
+	}
+	f("center_x", &b.cx)
+	f("center_z", &b.cz)
+	f("size", &b.size)
+	f("damage_per_block", &b.damage)
+	f("safe_zone", &b.buffer)
+	b.lerpTo = b.size
+	if v, ok := d["lerp_target"].(float64); ok {
+		b.lerpTo = v
+	}
+	if v, ok := d["lerp_time"].(int64); ok && v > 0 { // 残りの tick で再開する
+		b.lerpStart, b.lerpDur = s.world.gameTime, v
+	}
+	if v, ok := d["warning_blocks"].(int32); ok {
+		b.warnBlocks = v
+	}
+	if v, ok := d["warning_time"].(int32); ok {
+		b.warnTime = v
+	}
+}
+
+func (s *Server) saveBorder() {
+	if s.cfg.WorldDir == "" {
+		return
+	}
+	b, now := s.border, s.world.gameTime
+	if err := writeDat(dataPath(s.cfg.WorldDir, "ne_world_border"), map[string]any{
+		"center_x": b.cx, "center_z": b.cz, "size": b.getSize(now), "lerp_target": b.lerpTarget(now),
+		"lerp_time": b.lerpTime(now), "damage_per_block": b.damage, "safe_zone": b.buffer,
+		"warning_blocks": b.warnBlocks, "warning_time": b.warnTime}); err != nil {
+		s.Logs.Err("ワールドボーダーの保存に失敗: %v", err)
+	}
+}

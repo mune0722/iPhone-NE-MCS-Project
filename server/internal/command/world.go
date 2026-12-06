@@ -35,6 +35,26 @@ type World interface {
 	SetBlockState(x, y, z int, state int32) bool
 	// BreakBlock はブロックを壊す(ドロップあり)。
 	BreakBlock(x, y, z int, drop bool) bool
+	// Border はワールドボーダー。
+	Border() Border
+}
+
+// Border は WorldBorder(大きさはゲーム時刻に沿って動く。時間は tick)。
+type Border interface {
+	Size() float64
+	LerpTime() int64 // 動いている間の残り tick
+	Center() (x, z float64)
+	Damage() float64 // damage_per_block
+	Buffer() float64 // safe_zone
+	WarningTime() int
+	WarningBlocks() int
+	SetCenter(x, z float64)
+	SetSize(size float64)
+	LerpSize(from, to float64, ticks int64)
+	SetDamage(v float64)
+	SetBuffer(v float64)
+	SetWarningTime(ticks int)
+	SetWarningBlocks(n int)
 }
 
 // timeline はバニラの data/minecraft/timeline(26.3)。

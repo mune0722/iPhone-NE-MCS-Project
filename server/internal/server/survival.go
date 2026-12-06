@@ -235,16 +235,17 @@ var damageTypes = map[string]struct {
 	fire       bool // #is_fire
 }{
 	// 防具を貫通するもの(#bypasses_armor)は bypassesArmor を見る
-	"minecraft:fall":         {0, "death.fell.accident.generic", false, false}, // fall_variants(はしご・ツタなどの言い分けは未対応)
-	"minecraft:starve":       {0, "death.attack.starve", false, false},
-	"minecraft:drown":        {0, "death.attack.drown", false, false},
-	"minecraft:lava":         {0.1, "death.attack.lava", false, true},
-	"minecraft:on_fire":      {0, "death.attack.onFire", false, true},
-	"minecraft:in_fire":      {0.1, "death.attack.inFire", false, true},
-	"minecraft:out_of_world": {0, "death.attack.outOfWorld", true, false},
-	"minecraft:generic_kill": {0, "death.attack.genericKill", true, false},
-	"minecraft:magic":        {0, "death.attack.magic", false, false},
-	"minecraft:wither":       {0, "death.attack.wither", false, false},
+	"minecraft:fall":           {0, "death.fell.accident.generic", false, false}, // fall_variants(はしご・ツタなどの言い分けは未対応)
+	"minecraft:starve":         {0, "death.attack.starve", false, false},
+	"minecraft:drown":          {0, "death.attack.drown", false, false},
+	"minecraft:outside_border": {0, "death.attack.outsideBorder", false, false}, // 防具貫通などの扱いは未確認
+	"minecraft:lava":           {0.1, "death.attack.lava", false, true},
+	"minecraft:on_fire":        {0, "death.attack.onFire", false, true},
+	"minecraft:in_fire":        {0.1, "death.attack.inFire", false, true},
+	"minecraft:out_of_world":   {0, "death.attack.outOfWorld", true, false},
+	"minecraft:generic_kill":   {0, "death.attack.genericKill", true, false},
+	"minecraft:magic":          {0, "death.attack.magic", false, false},
+	"minecraft:wither":         {0, "death.attack.wither", false, false},
 }
 
 // die は ServerPlayer.die:死亡画面を出し、持ち物をばらまき、全員に死亡メッセージを出す。

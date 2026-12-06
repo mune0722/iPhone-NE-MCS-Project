@@ -93,6 +93,7 @@ type Server struct {
 	engineName string
 	lastLight  level.LightStats
 	ops        []opEntry
+	border     *border               // ワールドボーダー
 	rules      *gamerule.Rules       // ゲームルール
 	sb         *command.Scoreboard   // スコアボード
 	access     *access               // BAN 一覧とホワイトリスト
@@ -148,6 +149,8 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.hookRules()
 	s.loadScoreboard()
 	s.loadSpawn()
+	s.border = newBorder()
+	s.loadBorder()
 	s.lootSeq = loot.NewSequences(cfg.Seed)
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
 	if main == nil {
