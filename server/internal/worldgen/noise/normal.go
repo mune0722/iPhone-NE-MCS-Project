@@ -142,3 +142,31 @@ func (n *Normal) Get(x, y, z float64) float32 {
 	}
 	return v
 }
+
+// NewParity は NormalNoise.createParity(baseOctave, amps).create(r)。
+// 基準振幅を computeParityBaseAmplitude で決め直す(GeodeFeature が使う)。
+func NewParity(r rng.Source, baseOctave int, amps []float64) *Normal {
+	oct := buildOctaves(baseOctave, 1.0, len(amps), true, amps)
+	abs := make([]float64, len(oct))
+	for i, o := range oct {
+		abs[i] = math.Abs(o.amplitude)
+	}
+	nf := normalizationFactor(javaSum(abs), oct)
+	base := 1.0
+	if nf != 0 {
+		lo, hi := math.MaxInt32, math.MinInt32
+		for i := range amps {
+			if amps[i] != 0 {
+				if i < lo {
+					lo = i
+				}
+				if i > hi {
+					hi = i
+				}
+			}
+		}
+		pn := 1.0 * 0.5 * 0.3333333333333333 / (0.1 * (1.0 + 1.0/float64(hi-lo+1)))
+		base = pn / nf
+	}
+	return NewNormal(r, Params{BaseAmplitude: base, BaseOctave: baseOctave, OctaveCount: len(amps), Normalize: "enabled", AmplitudeModifiers: amps})
+}
