@@ -286,6 +286,9 @@ func registryKnown(reg string) bool {
 	if m, ok := vanilla.Registries[reg]; ok && len(m) > 0 {
 		return true
 	}
+	if m, ok := registry.Entries[reg]; ok && len(m) > 0 {
+		return true
+	}
 	return false
 }
 

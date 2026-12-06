@@ -23,3 +23,12 @@ func (s featureSource) Biomes(cx, cz int32) [feature.Sections][64]string {
 	return s.g.Biomes(int(cx), int(cz))
 }
 func (s featureSource) NoiseBiome(qx, qy, qz int32) string { return s.g.NoiseBiome(qx, qy, qz) }
+
+// SampleBiome はクォート座標 1 点のノイズバイオーム(BiomeSource.getNoiseBiome をそのまま引く。
+// チャンクごとの表を作らないので、/locate のように遠くを点々と調べる用途に向く。高さのクランプはしない)。
+func (g *Generator) SampleBiome(qx, qy, qz int32) string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.list.ResetHint()
+	return g.list.Find(g.climate.Sample(qx, qy, qz))
+}
