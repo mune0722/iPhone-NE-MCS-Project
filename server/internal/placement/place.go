@@ -17,6 +17,10 @@ type ctx struct {
 	wireNoSignal   bool // RedstoneWireBlock.shouldSignal の否定(粉が信号を出さない間)
 	ncount         int
 	blockTicks     []Tick
+	ls             *LevelState // ティック処理のときだけ(レベルごとの状態)
+	broken         []Broken
+	falling        [][3]int
+	liquidTicks    []FluidTick
 }
 
 func (cx *ctx) cursorY() float64 { return float64(cx.c.Y) + cx.c.CY - float64(cx.pos[1]) } // pos.y からの高さ
@@ -84,6 +88,12 @@ type Result struct {
 	Changes    []Change
 	FluidTicks [][3]int // 水のティックを予約する場所(水を含むブロック)
 	BlockTicks []Tick   // ブロックのティックを予約する場所
+	// Broken は destroyBlock(drop=true) で壊したブロック(壊す前の状態)。呼び出し側がドロップを出す。
+	Broken []Broken
+	// Falling は FallingBlockEntity.fall になる(ブロックはそのまま:エンティティが生まれるときに消える)位置。
+	Falling [][3]int
+	// LiquidTicks は液体ブロック自身の液体ティックの予約(種類は予約した時点のもの。待ち時間は液体の側が次元で決める)。
+	LiquidTicks []FluidTick
 }
 
 // Place は click の結果起こる変化を返す。置けなければ nil。
@@ -149,7 +159,7 @@ func (cx *ctx) result() Result {
 	for _, k := range cx.w.log {
 		out = append(out, Change{k[0], k[1], k[2], cx.w.m[k]})
 	}
-	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks}
+	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks, Broken: cx.broken, Falling: cx.falling, LiquidTicks: cx.liquidTicks}
 }
 
 // Settle は、pos のブロックが(プレイヤーの破壊・コマンド・流体などで)変わったあとの、まわりの形の更新。

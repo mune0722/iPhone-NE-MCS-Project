@@ -44,25 +44,24 @@ type Engine struct {
 
 	// OnSet は、ブロックが置き換わるたびに呼ばれる(クライアントへの送信などに使う)。
 	OnSet func(x, y, z int, old, new uint16)
-	// OnBlockTick は、形の更新でブロック自身のティックの予約が要るとき(葉の距離・サトウキビの崩れなど)に呼ばれる。
-	OnBlockTick func(x, y, z, delay int)
+	// OnBroken は、ティックなどで destroyBlock(drop=true) されたブロック(壊す前の状態)。ドロップを出すのに使う。
+	OnBroken func(x, y, z int, old uint16)
+	// OnFalling は、ブロックが落下するエンティティになるべき位置(FallingBlockEntity.fall)。
+	OnFalling func(x, y, z int)
 	// MaxPerTick は 1 tick に処理する液体ティックの上限(バニラは 65536)。
 	MaxPerTick int
 
 	// Ticks は予約された液体ティック(LevelTicks<Fluid>)。Counter はブロックのティックの列と共有する通し番号。
 	Ticks   *ticks.Queue[ftype]
+	Blocks  *ticks.Queue[string] // 予約されたブロックティック(LevelTicks<Block>)。キーはブロック名
 	Counter *ticks.Counter
-
-	// 近隣更新の列(バニラの CollectingNeighborUpdater と同じ、入れ子の更新は後回しにして深さ優先で進める)
-	ucount int
-	ustack []nupdate
-	uadded []nupdate
+	Level   placement.LevelState // トーチの履歴など、レベルごとの状態
 }
 
 // New はエンジンを作る。
 func New(w World) *Engine {
 	c := &ticks.Counter{}
-	return &Engine{W: w, Rules: DefaultRules(), MaxPerTick: 65536, Counter: c, Ticks: ticks.New[ftype](c)}
+	return &Engine{W: w, Rules: DefaultRules(), MaxPerTick: 65536, Counter: c, Ticks: ticks.New[ftype](c), Blocks: ticks.New[string](c)}
 }
 
 // Pending は予約されている液体ティックの数。
@@ -117,19 +116,28 @@ func (e *Engine) schedule(x, y, z int, t ftype, delay int) {
 	e.Ticks.Schedule(x, y, z, t, e.Now, delay, ticks.Normal)
 }
 
-// Tick は 1 tick 進めて、時刻の来た液体ティックを DRAIN_ORDER で処理する(LevelTicks.tick)。
+// Tick は 1 tick 進めて、時刻の来たブロックティック、そのあと液体ティックを DRAIN_ORDER で処理する(ServerLevel.tick)。
 func (e *Engine) Tick() {
 	e.Now++
+	e.Level.Now = e.Now
 	ld, _ := e.W.(Loaded)
 	var ok func(x, z int) bool
 	if ld != nil {
 		ok = func(x, z int) bool { return ld.IsLoaded(x>>4, z>>4) }
 	}
 	changes0 := e.Stats.Changes
+	e.Blocks.Run(e.Now, e.MaxPerTick, ok, func(x, y, z int, b string) { e.tickBlock(x, y, z, b) })
 	n := e.Ticks.Run(e.Now, e.MaxPerTick, ok, func(x, y, z int, t ftype) { e.tickFluid(x, y, z, t) })
 	e.Stats.Ticks += int64(n)
 	e.Stats.LastTicks = n
 	e.Stats.LastChange = int(e.Stats.Changes - changes0)
+}
+
+// tickBlock は ServerLevel.tickBlock:その位置のブロックが予約と同じときだけ処理する。
+func (e *Engine) tickBlock(x, y, z int, block string) {
+	o := e.ops()
+	o.Tick([3]int{x, y, z}, block)
+	e.apply(o.Result())
 }
 
 // tickFluid は ServerLevel.tickFluid:その位置の液体の種類が予約と同じときだけ処理する。
@@ -176,186 +184,95 @@ func (e *Engine) Destroy(x, y, z int) {
 	e.setBlock(x, y, z, LegacyBlock(f), flagNeighbors|flagClients)
 }
 
+// view は placement に見せるワールド(予約済みのブロックティックも教える)。
+type view struct{ e *Engine }
+
+func (v view) Get(x, y, z int) uint16 { return v.e.get(x, y, z) }
+func (v view) HasBlockTick(x, y, z int, block string) bool {
+	return v.e.Blocks.Has(x, y, z, block)
+}
+func (v view) WillTickThisTick(x, y, z int, block string) bool {
+	return v.e.Blocks.WillTickThisTick(x, y, z, block)
+}
+
+// PlateSignal・ArrowOnButton:エンティティの問い合わせ(World が EntityWorld を実装していればそちらへ)。
+func (v view) PlateSignal(x, y, z int, block string) int {
+	if ew, ok := v.e.W.(placement.EntityWorld); ok {
+		return ew.PlateSignal(x, y, z, block)
+	}
+	return 0
+}
+func (v view) ArrowOnButton(x, y, z int) bool {
+	if ew, ok := v.e.W.(placement.EntityWorld); ok {
+		return ew.ArrowOnButton(x, y, z)
+	}
+	return false
+}
+
+func (e *Engine) ops() *placement.Ops { return placement.NewOps(view{e}, &e.Level) }
+
+// apply は Ops の結果をワールドに書き、予約を列に積む。
+func (e *Engine) apply(r placement.Result) bool {
+	changed := false
+	for _, c := range r.Changes {
+		if !inRange(c.Y) {
+			continue
+		}
+		old := e.W.Get(c.X, c.Y, c.Z)
+		if old == c.State {
+			continue
+		}
+		e.W.Set(c.X, c.Y, c.Z, c.State)
+		e.Stats.Changes++
+		changed = true
+		if e.OnSet != nil {
+			e.OnSet(c.X, c.Y, c.Z, old, c.State)
+		}
+	}
+	for _, p := range r.FluidTicks { // 水を含むブロックの水(水源)
+		e.schedule(p[0], p[1], p[2], mkType(Water, true), e.tickDelay(Water))
+	}
+	for _, t := range r.LiquidTicks {
+		k := Water
+		if t.Lava {
+			k = Lava
+		}
+		e.schedule(t.Pos[0], t.Pos[1], t.Pos[2], mkType(k, t.Source), e.tickDelay(k))
+	}
+	for _, t := range r.BlockTicks {
+		e.Blocks.Schedule(t.X, t.Y, t.Z, t.Block, e.Now, t.Delay, ticks.Priority(t.Priority))
+	}
+	for _, b := range r.Broken {
+		if e.OnBroken != nil {
+			e.OnBroken(b.Pos[0], b.Pos[1], b.Pos[2], b.State)
+		}
+	}
+	for _, p := range r.Falling {
+		if e.OnFalling != nil {
+			e.OnFalling(p[0], p[1], p[2])
+		}
+	}
+	return changed
+}
+
 func (e *Engine) setBlock(x, y, z int, id uint16, flags int) bool {
 	if !inRange(y) {
 		return false
 	}
-	old := e.W.Get(x, y, z)
-	if old == id {
+	if e.W.Get(x, y, z) == id {
 		return false
 	}
-	e.W.Set(x, y, z, id)
-	e.Stats.Changes++
-	if e.OnSet != nil {
-		e.OnSet(x, y, z, old, id)
-	}
-	e.onPlace(x, y, z, id)
-	if e.W.Get(x, y, z) != id { // 置いたあとの処理でさらに置き換わった(溶岩の反応など)
-		return true
-	}
-	if flags&flagNeighbors != 0 {
-		e.updateNeighborsAt(x, y, z)
-	}
-	if flags&flagNoShape == 0 {
-		e.updateShapes(x, y, z, id)
-	}
+	o := e.ops()
+	o.SetBlock([3]int{x, y, z}, id, flags)
+	e.apply(o.Result())
 	return true
 }
 
-// onPlace は LiquidBlock.onPlace:溶岩の反応が起きなければ、自分の液体ティックを予約する。
-func (e *Engine) onPlace(x, y, z int, id uint16) {
-	if !isLiquid[id] {
-		return
-	}
-	if e.shouldSpreadLiquid(x, y, z) {
-		f := fluidOf[id]
-		e.schedule(x, y, z, f.ftype(), e.tickDelay(f.Kind))
-	}
-}
-
-// 近隣更新の並び(バニラの NeighborUpdater.UPDATE_ORDER:西・東・下・上・北・南)
-var neighborOrder = [6]int{West, East, Down, Up, North, South}
-
-// 形の更新の並び(UPDATE_SHAPE_ORDER:西・東・北・南・下・上)
-var shapeOrder = [6]int{West, East, North, South, Down, Up}
-
-type nupdate interface {
-	// runNext は1つ進める。まだ続きがあれば true。
-	runNext(e *Engine) bool
-}
-
-type multiUpdate struct {
-	x, y, z int
-	i       int
-}
-
-func (m *multiUpdate) runNext(e *Engine) bool {
-	if m.i >= len(neighborOrder) {
-		return false
-	}
-	d := neighborOrder[m.i]
-	m.i++
-	nx, ny, nz := m.x+off[d][0], m.y+off[d][1], m.z+off[d][2]
-	e.neighborChanged(nx, ny, nz)
-	return m.i < len(neighborOrder)
-}
-
-type shapeUpdate struct {
-	x, y, z int    // 受け取る側
-	dir     int    // 受け取る側から見た、変わったブロックの向き
-	nid     uint16 // 変わったブロック(の新しい状態)
-}
-
-func (s *shapeUpdate) runNext(e *Engine) bool {
-	e.updateShapeAt(s.x, s.y, s.z, s.dir, s.nid)
-	return false
-}
-
-func (e *Engine) addAndRun(u nupdate) {
-	running := e.ucount > 0
-	e.ucount++
-	if running {
-		e.uadded = append(e.uadded, u)
-		return
-	}
-	e.ustack = append(e.ustack, u)
-	e.runUpdates()
-}
-
-func (e *Engine) runUpdates() {
-	for len(e.ustack) > 0 || len(e.uadded) > 0 {
-		for i := len(e.uadded) - 1; i >= 0; i-- {
-			e.ustack = append(e.ustack, e.uadded[i])
-		}
-		e.uadded = e.uadded[:0]
-		top := e.ustack[len(e.ustack)-1]
-		for len(e.uadded) == 0 {
-			if !top.runNext(e) {
-				e.ustack = e.ustack[:len(e.ustack)-1]
-				break
-			}
-		}
-	}
-	e.ucount = 0
-}
-
+// updateNeighborsAt は Level.updateNeighborsAt(pos, そこのブロック)。
 func (e *Engine) updateNeighborsAt(x, y, z int) {
-	e.addAndRun(&multiUpdate{x: x, y: y, z: z})
-}
-
-func (e *Engine) updateShapes(x, y, z int, id uint16) {
-	for _, d := range shapeOrder {
-		e.addAndRun(&shapeUpdate{x + off[d][0], y + off[d][1], z + off[d][2], d ^ 1, id})
-	}
-}
-
-// neighborChanged は隣のブロックが変わったとき、(x,y,z) のブロックが受ける通知。液体ブロックだけが反応する。
-func (e *Engine) neighborChanged(x, y, z int) {
-	if !inRange(y) {
-		return
-	}
-	id := e.W.Get(x, y, z)
-	if !isLiquid[id] {
-		return
-	}
-	if e.shouldSpreadLiquid(x, y, z) {
-		f := fluidOf[id]
-		e.schedule(x, y, z, f.ftype(), e.tickDelay(f.Kind))
-	}
-}
-
-// updateShapeAt は、(x,y,z) のブロックが、dir の向きの隣(変わったブロック nid)から受ける形の更新(Block.updateShape)。
-// 液体ブロックは、自分か相手が水源なら液体ティックを予約する。それ以外は placement の updateShape に任せる
-// (つながり・支えを失って壊れる・水張りの液体ティックの予約など)。形が変われば置き換え、さらにそのまわりに知らせる。
-func (e *Engine) updateShapeAt(x, y, z, dir int, nid uint16) {
-	if !inRange(y) {
-		return
-	}
-	id := e.W.Get(x, y, z)
-	f := fluidOf[id]
-	if isLiquid[id] {
-		if f.Source || fluidOf[nid].Source {
-			e.schedule(x, y, z, f.ftype(), e.tickDelay(f.Kind))
-		}
-		return
-	}
-	r := placement.UpdateShape(e.W, [3]int{x, y, z}, dir)
-	if r.FluidTick {
-		e.schedule(x, y, z, mkType(Water, true), e.tickDelay(Water))
-	}
-	if r.BlockTick > 0 && e.OnBlockTick != nil {
-		e.OnBlockTick(x, y, z, r.BlockTick)
-	}
-	if r.State != id {
-		e.setBlock(x, y, z, r.State, flagNeighbors|flagClients)
-	}
-}
-
-// shouldSpreadLiquid は LiquidBlock.shouldSpreadLiquid:溶岩が水(または青氷+ソウルソイル)に触れると固まる。
-// 固まったら false(その場でブロックを置き換えている)。
-func (e *Engine) shouldSpreadLiquid(x, y, z int) bool {
-	id := e.W.Get(x, y, z)
-	if fluidOf[id].Kind != Lava {
-		return true
-	}
-	soulSoil := e.get(x, y-1, z) == idSoulSoil
-	// バニラは DOWN, SOUTH, NORTH, EAST, WEST の反対側を見る(つまり上・北・南・西・東。真下の水では固まらない)
-	for _, d := range [5]int{Up, North, South, West, East} {
-		nx, ny, nz := x+off[d][0], y+off[d][1], z+off[d][2]
-		if e.fluidAt(nx, ny, nz).Kind == Water {
-			to := idCobble
-			if fluidOf[e.W.Get(x, y, z)].Source {
-				to = idObsidian
-			}
-			e.setBlock(x, y, z, to, flagNeighbors|flagClients)
-			return false
-		}
-		if soulSoil && e.get(nx, ny, nz) == idBlueIce {
-			e.setBlock(x, y, z, idBasalt, flagNeighbors|flagClients)
-			return false
-		}
-	}
-	return true
+	o := e.ops()
+	o.UpdateNeighborsAt([3]int{x, y, z})
+	e.apply(o.Result())
 }
 
 // FillCommand は /fill と同じ順番:範囲を x→y→z の順に flags=2 で置き換え、そのあと置き換えたところの近隣更新を出す。答え合わせ用。

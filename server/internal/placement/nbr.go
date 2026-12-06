@@ -129,6 +129,9 @@ func (cx *ctx) executeShapeUpdate(u *nupd) {
 	if r.FluidTick {
 		cx.fluidTicks = append(cx.fluidTicks, u.pos)
 	}
+	if r.LiquidTick {
+		cx.liquidTick(u.pos, s)
+	}
 	if r.BlockTick > 0 {
 		cx.blockTicks = append(cx.blockTicks, Tick{X: u.pos[0], Y: u.pos[1], Z: u.pos[2], Delay: r.BlockTick, Block: bname(s)})
 	}
@@ -155,6 +158,10 @@ func (cx *ctx) setBlock(pos [3]int, s uint16, flags, rec int) bool {
 	}
 	if cx.w.at(pos) == s || bname(cx.w.at(pos)) == bname(s) {
 		cx.onPlace(pos, s, old, flags&flagMovedByPiston != 0)
+	}
+	if cx.w.at(pos) != s {
+		// 置いたあとの処理でさらに置き換わった(溶岩が固まるなど):Level.markAndNotifyBlock は通知を出さない
+		return true
 	}
 	cx.markAndNotify(pos, old, s, flags, rec)
 	return true

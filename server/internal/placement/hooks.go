@@ -6,6 +6,11 @@ package placement
 func (cx *ctx) onPlace(pos [3]int, s, old uint16, moved bool) {
 	name := bname(s)
 	switch {
+	case isA(name, "LiquidBlock"):
+		// LiquidBlock.onPlace:溶岩が水に触れて固まらなければ、自分の液体ティックを予約する
+		if cx.shouldSpreadLiquid(pos, s) {
+			cx.liquidTick(pos, s)
+		}
 	case isA(name, "BaseRailBlock"):
 		cx.railOnPlace(pos, s, old, moved)
 	case name == "tripwire":
@@ -74,6 +79,10 @@ func (cx *ctx) neighborChanged(pos, from [3]int, block string) {
 	s := cx.w.at(pos)
 	name := bname(s)
 	switch {
+	case isA(name, "LiquidBlock"):
+		if cx.shouldSpreadLiquid(pos, s) {
+			cx.liquidTick(pos, s)
+		}
 	case isA(name, "BaseRailBlock"):
 		cx.railNeighborChanged(pos, s)
 	case name == "redstone_wire":

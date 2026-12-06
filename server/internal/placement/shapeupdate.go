@@ -4,9 +4,10 @@ import "github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 
 // ShapeResult は Block.updateShape の結果。
 type ShapeResult struct {
-	State     uint16 // 新しい状態。壊れるなら、その場所に残るもの(空気、水を含んでいたなら水)
-	FluidTick bool   // 水のティックを予約する(水を含むブロック)
-	BlockTick int    // そのブロック自身のティックを何 tick 後に予約するか(0 なら予約なし)
+	State      uint16 // 新しい状態。壊れるなら、その場所に残るもの(空気、水を含んでいたなら水)
+	FluidTick  bool   // 水のティックを予約する(水を含むブロック)
+	LiquidTick bool   // 液体ブロック自身の液体ティックを予約する
+	BlockTick  int    // そのブロック自身のティックを何 tick 後に予約するか(0 なら予約なし)
 }
 
 var waterBlock = func() uint16 {
@@ -68,7 +69,14 @@ func attachDirection(s uint16) (int, bool) {
 func (cx *ctx) shape(s uint16, dir int, n uint16, pos, npos [3]int) ShapeResult {
 	r := ShapeResult{State: s}
 	name := bname(s)
-	if isAir(s) || st(s).Liquid {
+	if isAir(s) {
+		return r
+	}
+	if st(s).Liquid {
+		// LiquidBlock.updateShape:自分か隣が水源(水を含むブロックも)なら、自分の液体ティックを予約する
+		if fluidIsSource(s) || fluidIsSource(n) {
+			r.LiquidTick = true
+		}
 		return r
 	}
 	broken := func() ShapeResult {
