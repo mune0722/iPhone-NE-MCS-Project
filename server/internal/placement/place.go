@@ -137,6 +137,7 @@ func PlaceResult(w World, c Click) Result {
 	cx.w.set(cx.pos[0], cx.pos[1], cx.pos[2], s)
 	cx.placeExtra(s)
 	cx.settle(cx.pos, old, s, flagUpdateNeighbors|flagUpdateClients|8)
+	cx.setPlacedBy(cx.pos, s)
 	return cx.result()
 }
 

@@ -8,6 +8,10 @@ func (cx *ctx) onPlace(pos [3]int, s, old uint16, moved bool) {
 	switch {
 	case isA(name, "BaseRailBlock"):
 		cx.railOnPlace(pos, s, old, moved)
+	case name == "tripwire":
+		if bname(old) != name {
+			cx.tripwireUpdateSource(pos, s)
+		}
 	}
 }
 
@@ -17,6 +21,14 @@ func (cx *ctx) affectNeighborsAfterRemoval(pos [3]int, old uint16, moved bool) {
 	switch {
 	case isA(name, "BaseRailBlock"):
 		cx.railRemoved(pos, old, moved)
+	case name == "tripwire":
+		if !moved {
+			cx.tripwireUpdateSource(pos, with(old, "powered", "true"))
+		}
+	case name == "tripwire_hook":
+		if !moved {
+			cx.hookOnRemoved(pos, old)
+		}
 	}
 }
 

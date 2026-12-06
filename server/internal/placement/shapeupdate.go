@@ -89,6 +89,13 @@ func (cx *ctx) shape(s uint16, dir int, n uint16, pos, npos [3]int) ShapeResult 
 		if axisOf(dir) == axisOf(clockwise(dirOf(prop(s, "facing")))) && !cx.canSurvive(s, pos) {
 			return broken()
 		}
+	case name == "tripwire":
+		// TripWireBlock.updateShape:横の隣とのつながりだけ決め直す
+		if isHorizontal(dir) {
+			c := (bname(n) == "tripwire_hook" && dirOf(prop(n, "facing")) == Opposite(dir)) || bname(n) == "tripwire"
+			r.State = with(s, dirNames[dir], boolStr(c))
+		}
+		return r
 	case isA(name, "BedBlock"):
 		// BedBlock.updateShape:相方の向きの隣だけ見て、相方が(別の側の)ベッドでなければ消える
 		f := dirOf(prop(s, "facing"))
