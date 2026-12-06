@@ -313,12 +313,12 @@ func (s *State) Rings(set *Set) [][2]int32 {
 		}
 		dist, count, spread := p.Distance, p.Count, p.Spread
 		r := rng.NewLegacy(s.Seed)
-		angle := r.NextDouble() * math.Pi * 2
+		angle := mul64(mul64(r.NextDouble(), math.Pi), 2)
 		ring, j := int32(0), int32(0)
 		for i := int32(0); i < count; i++ {
-			d := float64(4*dist+dist*ring*6) + (r.NextDouble()-0.5)*(float64(dist)*2.5)
-			cx := int32(javaRound(rng.StrictCos(angle) * d))
-			cz := int32(javaRound(rng.StrictSin(angle) * d))
+			d := float64(4*dist+dist*ring*6) + mul64(r.NextDouble()-0.5, float64(dist)*2.5)
+			cx := int32(javaRound(mul64(rng.StrictCos(angle), d)))
+			cz := int32(javaRound(mul64(rng.StrictSin(angle), d)))
 			sub := r.Fork().(*rng.Legacy)
 			out = append(out, s.findStrongholdChunk(cx, cz, preferred, sub))
 			angle += math.Pi * 2 / float64(spread)
@@ -328,13 +328,18 @@ func (s *State) Rings(set *Set) [][2]int32 {
 				j = 0
 				spread += 2 * spread / (ring + 1)
 				spread = min(spread, count-i)
-				angle += r.NextDouble() * math.Pi * 2
+				angle += mul64(mul64(r.NextDouble(), math.Pi), 2)
 			}
 		}
 	}
 	s.rings[set.Name] = out
 	return out
 }
+
+// mul64 は積和(FMA)にまとめられないよう、積を必ず丸める(arm64 対策)。
+//
+//go:noinline
+func mul64(a, b float64) float64 { return a * b }
 
 func javaRound(x float64) int64 { return int64(math.Floor(x + 0.5)) }
 
