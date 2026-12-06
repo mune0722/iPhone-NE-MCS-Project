@@ -1,10 +1,9 @@
 package fluid
 
 import (
-	"container/heap"
-
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/ticks"
 )
 
 // World は液体が読み書きするワールド。Set は更新の通知をしない生の書き込み。
@@ -28,38 +27,6 @@ type Rules struct {
 // DefaultRules はオーバーワールドの既定値。
 func DefaultRules() Rules { return Rules{WaterSourceConversion: true} }
 
-// tick は予約された液体ティック。
-type tick struct {
-	x, y, z int32
-	t       ftype
-	at      int64 // 実行する時刻
-	seq     int64 // 予約の通し番号(同じ時刻の中の順番)
-}
-
-type tickKey struct {
-	x, y, z int32
-	t       ftype
-}
-
-type tickHeap []tick
-
-func (h tickHeap) Len() int { return len(h) }
-func (h tickHeap) Less(i, j int) bool {
-	if h[i].at != h[j].at {
-		return h[i].at < h[j].at
-	}
-	return h[i].seq < h[j].seq
-}
-func (h tickHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
-func (h *tickHeap) Push(x any)   { *h = append(*h, x.(tick)) }
-func (h *tickHeap) Pop() any {
-	o := *h
-	n := len(o)
-	v := o[n-1]
-	*h = o[:n-1]
-	return v
-}
-
 // Stats は動作の統計。
 type Stats struct {
 	Ticks      int64 // 処理した液体ティック
@@ -82,9 +49,9 @@ type Engine struct {
 	// MaxPerTick は 1 tick に処理する液体ティックの上限(バニラは 65536)。
 	MaxPerTick int
 
-	q       tickHeap
-	pending map[tickKey]struct{}
-	seq     int64
+	// Ticks は予約された液体ティック(LevelTicks<Fluid>)。Counter はブロックのティックの列と共有する通し番号。
+	Ticks   *ticks.Queue[ftype]
+	Counter *ticks.Counter
 
 	// 近隣更新の列(バニラの CollectingNeighborUpdater と同じ、入れ子の更新は後回しにして深さ優先で進める)
 	ucount int
@@ -94,11 +61,12 @@ type Engine struct {
 
 // New はエンジンを作る。
 func New(w World) *Engine {
-	return &Engine{W: w, Rules: DefaultRules(), MaxPerTick: 65536, pending: map[tickKey]struct{}{}}
+	c := &ticks.Counter{}
+	return &Engine{W: w, Rules: DefaultRules(), MaxPerTick: 65536, Counter: c, Ticks: ticks.New[ftype](c)}
 }
 
 // Pending は予約されている液体ティックの数。
-func (e *Engine) Pending() int { return len(e.q) }
+func (e *Engine) Pending() int { return e.Ticks.Count() }
 
 func inRange(y int) bool { return y >= chunk.MinY && y < chunk.MinY+chunk.Height }
 
@@ -146,43 +114,19 @@ func (e *Engine) canConvertToSource(k Kind) bool {
 
 // schedule は液体ティックを予約する。同じ位置・同じ種類がもう予約されていれば何もしない(バニラと同じ)。
 func (e *Engine) schedule(x, y, z int, t ftype, delay int) {
-	e.seq++
-	k := tickKey{int32(x), int32(y), int32(z), t}
-	if _, ok := e.pending[k]; ok {
-		return
-	}
-	e.pending[k] = struct{}{}
-	heap.Push(&e.q, tick{k.x, k.y, k.z, t, e.Now + int64(delay), e.seq})
+	e.Ticks.Schedule(x, y, z, t, e.Now, delay, ticks.Normal)
 }
 
-// Tick は 1 tick 進めて、時刻の来た液体ティックを予約順に処理する。
+// Tick は 1 tick 進めて、時刻の来た液体ティックを DRAIN_ORDER で処理する(LevelTicks.tick)。
 func (e *Engine) Tick() {
 	e.Now++
-	var batch []tick
-	for len(e.q) > 0 && e.q[0].at <= e.Now && len(batch) < e.MaxPerTick {
-		t := heap.Pop(&e.q).(tick)
-		delete(e.pending, tickKey{t.x, t.y, t.z, t.t})
-		batch = append(batch, t)
-	}
 	ld, _ := e.W.(Loaded)
-	var later []tick
+	var ok func(x, z int) bool
+	if ld != nil {
+		ok = func(x, z int) bool { return ld.IsLoaded(x>>4, z>>4) }
+	}
 	changes0 := e.Stats.Changes
-	n := 0
-	for _, t := range batch {
-		if ld != nil && !ld.IsLoaded(int(t.x)>>4, int(t.z)>>4) {
-			later = append(later, t)
-			continue
-		}
-		n++
-		e.tickFluid(int(t.x), int(t.y), int(t.z), t.t)
-	}
-	for _, t := range later { // 読み込まれていないチャンクの分は、読み込まれるまで持ち越す
-		k := tickKey{t.x, t.y, t.z, t.t}
-		if _, ok := e.pending[k]; !ok {
-			e.pending[k] = struct{}{}
-			heap.Push(&e.q, t)
-		}
-	}
+	n := e.Ticks.Run(e.Now, e.MaxPerTick, ok, func(x, y, z int, t ftype) { e.tickFluid(x, y, z, t) })
 	e.Stats.Ticks += int64(n)
 	e.Stats.LastTicks = n
 	e.Stats.LastChange = int(e.Stats.Changes - changes0)
