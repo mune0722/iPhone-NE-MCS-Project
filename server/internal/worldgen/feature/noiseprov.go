@@ -102,7 +102,7 @@ func clampedMap(v, inMin, inMax, outMin, outMax float64) float64 {
 	if t > 1 {
 		return outMax
 	}
-	return outMin + t*(outMax-outMin)
+	return outMin + float64(t*(outMax-outMin))
 }
 
 func (s dualNoiseState) state(_ *Region, _ Random, p Pos) (uint16, bool) {

@@ -22,7 +22,7 @@ func survivable(s uint16) bool {
 	}
 	switch n {
 	case "brown_mushroom", "red_mushroom", "leaf_litter", "seagrass", "tall_seagrass", "lily_pad", "spore_blossom",
-		"sugar_cane", "cactus", "mangrove_propagule", "fire", "soul_fire", "pale_moss_carpet", "small_dripleaf":
+		"sugar_cane", "cactus", "mangrove_propagule", "fire", "soul_fire", "pale_moss_carpet", "moss_carpet", "small_dripleaf":
 		return true
 	}
 	return false
@@ -131,7 +131,7 @@ func canSurvive(reg *Region, s uint16, p Pos) bool {
 		return false
 	case "soul_fire":
 		return BlockTag("soul_fire_base_blocks")[below]
-	case "pale_moss_carpet":
+	case "pale_moss_carpet", "moss_carpet":
 		if st.Props["bottom"] == "true" {
 			return !blockstate.States[below].Air
 		}

@@ -244,3 +244,10 @@ func (f *multiface) Place(reg *Region, r Random, origin Pos) bool {
 	}
 	return false
 }
+
+func init() { featureTypes["no_op"] = func(map[string]any) Feature { return noOp{} } }
+
+// noOp は NoneFeature(何もせず成功を返す)。
+type noOp struct{}
+
+func (noOp) Place(*Region, Random, Pos) bool { return true }
