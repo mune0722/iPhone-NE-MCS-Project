@@ -66,8 +66,8 @@ func (s *Server) writeSpawnInfo(w *proto.W, p *Player) {
 	w.VarInt(registry.OverworldIndex)
 	w.String("minecraft:overworld")
 	w.I64(surface.ObfuscateSeed(s.cfg.Seed)) // BiomeManager.obfuscateSeed(クライアントのバイオームのぼかしに使う)
-	w.I8(int8(p.gamemode))
-	w.I8(-1) // 前のゲームモードなし
+	w.VarInt(int32(p.gamemode))              // GameType.STREAM_CODEC(idMapper = VarInt)
+	w.VarInt(0)                              // 前のゲームモード: OPTIONAL_VAR_INT(なし = 0、あれば id+1)
 	w.Bool(false)
 	w.Bool(false)
 	w.Bool(false) // 最後に死んだ場所なし
@@ -246,7 +246,7 @@ func (s *Server) die(p *Player, damageType string) {
 		p.carried = stack{}
 	}
 	p.sendInventory()
-	s.Logs.Info("%s が死にました(%s)", p.name, damageType)
+	s.Logs.Info("%s", plain(msg)) // バニラと同じく死亡メッセージをログに
 }
 
 // respawn は client_command の PERFORM_RESPAWN。
