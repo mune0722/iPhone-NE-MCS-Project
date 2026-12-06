@@ -118,7 +118,12 @@ func New(seed int64) *Generator {
 func (g *Generator) Compiler() *density.Compiler { return g.comp }
 
 // Fill は doFill 相当: チャンク (cx,cz) の全ブロックを求める。
-func (g *Generator) Fill(cx, cz int32) *Chunk {
+func (g *Generator) Fill(cx, cz int32) *Chunk { return g.FillWithBeard(cx, cz, nil) }
+
+// FillWithBeard は Fill に構造物の地形補正(Beardifier)を加える。beard が nil なら補正なし。
+func (g *Generator) FillWithBeard(cx, cz int32, beard density.Sampler) *Chunk {
+	g.comp.Beard = beard
+	defer func() { g.comp.Beard = nil }()
 	minX, minZ := cx*16, cz*16
 	// 密度は先にチャンク全体を求める(バニラも sampleVolume で全体を先に求めてから帯水層を引く)。
 	g.comp.BeginVolume(minX, g.minY, minZ, 16, g.height, 16)

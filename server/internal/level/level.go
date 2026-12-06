@@ -289,6 +289,7 @@ func (l *Level) generate(cx, cz int) *chunk.Column {
 	defer l.release(w)
 	l.decoOnce.Do(func() { l.deco = newDecorator(l.Seed) })
 	w.deco = l.deco
+	w.gen.SetBeard(w.deco.beard) // 構造物の周りの地形の補正(Beardifier)
 	return w.generate(cx, cz)
 }
 

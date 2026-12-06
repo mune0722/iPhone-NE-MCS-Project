@@ -35,6 +35,19 @@ type Compiler struct {
 	refs      map[string]Sampler
 	compiling map[string]bool
 	interps   []*interpolated
+	// Beard は beardifier の値(構造物の周りの地形の補正)。nil なら 0(Beardifier.EMPTY)。
+	// チャンクの地形を埋める間だけ設定する。
+	Beard Sampler
+}
+
+// beardS は beardifier(DensityFunctions.BeardifierMarker)。
+type beardS struct{ c *Compiler }
+
+func (s beardS) Sample(x, y, z int32) float32 {
+	if s.c.Beard == nil {
+		return 0
+	}
+	return s.c.Beard.Sample(x, y, z)
 }
 
 func NewCompiler(seed int64, legacy bool) *Compiler {
@@ -195,8 +208,10 @@ func (c *Compiler) Compile(raw json.RawMessage) Sampler {
 		return c.Compile(n["input"])
 	case "minecraft:blend_alpha":
 		return constS(1)
-	case "minecraft:blend_offset", "minecraft:beardifier":
+	case "minecraft:blend_offset":
 		return constS(0)
+	case "minecraft:beardifier":
+		return beardS{c}
 	case "minecraft:interpolated":
 		cxz, cy := i32(n["cell_size_xz"]), i32(n["cell_size_y"])
 		ip := &interpolated{in: c.Compile(n["input"]), cxz: cxz, cy: cy, point: c.PointMode, invXz: 1 / float32(cxz), invY: 1 / float32(cy)}

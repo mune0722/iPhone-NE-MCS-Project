@@ -31,6 +31,16 @@ type Generator struct {
 	stored map[[2]int32]*[Sections][64]string // 地表が読むチャンクごとの保存バイオーム
 
 	carvers []carve.Carver // 彫りのバイオームの carvers(オーバーワールドの全バイオームで同じ。gen_test で確認)
+
+	// beard はチャンクの地形に加える構造物の補正(Beardifier)。nil なら補正なし。
+	beard func(cx, cz int32) density.Sampler
+}
+
+// SetBeard は構造物の地形補正(Beardifier.forStructuresInChunk)を返す関数を設定する。nil を返すと補正なし。
+func (g *Generator) SetBeard(f func(cx, cz int32) density.Sampler) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.beard = f
 }
 
 func New(seed int64) *Generator {
@@ -108,7 +118,11 @@ func (g *Generator) surfaceLocked(cx, cz int32) (*surface.Chunk, *terrain.Chunk)
 		g.terr = terrain.New(g.Seed)
 		g.surf = surface.New(g.terr.Compiler(), g.Seed)
 	}
-	tc := g.terr.Fill(cx, cz)
+	var beard density.Sampler
+	if g.beard != nil {
+		beard = g.beard(cx, cz)
+	}
+	tc := g.terr.FillWithBeard(cx, cz, beard)
 	return g.surf.Build(tc, g.noiseBiome), tc
 }
 

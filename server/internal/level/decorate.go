@@ -3,6 +3,7 @@ package level
 import (
 	"sync"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/density"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/feature"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/gen"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/structure"
@@ -32,8 +33,19 @@ type decorator struct {
 
 func newDecorator(seed int64) *decorator {
 	sg := gen.New(seed)
-	return &decorator{w: feature.NewWorld(gen.New(seed).FeatureSource()), decorated: map[[2]int32]bool{}, finished: map[[2]int32]bool{},
+	fg := gen.New(seed)
+	d := &decorator{w: feature.NewWorld(fg.FeatureSource()), decorated: map[[2]int32]bool{}, finished: map[[2]int32]bool{},
 		structs: structure.NewManager(seed, structWorld{sg}, sg.SampleBiome)}
+	fg.SetBeard(d.beard)
+	return d
+}
+
+// beard はチャンクの地形に加える構造物の補正(Beardifier)。構造物が無ければ nil。
+func (d *decorator) beard(cx, cz int32) density.Sampler {
+	if b := d.structs.Beardifier(cx, cz); b != nil {
+		return b
+	}
+	return nil
 }
 
 // finish は地物まで終えたチャンクのブロック状態を返す(呼んだワーカーの生成器で足りない彫りを作る)。

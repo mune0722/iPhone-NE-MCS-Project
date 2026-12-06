@@ -14,6 +14,7 @@ type Structure struct {
 	Type   string
 	Biomes string // バイオームタグ(#minecraft:has_structure/...)
 	Step   string
+	Adapt  string // terrain_adaptation(なければ none)
 	Jigsaw *JigsawStructure
 }
 
@@ -38,11 +39,12 @@ func GetStructure(name string) (*Structure, error) {
 		Type   string `json:"type"`
 		Biomes string `json:"biomes"`
 		Step   string `json:"step"`
+		Adapt  string `json:"terrain_adaptation"`
 	}
 	if err := json.Unmarshal(raw, &j); err != nil {
 		return nil, err
 	}
-	s := &Structure{Name: name, Type: trimNS(j.Type), Biomes: j.Biomes, Step: j.Step}
+	s := &Structure{Name: name, Type: trimNS(j.Type), Biomes: j.Biomes, Step: j.Step, Adapt: trimNS(j.Adapt)}
 	if s.Type == "jigsaw" {
 		js, err := parseJigsawStructure(name, raw)
 		if err != nil {
@@ -88,4 +90,12 @@ func (s *Structure) Generate(w World, seed int64, cx, cz int32) *Start {
 		return nil
 	}
 	return &Start{Structure: s.Name, ChunkX: cx, ChunkZ: cz, Pieces: pieces}
+}
+
+// TerrainAdaptation は Structure.terrainAdaptation(none・bury・beard_thin・beard_box・encapsulate)。
+func (s *Structure) TerrainAdaptation() string {
+	if s.Jigsaw != nil && s.Jigsaw.Adaptation != "" {
+		return trimNS(s.Jigsaw.Adaptation)
+	}
+	return s.Adapt
 }

@@ -61,3 +61,32 @@ func TestPlaceVillageSmoke(t *testing.T) {
 		return
 	}
 }
+
+// 村の周りの補正(Beardifier)が働くこと(0 でない値が出ること)を確かめる。
+func TestBeardifierSmoke(t *testing.T) {
+	if testing.Short() {
+		t.Skip("時間がかかる")
+	}
+	const seed = 12345
+	g := gen.New(seed)
+	m := NewManager(seed, genWorld{g}, g.SampleBiome)
+	// 村が出ると分かっている (-88,-79) の周り
+	b := m.Beardifier(-89, -80)
+	if b == nil {
+		t.Fatal("補正がない")
+	}
+	n := 0
+	for x := int32(-89 * 16); x < -89*16+16; x++ {
+		for z := int32(-80 * 16); z < -80*16+16; z++ {
+			for y := int32(40); y < 100; y++ {
+				if b.Sample(x, y, z) != 0 {
+					n++
+				}
+			}
+		}
+	}
+	t.Logf("0 でない点: %d", n)
+	if n == 0 {
+		t.Fatal("補正が全部 0")
+	}
+}
