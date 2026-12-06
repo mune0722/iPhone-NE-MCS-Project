@@ -23,6 +23,7 @@ type Piece struct {
 	BB               BBox
 	GenDepth         int32
 	Junctions        []Junction
+	Liquid           string // liquid_settings(apply_waterlogging / ignore_waterlogging)
 }
 
 func (p *Piece) move(dx, dy, dz int32) {
@@ -247,7 +248,7 @@ func (s *JigsawStructure) FindGenerationPoint(c *GenContext) (px, py, pz int32, 
 	// 開始ジグソー名なし: 位置は開始位置そのまま
 	pieceX, pieceY, pieceZ := startX, startY, startZ
 	start := &Piece{Element: el, X: pieceX, Y: pieceY, Z: pieceZ, GroundLevelDelta: el.GroundLevelDelta(), Rot: rot,
-		BB: el.BoundingBox(pieceX, pieceY, pieceZ, rot)}
+		BB: el.BoundingBox(pieceX, pieceY, pieceZ, rot), Liquid: s.LiquidSettings}
 	bb := start.BB
 	centerX := (bb.MaxX + bb.MinX) / 2
 	centerZ := (bb.MaxZ + bb.MinZ) / 2
@@ -408,7 +409,7 @@ func (p *placer) tryPlacingChildren(piece *Piece, free *holder, depth int32) {
 					} else {
 						cg = ce.GroundLevelDelta()
 					}
-					np := &Piece{Element: ce, X: nx, Y: ny, Z: nz, GroundLevelDelta: cg, Rot: rot, BB: nb}
+					np := &Piece{Element: ce, X: nx, Y: ny, Z: nz, GroundLevelDelta: cg, Rot: rot, BB: nb, Liquid: p.s.LiquidSettings}
 					var jy2 int32
 					switch {
 					case rigid:

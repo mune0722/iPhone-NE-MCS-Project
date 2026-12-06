@@ -63,6 +63,9 @@ type Options struct {
 	// Enabled が nil でなければ、true を返す placed_feature(minecraft: なしの名前)だけを実行する。
 	// 乱数は地物ごとに seed を張り直すので、他の地物を飛ばしても影響しない。
 	Enabled func(name string) bool
+	// StepHook が nil でなければ、各生成段階(GenerationStep.Decoration)の地物より前に呼ぶ。
+	// バニラの applyBiomeDecoration が段階ごとに先に構造物を置くのに対応する(構造物側が自前で乱数の seed を張る)。
+	StepHook func(reg *Region, rnd *WGRandom, decSeed int64, step int)
 }
 
 // Decorate は ChunkGenerator.applyBiomeDecoration(構造物なし)。中心 (cx, cz) のチャンクに地物を置く。
@@ -98,6 +101,9 @@ func (w *World) Decorate(cx, cz int32, opt Options) (skipped []string) {
 	origin := Pos{originX, MinY, originZ}
 	seen := map[string]bool{}
 	for s := range steps {
+		if opt.StepHook != nil {
+			opt.StepHook(reg, rnd, decSeed, s)
+		}
 		var idxs []int32
 		have := map[int32]bool{}
 		for _, b := range names {
@@ -138,3 +144,17 @@ func (w *World) Decorate(cx, cz int32, opt Options) (skipped []string) {
 }
 
 var _ = strings.TrimSpace
+
+// PlaceNamed は PlacedFeature.place(level, generator, random, pos)(バイオーム検査なし)。構造物の feature_pool_element が使う。
+// 未対応の地物は false を返す。
+func (r *Region) PlaceNamed(name string, rnd Random, x, y, z int32) bool {
+	pf, err := LoadPlaced(ns(name))
+	if err != nil {
+		if _, ok := err.(ErrUnsupported); ok {
+			return false
+		}
+		panic(err)
+	}
+	pl := &placer{reg: r}
+	return pl.place(pf, rnd, Pos{x, y, z}, false)
+}
