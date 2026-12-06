@@ -209,6 +209,9 @@ func (v view) ArrowOnButton(x, y, z int) bool {
 	return false
 }
 
+// View は placement に渡すワールド(予約済みのブロックティックも教える)。
+func (e *Engine) View() placement.World { return view{e} }
+
 func (e *Engine) ops() *placement.Ops { return placement.NewOps(view{e}, &e.Level) }
 
 // apply は Ops の結果をワールドに書き、予約を列に積む。
@@ -254,6 +257,9 @@ func (e *Engine) apply(r placement.Result) bool {
 	}
 	return changed
 }
+
+// ApplyResult は placement.PlaceResult などの結果をそのまま反映する(近隣更新の連鎖は結果に含まれているので、もう一度は流さない)。
+func (e *Engine) ApplyResult(r placement.Result) bool { return e.apply(r) }
 
 func (e *Engine) setBlock(x, y, z int, id uint16, flags int) bool {
 	if !inRange(y) {

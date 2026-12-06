@@ -462,6 +462,7 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 		return
 	}
 	var changes []placement.Change
+	var placed placement.Result
 	switch name {
 	case "water_bucket", "lava_bucket":
 		tx, ty, tz := x+faces[face][0], y+faces[face][1], z+faces[face][2]
@@ -476,10 +477,11 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 			changes = []placement.Change{{X: tx, Y: ty, Z: tz, State: v}}
 		}
 	default:
-		changes = placement.Place(s.level, placement.Click{
+		placed = placement.PlaceResult(s.fl.View(), placement.Click{
 			Item: item, X: x, Y: y, Z: z, Face: face, CX: cur[0], CY: cur[1], CZ: cur[2],
 			Yaw: p.yaw, Pitch: p.pitch, Sneak: p.sneak, PX: p.x, PY: p.y, PZ: p.z,
 		})
+		changes = placed.Changes
 	}
 	if len(changes) == 0 {
 		// 置けなかった: クライアントの見た目を元に戻す
@@ -488,11 +490,17 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 		s.blockUpdate(tx, ty, tz, s.level.Column(tx>>4, tz>>4))
 		return
 	}
+	if len(placed.Changes) > 0 {
+		// 近隣更新(形・信号・液体のティックの予約)は PlaceResult の中で済んでいる。結果をそのまま反映する
+		s.fl.ApplyResult(placed)
+	}
 	for _, ch := range changes {
 		if ch.Y < chunk.MinY || ch.Y >= chunk.MinY+chunk.Height {
 			continue
 		}
-		s.fl.SetBlock(ch.X, ch.Y, ch.Z, ch.State) // 隣の液体に知らせ、水・溶岩なら流れ始める
+		if len(placed.Changes) == 0 {
+			s.fl.SetBlock(ch.X, ch.Y, ch.Z, ch.State) // バケツ: 隣の液体に知らせ、水・溶岩なら流れ始める
+		}
 		s.stats.edit()
 		s.Logs.Info("%s が %s を置きました (%d, %d, %d)", p.name, stateName(ch.State), ch.X, ch.Y, ch.Z)
 	}
