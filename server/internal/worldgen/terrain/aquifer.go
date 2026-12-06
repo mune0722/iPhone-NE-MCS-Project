@@ -95,8 +95,13 @@ func (g *Generator) globalFluid(y int32) fluidStatus {
 
 // newAquifer は NoiseBasedAquifer のコンストラクタ(体積は 16×height×16、原点 minX,minY,minZ)。
 func newAquifer(g *Generator, minX, minY, minZ, height int32) *aquifer {
+	return newAquiferBox(g, minX, minY, minZ, 16, height, 16)
+}
+
+// newAquiferBox は大きさ sx×height×sz の体積の NoiseBasedAquifer(列の高さ問い合わせは 1×height×1)。
+func newAquiferBox(g *Generator, minX, minY, minZ, sx, height, sz int32) *aquifer {
 	a := &aquifer{g: g, surf: make(map[uint64]int32)}
-	maxX, maxY, maxZ := minX+16-1, minY+height-1, minZ+16-1
+	maxX, maxY, maxZ := minX+sx-1, minY+height-1, minZ+sz-1
 	a.minGridX = gridX(minX - 5)
 	maxGX := gridX(maxX-5) + 1
 	a.gridSizeX = maxGX - a.minGridX + 1
