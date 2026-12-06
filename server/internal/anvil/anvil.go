@@ -156,6 +156,9 @@ func ToColumn(cx, cz int, root map[string]any) (*chunk.Column, error) {
 			}
 		}
 	}
+	if st, ok := root["structures"].(map[string]any); ok {
+		c.Structures = st // 読み込んだ構造物の保存データはそのまま持ち回る
+	}
 	c.Dirty = false
 	return c, nil
 }

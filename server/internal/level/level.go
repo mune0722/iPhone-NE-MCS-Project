@@ -327,6 +327,7 @@ func (w *genWorker) generate(cx, cz int) *chunk.Column {
 		c.Biomes[si] = b
 	}
 	states, bes := w.deco.finish(w.gen, int32(cx), int32(cz)) // 地物まで
+	c.Structures = w.deco.structs.ChunkNBT(int32(cx), int32(cz))
 	for i, v := range states {
 		if v == 0 {
 			continue

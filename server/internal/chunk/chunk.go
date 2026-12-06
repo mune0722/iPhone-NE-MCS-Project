@@ -65,6 +65,8 @@ type Column struct {
 	// BlockEntities はブロックエンティティの保存データ(バニラの block_entities の 1 件。id・x・y・z を含む)。
 	// キーはワールド座標。ブロックエンティティを持つブロックでもデータがなければ入っていない(送るときは空として扱う)。
 	BlockEntities map[[3]int]map[string]any
+	// Structures は保存する structures タグ({starts, References}。バニラの chunk NBT と同じ形)。nil なら空で保存する。
+	Structures map[string]any
 }
 
 // BlockEntityIDs は block_entity_type レジストリ(名前 → 番号)。

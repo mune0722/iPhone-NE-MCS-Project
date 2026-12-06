@@ -126,3 +126,21 @@ func sortedKeys[V any](m map[string]V) []string {
 	sort.Strings(ks)
 	return ks
 }
+
+// ChunkNBT はチャンク (cx, cz) の保存用の structures タグ(starts: このチャンクで始まる開始、References: このチャンクに掛かる開始の
+// チャンク位置の ChunkPos.pack の一覧)。
+func (m *Manager) ChunkNBT(cx, cz int32) map[string]any {
+	starts := map[string]any{}
+	for name, st := range m.StartsAt(cx, cz) {
+		starts["minecraft:"+name] = st.NBT()
+	}
+	refs := map[string]any{}
+	for name, list := range m.Referencing(cx, cz) {
+		l := make([]int64, 0, len(list))
+		for _, st := range list {
+			l = append(l, int64(uint32(st.ChunkX))|int64(uint32(st.ChunkZ))<<32)
+		}
+		refs["minecraft:"+name] = l
+	}
+	return map[string]any{"starts": starts, "References": refs}
+}

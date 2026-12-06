@@ -68,6 +68,10 @@ func FromColumn(c *chunk.Column, biome string) map[string]any {
 		sec["BlockLight"] = append([]byte(nil), s.Block[:]...)
 		sections = append(sections, sec)
 	}
+	structures := map[string]any{"starts": map[string]any{}, "References": map[string]any{}}
+	if c.Structures != nil {
+		structures = c.Structures
+	}
 	return map[string]any{
 		"DataVersion":    int32(DataVersion),
 		"xPos":           int32(c.X),
@@ -82,7 +86,7 @@ func FromColumn(c *chunk.Column, biome string) map[string]any {
 		"block_ticks":    []any{},
 		"fluid_ticks":    []any{},
 		"PostProcessing": []any{},
-		"structures":     map[string]any{"starts": map[string]any{}, "References": map[string]any{}},
+		"structures":     structures,
 	}
 }
 
