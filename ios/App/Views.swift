@@ -80,7 +80,7 @@ struct DashboardView: View {
             }
             ForEach(m.addresses, id: \.self) { ip in
                 HStack {
-                    Text("\(ip):\(m.stats.port)")
+                    Text(verbatim: "\(ip):\(m.stats.port)") // 数値の桁区切り(25,565)を付けない
                         .font(.system(.title3, design: .monospaced).weight(.medium))
                     Spacer()
                     Button {
@@ -272,7 +272,7 @@ struct DashboardView: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(String(format: "%.0f, %.0f, %.0f", p.x, p.y, p.z)).font(.caption).monospacedDigit()
-                        Text("\(p.ping)ms").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        Text(verbatim: "\(p.ping)ms").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
             }
