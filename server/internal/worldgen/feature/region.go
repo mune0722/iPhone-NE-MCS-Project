@@ -334,3 +334,17 @@ func (t HeightmapType) String() string {
 
 // NumHeightmaps は高さ地図の種類の数。
 const NumHeightmaps = int(numHeightmaps)
+
+// Has は(彫りまで終えた)チャンクを持っているか。
+func (w *World) Has(cx, cz int32) bool { return w.chunks[[2]int32{cx, cz}] != nil }
+
+// Provide は外で用意した彫りまで終えたチャンクを入れる(Source.Terrain を呼ばずに済むように)。既にあれば何もしない。
+func (w *World) Provide(cx, cz int32, states []uint16) {
+	k := [2]int32{cx, cz}
+	if w.chunks[k] == nil {
+		w.chunks[k] = NewChunk(cx, cz, states)
+	}
+}
+
+// Drop はもう要らなくなったチャンクを捨てる。
+func (w *World) Drop(cx, cz int32) { delete(w.chunks, [2]int32{cx, cz}) }

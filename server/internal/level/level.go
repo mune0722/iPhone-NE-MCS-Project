@@ -31,6 +31,9 @@ type Level struct {
 
 	spawnOnce      sync.Once
 	spawnX, spawnZ int
+
+	decoOnce sync.Once
+	deco     *decorator
 }
 
 func New(dir string, seed int64) *Level {
@@ -284,12 +287,15 @@ func (l *Level) Height(x, z int) int {
 func (l *Level) generate(cx, cz int) *chunk.Column {
 	w := l.worker()
 	defer l.release(w)
+	l.decoOnce.Do(func() { l.deco = newDecorator(l.Seed) })
+	w.deco = l.deco
 	return w.generate(cx, cz)
 }
 
 // genWorker は 1 つの goroutine 専用の生成器(内部にキャッシュを持つので並行には使わない)。
 type genWorker struct {
-	gen *gen.Generator
+	deco *decorator
+	gen  *gen.Generator
 }
 
 func (l *Level) worker() *genWorker {
@@ -319,8 +325,8 @@ func (w *genWorker) generate(cx, cz int) *chunk.Column {
 		}
 		c.Biomes[si] = b
 	}
-	sf := w.gen.Carve(int32(cx), int32(cz))
-	for i, v := range sf.States {
+	states := w.deco.finish(w.gen, int32(cx), int32(cz)) // 地物まで
+	for i, v := range states {
 		if v == 0 {
 			continue
 		}
