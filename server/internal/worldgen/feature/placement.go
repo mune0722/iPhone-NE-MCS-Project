@@ -95,6 +95,35 @@ func parseModifier(v any) modifier {
 			dz := pz.Sample(r)
 			emit(p.Add(dx, dy, dz))
 		})
+	case "cuboid":
+		// CuboidPlacement: ySize → xzSize → xzSize の順に引き、x・y・z の順に走査(辺・内部は設定で除く)
+		xz, ys := ParseIntProvider(m["xz_size"]), ParseIntProvider(m["y_size"])
+		edges, interior := true, true
+		if v, ok := m["include_edges"].(bool); ok {
+			edges = v
+		}
+		if v, ok := m["include_interior"].(bool); ok {
+			interior = v
+		}
+		return modFunc(func(c *placeCtx, r Random, p Pos, emit func(Pos)) {
+			sy := ys.Sample(r)
+			sx := xz.Sample(r)
+			sz := xz.Sample(r)
+			for a := int32(0); a <= sx; a++ {
+				for b := int32(0); b <= sy; b++ {
+					for cc := int32(0); cc <= sz; cc++ {
+						ea, eb, ec := a == 0 || a == sx, b == 0 || b == sy, cc == 0 || cc == sz
+						if !edges && ((ea && eb) || (ec && eb) || (ea && ec)) {
+							continue
+						}
+						if !interior && !ea && !eb && !ec {
+							continue
+						}
+						emit(Pos{p.X + a, p.Y + b, p.Z + cc})
+					}
+				}
+			}
+		})
 	case "random_chance":
 		chance := float32(asFloat(m["chance"]))
 		return filter(func(c *placeCtx, r Random, p Pos) bool { return r.NextFloat() < chance })
