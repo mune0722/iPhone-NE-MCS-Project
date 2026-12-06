@@ -42,6 +42,7 @@ func New(t *Type, w World, id int32, seed int64) *Mob {
 	}
 	m.UUID[6] = m.UUID[6]&0x0f | 0x40
 	m.UUID[8] = m.UUID[8]&0x3f | 0x80
+	m.defineData()
 	m.initKind()
 	m.SetPos(0, 0, 0)
 	return m

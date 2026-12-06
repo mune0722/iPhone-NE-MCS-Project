@@ -75,6 +75,7 @@ type Server struct {
 	fl         *fluid.Engine          // 水と溶岩の流れ
 	world      *worldState            // 時計・天気・難易度
 	items      map[int32]*entity.Item // 落ちているアイテム
+	mh         mobHost                // 動物
 	lootSeq    *loot.Sequences        // ルートテーブルの乱数列(ワールドのシード由来)
 	flChanged  [][3]int               // 液体の計算でブロックが変わった場所(送信待ち)
 	main       lightnet.Engine        // 光の計算(iOS では Core ML / Neural Engine)

@@ -239,6 +239,7 @@ func (s *Server) step() {
 	s.tickFurnaces()
 	s.tickItems()
 	s.tickOrbs()
+	s.tickMobs()
 	s.lightStep()
 	if s.tick%UnloadEvery == 0 {
 		r := s.cfg.ViewDistance + 2

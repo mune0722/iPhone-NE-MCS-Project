@@ -47,8 +47,10 @@ type Mob struct {
 	FallDistance             float64
 	TickCount                int
 	Removed                  bool
-	NeedsSync                bool // Entity.needsSync(位置を送り直す)
-	SyncVelocity             bool // 速度を送り直す
+	NeedsSync                bool    // Entity.needsSync(位置を送り直す)
+	SyncPosition             bool    // Entity.syncPosition
+	FollowRangeBonus         float64 // RANDOM_SPAWN_BONUS(follow_range の ADD_MULTIPLIED_BASE)
+	SyncVelocity             bool    // 速度を送り直す
 	NoGravity                bool
 	NoAI                     bool
 	WasTouchingWater         bool
@@ -134,6 +136,7 @@ type EntityData struct {
 type DataVal struct {
 	Ser int32
 	V   any
+	Def any // 定義時の既定値(既定値のままの項目は、追跡の開始時に送らない)
 }
 
 // Set は値を入れ、変わったら dirty にする。
@@ -142,12 +145,40 @@ func (d *EntityData) Set(id int, ser int32, v any) {
 		d.Vals = map[int]DataVal{}
 		d.Dirty = map[int]bool{}
 	}
-	if old, ok := d.Vals[id]; ok && old.V == v {
+	if old, ok := d.Vals[id]; ok {
+		if old.V == v {
+			return
+		}
+		d.Vals[id] = DataVal{old.Ser, v, old.Def}
+		d.Dirty[id] = true
 		return
 	}
-	d.Vals[id] = DataVal{ser, v}
+	d.Vals[id] = DataVal{ser, v, nil}
 	d.Dirty[id] = true
 }
+
+// Define は SynchedEntityData.define(既定値を決める。dirty にはしない)。
+func (d *EntityData) Define(id int, ser int32, def any) {
+	if d.Vals == nil {
+		d.Vals = map[int]DataVal{}
+		d.Dirty = map[int]bool{}
+	}
+	d.Vals[id] = DataVal{ser, def, def}
+}
+
+// NonDefault は既定値と違う項目の番号(番号順。getNonDefaultValues)。
+func (d *EntityData) NonDefault() []int {
+	var ids []int
+	for i := 0; i < 64; i++ {
+		if v, ok := d.Vals[i]; ok && v.V != v.Def {
+			ids = append(ids, i)
+		}
+	}
+	return ids
+}
+
+// IsDirty は SynchedEntityData.isDirty。
+func (d *EntityData) IsDirty() bool { return len(d.Dirty) > 0 }
 
 // Get は値(なければ nil)。
 func (d *EntityData) Get(id int) any { return d.Vals[id].V }

@@ -1,0 +1,416 @@
+package server
+
+import (
+	"math"
+	mrand "math/rand/v2"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
+)
+
+var (
+	pMoveEntityPos    = vanilla.Packet("play", "clientbound", "move_entity_pos")
+	pMoveEntityPosRot = vanilla.Packet("play", "clientbound", "move_entity_pos_rot")
+	pMoveEntityRot    = vanilla.Packet("play", "clientbound", "move_entity_rot")
+	pRotateHead       = vanilla.Packet("play", "clientbound", "rotate_head")
+	pPositionSync     = vanilla.Packet("play", "clientbound", "entity_position_sync")
+	pSoundEntity      = vanilla.Packet("play", "clientbound", "sound_entity")
+)
+
+// mobHost は動物(モブ)の置き場。tick ループの中だけで触る。
+type mobHost struct {
+	ents map[int32]*mobEntry
+}
+
+// mobEntry は 1 匹と、その追跡の状態(ServerEntity)。
+type mobEntry struct {
+	m    *mob.Mob
+	seen map[int32]bool // 見えているプレイヤー(実体番号)
+
+	// ServerEntity
+	tickCount     int
+	teleportDelay int
+	wasOnGround   bool
+	baseX, baseY  float64 // positionCodec の基準
+	baseZ         float64
+	lastYRot      int8
+	lastXRot      int8
+	lastHeadRot   int8
+	lastMotion    mob.Vec3
+}
+
+// mobWorld は mob.World を満たす世界(読み込み済みのチャンクだけ見る)。
+type mobWorld struct{ s *Server }
+
+func (w mobWorld) State(x, y, z int) (uint16, bool) {
+	if y < chunk.MinY || y >= chunk.MinY+chunk.Height {
+		return 0, true
+	}
+	c := w.s.level.Peek(x>>4, z>>4)
+	if c == nil {
+		return 0, false
+	}
+	return c.Get(x&15, y, z&15), true
+}
+
+func (w mobWorld) GameTime() int64 { return w.s.tick }
+
+// mobSink は mob.Sink(モブから見たサーバー)。
+type mobSink struct{ s *Server }
+
+func (k mobSink) DamageEvent(m *mob.Mob, src mob.DamageSource) {
+	pk := proto.NewPacket(pDamageEvent)
+	pk.VarInt(m.ID)
+	pk.VarInt(registry.Entries["minecraft:damage_type"][src.Type])
+	if src.Attacker != 0 {
+		pk.VarInt(src.Attacker + 1)
+	} else {
+		pk.VarInt(0)
+	}
+	if src.Direct != 0 {
+		pk.VarInt(src.Direct + 1)
+	} else {
+		pk.VarInt(0)
+	}
+	pk.Bool(src.HasPos)
+	if src.HasPos {
+		pk.F64(src.X)
+		pk.F64(src.Y)
+		pk.F64(src.Z)
+	}
+	k.s.broadcastJoined(pk.Frame())
+}
+
+func (k mobSink) EntityEvent(m *mob.Mob, ev int8) {
+	pk := proto.NewPacket(pEntityEvent)
+	pk.I32(m.ID)
+	pk.I8(ev)
+	k.s.broadcastJoined(pk.Frame())
+}
+
+// Sound は ClientboundSoundEntityPacket(音源は NEUTRAL = 6)。
+func (k mobSink) Sound(m *mob.Mob, name string, volume, pitch float32) {
+	id, ok := vanilla.Registries["minecraft:sound_event"][name]
+	if !ok {
+		return
+	}
+	pk := proto.NewPacket(pSoundEntity)
+	pk.VarInt(id + 1)
+	pk.VarInt(6)
+	pk.VarInt(m.ID)
+	pk.F32(volume)
+	pk.F32(pitch)
+	pk.I64(mrand.Int64())
+	k.s.broadcastJoined(pk.Frame())
+}
+
+func (k mobSink) Died(m *mob.Mob, src mob.DamageSource) { k.s.mobDied(m, src) }
+
+// Summon は /summon:動物を 1 匹出す(Mob.finalizeSpawn まで)。
+func (e cmdEnv) Summon(kind string, x, y, z float64) bool {
+	return e.s.summonMob(kind, x, y, z) != nil
+}
+
+func (s *Server) summonMob(kind string, x, y, z float64) *mob.Mob {
+	t := mob.Types[kind]
+	if t == nil {
+		return nil
+	}
+	return s.addMob(t, x, y, z, 0, 0, true)
+}
+
+// addMob は動物を世界に入れる。finalize なら Mob.finalizeSpawn も行う。
+func (s *Server) addMob(t *mob.Type, x, y, z float64, yaw, pitch float32, finalize bool) *mob.Mob {
+	if s.mh.ents == nil {
+		s.mh.ents = map[int32]*mobEntry{}
+	}
+	id := s.nextEID
+	s.nextEID++
+	m := mob.New(t, mobWorld{s}, id, mrand.Int64())
+	m.S = mobSink{s}
+	m.SetPos(x, y, z)
+	m.SetYawPitch(yaw, pitch)
+	m.YHeadRot, m.YBodyRot = yaw, yaw
+	m.OldX, m.OldY, m.OldZ = x, y, z
+	if finalize {
+		m.FinalizeSpawn(rng.NewLegacy(mrand.Int64()))
+	}
+	e := &mobEntry{m: m, seen: map[int32]bool{}, wasOnGround: m.OnGround}
+	e.baseX, e.baseY, e.baseZ = x, y, z
+	e.lastYRot, e.lastXRot = mob.PackDegrees(m.Yaw), mob.PackDegrees(m.Pitch)
+	e.lastHeadRot = mob.PackDegrees(m.YHeadRot)
+	s.mh.ents[id] = e
+	return m
+}
+
+// mobPlayerRange は ChunkMap.TrackedEntity.updatePlayer の見える範囲(円の半径)。
+func (s *Server) mobRange(m *mob.Mob) float64 {
+	r := m.T.TrackRange * 16
+	return float64(min(r, s.cfg.ViewDistance*16))
+}
+
+// tickMobs は追跡(ServerEntity.sendChanges)のあと、モブを 1 tick 進める(ChunkMap.tick は entity の tick より先)。
+func (s *Server) tickMobs() {
+	if len(s.mh.ents) == 0 {
+		return
+	}
+	for id, e := range s.mh.ents {
+		m := e.m
+		s.updateMobTracking(e)
+		if len(e.seen) > 0 {
+			s.sendMobChanges(e)
+		}
+		if _, loaded := (mobWorld{s}).State(floorI(m.X), 0, floorI(m.Z)); loaded {
+			m.Tick()
+		}
+		if m.Removed {
+			s.removeMob(e)
+			delete(s.mh.ents, id)
+		}
+	}
+}
+
+func floorI(v float64) int { return int(math.Floor(v)) }
+
+// updateMobTracking はプレイヤーごとに見える・見えないを更新する(addPairing / removePairing)。
+func (s *Server) updateMobTracking(e *mobEntry) {
+	m := e.m
+	rng := s.mobRange(m)
+	for pid := range e.seen {
+		if _, ok := s.players[pid]; !ok {
+			delete(e.seen, pid)
+		}
+	}
+	for _, p := range s.players {
+		if !p.joined {
+			continue
+		}
+		dx, dz := p.x-m.X, p.z-m.Z
+		vis := dx*dx+dz*dz <= rng*rng && p.chunks[[2]int{floorI(m.X) >> 4, floorI(m.Z) >> 4}]
+		if vis && !e.seen[p.eid] {
+			e.seen[p.eid] = true
+			s.sendMobPairing(e, p)
+		} else if !vis && e.seen[p.eid] {
+			delete(e.seen, p.eid)
+			pk := proto.NewPacket(proto.PEntityDestroy)
+			pk.VarInt(1)
+			pk.VarInt(m.ID)
+			p.send(pk.Frame())
+		}
+	}
+}
+
+func (s *Server) removeMob(e *mobEntry) {
+	pk := proto.NewPacket(proto.PEntityDestroy)
+	pk.VarInt(1)
+	pk.VarInt(e.m.ID)
+	for pid := range e.seen {
+		if p := s.players[pid]; p != nil {
+			p.send(pk.Frame())
+		}
+	}
+}
+
+// sendMobs は参加した人に、見える範囲のモブを見せる(join のあとで追跡の更新が拾うので、ここでは何もしない)。
+func (s *Server) sendMobs(p *Player) { _ = p }
+
+func (s *Server) sendToSeen(e *mobEntry, b []byte) {
+	for pid := range e.seen {
+		if p := s.players[pid]; p != nil {
+			p.send(b)
+		}
+	}
+}
+
+// sendMobPairing は ServerEntity.sendPairingData:add_entity と、既定値でないエンティティデータ。
+func (s *Server) sendMobPairing(e *mobEntry, p *Player) {
+	m := e.m
+	m.UpdateData()
+	pk := proto.NewPacket(proto.PSpawnEntity)
+	pk.VarInt(m.ID)
+	pk.UUID(m.UUID)
+	pk.VarInt(m.T.ID)
+	pk.F64(m.X)
+	pk.F64(m.Y)
+	pk.F64(m.Z)
+	pk.LpVec3(e.lastMotion.X, e.lastMotion.Y, e.lastMotion.Z)
+	pk.I8(mob.PackDegrees(m.Pitch))
+	pk.I8(mob.PackDegrees(m.Yaw))
+	pk.I8(mob.PackDegrees(m.YHeadRot))
+	pk.VarInt(0)
+	p.send(pk.Frame())
+	if ids := m.Data.NonDefault(); len(ids) > 0 {
+		p.send(mobDataPacket(m, ids))
+	}
+}
+
+// mobDataPacket は set_entity_data(ids の分)。
+func mobDataPacket(m *mob.Mob, ids []int) []byte {
+	pk := proto.NewPacket(pEntityData)
+	pk.VarInt(m.ID)
+	for _, id := range ids {
+		v := m.Data.Vals[id]
+		pk.U8(uint8(id))
+		pk.VarInt(v.Ser)
+		writeDataValue(pk, v)
+	}
+	pk.U8(0xff)
+	return pk.Frame()
+}
+
+// writeDataValue は serializer ごとの値の書き方(EntityDataSerializers)。
+func writeDataValue(pk *proto.W, v mob.DataVal) {
+	switch x := v.V.(type) {
+	case int8:
+		pk.I8(x)
+	case int32:
+		pk.VarInt(x)
+	case float32:
+		pk.F32(x)
+	case bool:
+		pk.Bool(x)
+	default:
+		panic("未対応のエンティティデータの型")
+	}
+}
+
+// sendMobChanges は ServerEntity.sendChanges(バイトコードの流れのとおり)。
+func (s *Server) sendMobChanges(e *mobEntry) {
+	m := e.m
+	m.UpdateData()
+	const period = 3 // UpdateInterval.periodic(updateInterval)
+	if m.SyncPosition {
+		e.tickCount = e.tickCount/period*period + period
+		m.SyncPosition = false
+	}
+	if m.NeedsSync || e.tickCount%period == 0 || m.Data.IsDirty() {
+		yRot, xRot := mob.PackDegrees(m.Yaw), mob.PackDegrees(m.Pitch)
+		rot := absI(int(yRot)-int(e.lastYRot)) >= 1 || absI(int(xRot)-int(e.lastXRot)) >= 1
+		e.teleportDelay++
+		dx, dy, dz := m.X-e.baseX, m.Y-e.baseY, m.Z-e.baseZ
+		posChanged := dx*dx+dy*dy+dz*dz >= 7.62939453125e-6
+		pos := posChanged || e.tickCount%60 == 0
+		pk, hasPos, hasRot := s.mobMovePacket(e, pos, rot, yRot, xRot)
+		// 速度(trackDelta は動物では true)
+		mv := mob.Vec3{X: m.VX, Y: m.VY, Z: m.VZ}
+		d := mv.DistanceSqr(e.lastMotion)
+		if d > 1e-7 || (d > 0 && mv.LengthSqr() == 0) {
+			e.lastMotion = mv
+			s.sendToSeen(e, motionPacket(m.ID, mv))
+		}
+		if pk != nil {
+			s.sendToSeen(e, pk)
+		}
+		s.sendMobData(e)
+		if hasPos {
+			e.baseX, e.baseY, e.baseZ = m.X, m.Y, m.Z
+		}
+		if hasRot {
+			e.lastYRot, e.lastXRot = yRot, xRot
+		}
+		if h := mob.PackDegrees(m.YHeadRot); absI(int(h)-int(e.lastHeadRot)) >= 1 {
+			hp := proto.NewPacket(pRotateHead)
+			hp.VarInt(m.ID)
+			hp.I8(h)
+			s.sendToSeen(e, hp.Frame())
+			e.lastHeadRot = h
+		}
+		m.NeedsSync = false
+	}
+	e.tickCount++
+	if m.SyncVelocity {
+		m.SyncVelocity = false
+		s.sendToSeen(e, motionPacket(m.ID, mob.Vec3{X: m.VX, Y: m.VY, Z: m.VZ}))
+	}
+}
+
+func absI(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func motionPacket(id int32, v mob.Vec3) []byte {
+	pk := proto.NewPacket(pEntityMotion)
+	pk.VarInt(id)
+	pk.LpVec3(v.X, v.Y, v.Z)
+	return pk.Frame()
+}
+
+func (s *Server) sendMobData(e *mobEntry) {
+	if ids := e.m.Data.TakeDirty(); len(ids) > 0 {
+		s.sendToSeen(e, mobDataPacket(e.m, ids))
+	}
+}
+
+func encode4096(v float64) int64 { return int64(math.Floor(v*4096 + 0.5)) } // Math.round
+
+// mobMovePacket は ServerEntity.createMovePacket(位置の経路は直線だけ)。
+func (s *Server) mobMovePacket(e *mobEntry, pos, rot bool, yRot, xRot int8) (b []byte, hasPos, hasRot bool) {
+	m := e.m
+	sync := func() ([]byte, bool, bool) {
+		pk := proto.NewPacket(pPositionSync)
+		pk.VarInt(m.ID)
+		pk.VarInt(0) // PositionPath.Type.LINEAR
+		pk.F64(m.X)
+		pk.F64(m.Y)
+		pk.F64(m.Z)
+		pk.F32(m.Yaw)
+		pk.F32(m.Pitch)
+		pk.Bool(m.OnGround)
+		return pk.Frame(), true, true
+	}
+	if e.teleportDelay > 400 || e.wasOnGround != m.OnGround {
+		e.wasOnGround = m.OnGround
+		e.teleportDelay = 0
+		return sync()
+	}
+	if pos {
+		ax := encode4096(m.X) - encode4096(e.baseX)
+		ay := encode4096(m.Y) - encode4096(e.baseY)
+		az := encode4096(m.Z) - encode4096(e.baseZ)
+		if ax < -32768 || ax > 32767 || ay < -32768 || ay > 32767 || az < -32768 || az > 32767 {
+			return sync()
+		}
+		if rot {
+			pk := proto.NewPacket(pMoveEntityPosRot)
+			pk.VarInt(m.ID)
+			pk.VarInt(vecDeltaProps(m.OnGround))
+			pk.I16(int16(ax))
+			pk.I16(int16(ay))
+			pk.I16(int16(az))
+			pk.I8(yRot)
+			pk.I8(xRot)
+			return pk.Frame(), true, true
+		}
+		pk := proto.NewPacket(pMoveEntityPos)
+		pk.VarInt(m.ID)
+		pk.VarInt(vecDeltaProps(m.OnGround))
+		pk.I16(int16(ax))
+		pk.I16(int16(ay))
+		pk.I16(int16(az))
+		return pk.Frame(), true, false
+	}
+	if rot {
+		pk := proto.NewPacket(pMoveEntityRot)
+		pk.VarInt(m.ID)
+		pk.Bool(m.OnGround)
+		pk.I8(yRot)
+		pk.I8(xRot)
+		return pk.Frame(), false, true
+	}
+	return nil, false, false
+}
+
+// vecDeltaProps は ClientboundMoveEntityPacket の props(onGround | stepCount << 1。直線は 0 歩)。
+func vecDeltaProps(onGround bool) int32 {
+	if onGround {
+		return 1
+	}
+	return 0
+}
