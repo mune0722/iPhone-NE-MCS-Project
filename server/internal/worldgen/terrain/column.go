@@ -15,6 +15,9 @@ const (
 // ビーダイファイア(構造物の地形補正)は入らない(StructureManager.EMPTY)。
 func (g *Generator) BaseHeight(x, z int32, hm Heightmap) int32 {
 	aq := newAquiferBox(g, x, g.minY, z, 1, g.height, 1)
+	// 列を含むセルの角の値を覚えておく(結果は変わらない。速度だけ)。
+	g.comp.BeginVolume(floorDiv(x, 4)*4, g.minY, floorDiv(z, 4)*4, 4, g.height, 4)
+	defer g.comp.EndVolume()
 	for y := g.minY + g.height - 1; y >= g.minY; y-- {
 		d := g.final.Sample(x, y, z)
 		b, ok := aq.computeSubstance(x, y, z, float64(d))
