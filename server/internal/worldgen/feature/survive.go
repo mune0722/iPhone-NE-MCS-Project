@@ -131,7 +131,10 @@ func canSurvive(reg *Region, s uint16, p Pos) bool {
 		return false
 	case "soul_fire":
 		return BlockTag("soul_fire_base_blocks")[below]
-	case "pale_moss_carpet", "moss_carpet":
+	case "moss_carpet":
+		// CarpetBlock.canSurvive: 下が空気でない
+		return !blockstate.States[below].Air
+	case "pale_moss_carpet":
 		if st.Props["bottom"] == "true" {
 			return !blockstate.States[below].Air
 		}
