@@ -94,6 +94,7 @@ type Mob struct {
 	LastHurtByMobTimestamp int
 	NoActionTime           int
 	Persistent             bool // PersistenceRequired
+	Difficulty             int  // Difficulty.getId(0 平和〜3 ハード。標的を追う歩数にだけ効く)
 	AttackAnim             float32
 
 	// Mob

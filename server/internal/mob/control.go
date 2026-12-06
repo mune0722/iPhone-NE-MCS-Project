@@ -1,6 +1,10 @@
 package mob
 
-import "math"
+import (
+	"math"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
+)
 
 // --- MoveControl ---
 
@@ -126,7 +130,15 @@ func max32(a, b float32) float32 {
 }
 
 // collisionTop は VoxelShape.max(Y)。
-func collisionTop(s interface{}) float64 { return 0 }
+func collisionTop(s *blockstate.State) float64 {
+	top := 0.0
+	for i, b := range s.Collision {
+		if i == 0 || b[4] > top {
+			top = b[4]
+		}
+	}
+	return top
+}
 
 func (c *MoveControl) isWalkable(dx, dz float32) bool {
 	m := c.m
