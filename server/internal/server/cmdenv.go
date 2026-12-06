@@ -2,12 +2,15 @@ package server
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/gamerule"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/lang"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
@@ -60,6 +63,16 @@ func (e cmdEnv) Entities() []command.Entity {
 	for _, id := range ids {
 		if o := e.s.orbs[int32(id)]; !o.Removed {
 			out = append(out, cmdOrb{e.s, o})
+		}
+	}
+	ids = ids[:0]
+	for id := range e.s.mh.ents {
+		ids = append(ids, int(id))
+	}
+	sort.Ints(ids)
+	for _, id := range ids {
+		if me := e.s.mh.ents[int32(id)]; me != nil && !me.m.Removed {
+			out = append(out, cmdMob{e.s, me.m})
 		}
 	}
 	return out
@@ -494,6 +507,44 @@ func (c cmdOrb) Kill()                    { c.o.Removed = true }
 func (c cmdOrb) AsPlayer() command.Player { return nil }
 func (c cmdOrb) NBT() map[string]any {
 	return map[string]any{"Pos": []any{c.o.X, c.o.Y, c.o.Z}, "Age": int16(c.o.Age), "Value": int16(c.o.Value), "Count": int32(c.o.Count)}
+}
+
+// --- モブ ---
+
+type cmdMob struct {
+	s *Server
+	m *mob.Mob
+}
+
+func (c cmdMob) ID() int32      { return c.m.ID }
+func (c cmdMob) UUID() [16]byte { return c.m.UUID }
+func (c cmdMob) Type() string   { return c.m.T.Name }
+func (c cmdMob) Name() string {
+	return lang.Format("entity."+strings.Replace(c.m.T.Name, ":", ".", 1), "", nil) // entity.minecraft.pig
+}
+func (c cmdMob) DisplayName() command.Msg {
+	return entityDisplayName(c.Name(), c.m.T.Name, c.m.UUID, "")
+}
+func (c cmdMob) Pos() command.Vec3        { return command.Vec3{X: c.m.X, Y: c.m.Y, Z: c.m.Z} }
+func (c cmdMob) Rot() (float32, float32)  { return c.m.Yaw, c.m.Pitch }
+func (c cmdMob) EyeHeight() float64       { return float64(c.m.Dims[2]) }
+func (c cmdMob) Alive() bool              { return c.m.IsAlive() }
+func (c cmdMob) Size() (float64, float64) { return float64(c.m.Dims[0]), float64(c.m.Dims[1]) }
+func (c cmdMob) TeleportTo(x, y, z float64, yaw, pitch float32) {
+	c.m.SetPos(x, y, z)
+	c.m.SetYawPitch(yaw, pitch)
+}
+func (c cmdMob) Tags() []string          { return c.s.tagList(c.m.UUID) }
+func (c cmdMob) AddTag(t string) bool    { return c.s.addTag(c.m.UUID, t) }
+func (c cmdMob) RemoveTag(t string) bool { return c.s.removeTag(c.m.UUID, t) }
+
+// Kill は LivingEntity.kill(generic_kill で Float.MAX_VALUE のダメージ)。
+func (c cmdMob) Kill() {
+	c.m.Hurt(mob.DamageSource{Type: "minecraft:generic_kill"}, math.MaxFloat32)
+}
+func (c cmdMob) AsPlayer() command.Player { return nil }
+func (c cmdMob) NBT() map[string]any {
+	return map[string]any{"Pos": []any{c.m.X, c.m.Y, c.m.Z}, "Health": c.m.Health}
 }
 
 // --- エンジン(/ne) ---

@@ -3,8 +3,10 @@ package server
 import (
 	"math"
 	mrand "math/rand/v2"
+	"strings"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
@@ -111,9 +113,16 @@ func (k mobSink) Sound(m *mob.Mob, name string, volume, pitch float32) {
 
 func (k mobSink) Died(m *mob.Mob, src mob.DamageSource) { k.s.mobDied(m, src) }
 
-// Summon は /summon:動物を 1 匹出す(Mob.finalizeSpawn まで)。
-func (e cmdEnv) Summon(kind string, x, y, z float64) bool {
-	return e.s.summonMob(kind, x, y, z) != nil
+// Summon は /summon:動物を 1 匹出す(Mob.finalizeSpawn まで)。NBT の指定はまだ使わない。
+func (w cmdWorld) Summon(id string, pos command.Vec3, nbt any) (command.Entity, bool) {
+	if !strings.Contains(id, ":") {
+		id = "minecraft:" + id
+	}
+	m := w.s.summonMob(id, pos.X, pos.Y, pos.Z)
+	if m == nil {
+		return nil, false
+	}
+	return cmdMob{w.s, m}, true
 }
 
 func (s *Server) summonMob(kind string, x, y, z float64) *mob.Mob {
