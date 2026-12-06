@@ -528,7 +528,7 @@ func (cx *ctx) moveBlocks(pos [3]int, dir int, extending, sticky bool) bool {
 		p := rel(toPush[i], d2)
 		s := cx.w.at(toPush[i])
 		remove(p)
-		ms := movingState(dir, sticky)
+		ms := movingState(dir, false) // 押されるブロックは既定の type(normal)。sticky になるのは頭と台だけ
 		cx.setBlock(p, ms, 324, maxRecursion)
 		cx.setMoving(&MovingPiston{Pos: p, Moved: states[i], Dir: dir, Extending: extending})
 		arr = append(arr, s)

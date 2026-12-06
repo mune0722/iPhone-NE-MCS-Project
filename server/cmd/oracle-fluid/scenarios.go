@@ -241,8 +241,62 @@ func scenarios() []scenario {
 			g.set(0, 0, 8, "lava")
 			g.set(0, 0, 0, "water")
 		}, longSteps},
+		// --- レッドストーン(総監督の検証用) ---
+		{"rs_piston_push", func(g *gen) {
+			g.set(0, 0, 0, "piston[facing=east]")
+			g.set(1, 0, 0, "stone")
+			g.set(2, 0, 0, "dirt")
+			g.set(-1, 0, 0, "redstone_block")
+		}, rsSteps},
+		{"rs_sticky_retract", func(g *gen) {
+			g.set(0, 0, 0, "sticky_piston[facing=east]")
+			g.set(1, 0, 0, "stone")
+			g.set(-1, 0, 0, "redstone_block")
+			g.set(-1, 0, 2, "stone")
+		}, rsSteps},
+		{"rs_piston_slime", func(g *gen) {
+			g.set(0, 0, 0, "sticky_piston[facing=up]")
+			g.fill(-1, 1, -1, 1, 1, 1, "slime_block")
+			g.set(0, 2, 0, "stone")
+			g.set(1, 2, 0, "oak_planks")
+			g.set(0, 0, 1, "lever[face=floor,facing=north,powered=true]")
+		}, rsSteps},
+		{"rs_torch_clock", func(g *gen) {
+			g.set(0, 0, 0, "stone")
+			g.set(1, 0, 0, "redstone_wall_torch[facing=east]")
+			g.set(2, 0, 0, "redstone_wire")
+			g.set(2, 0, 1, "repeater[facing=north,delay=1]")
+			g.set(1, 0, 1, "redstone_wire")
+			g.set(0, 0, 1, "redstone_wire")
+			g.set(-1, 0, 0, "redstone_lamp")
+		}, rsSteps},
+		{"rs_repeater_line", func(g *gen) {
+			g.set(-1, 0, 0, "lever[face=floor,facing=east,powered=true]")
+			g.set(0, 0, 0, "repeater[facing=west,delay=4]")
+			g.set(1, 0, 0, "redstone_wire")
+			g.set(2, 0, 0, "repeater[facing=west,delay=2]")
+			g.set(3, 0, 0, "redstone_lamp")
+			g.set(4, 0, 0, "piston[facing=east]")
+			g.set(5, 0, 0, "stone")
+		}, rsSteps},
+		{"rs_comparator", func(g *gen) {
+			g.set(-1, 0, 0, "redstone_block")
+			g.set(0, 0, 0, "comparator[facing=west,mode=subtract]")
+			g.set(0, 0, 1, "redstone_wire")
+			g.set(1, 0, 1, "redstone_torch")
+			g.set(1, 0, 0, "redstone_wire")
+			g.set(2, 0, 0, "redstone_lamp")
+		}, rsSteps},
+		{"rs_observer", func(g *gen) {
+			g.set(0, 0, 0, "observer[facing=east]")
+			g.set(-1, 0, 0, "redstone_lamp")
+			g.set(1, 0, 0, "stone")
+			g.set(1, 0, 0, "dirt")
+		}, rsSteps},
 	}
 }
+
+var rsSteps = []int{1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40}
 
 // fuzzScenario は、ランダムな地形と水源・溶岩源を置く。同じ seed なら同じ配置。
 func fuzzScenario(seed int64) scenario {
