@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/lang"
 	"strings"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
@@ -36,14 +37,15 @@ func plain(m any) string {
 			b.WriteString(t)
 		}
 		if k, ok := v["translate"].(string); ok {
-			b.WriteString(k)
-			if args, ok := v["with"].([]any); ok && len(args) > 0 {
-				parts := make([]string, len(args))
+			var parts []string
+			if args, ok := v["with"].([]any); ok {
+				parts = make([]string, len(args))
 				for i, a := range args {
 					parts[i] = plain(a)
 				}
-				b.WriteString("(" + strings.Join(parts, ", ") + ")")
 			}
+			fb, _ := v["fallback"].(string)
+			b.WriteString(lang.Format(k, fb, parts)) // バニラのコンソールと同じく en_us の文言で
 		}
 		if ex, ok := v["extra"].([]any); ok {
 			for _, e := range ex {
