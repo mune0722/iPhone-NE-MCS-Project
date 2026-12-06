@@ -35,6 +35,9 @@ type World interface {
 	SetBlockState(x, y, z int, state int32) bool
 	// BreakBlock はブロックを壊す(ドロップあり)。
 	BreakBlock(x, y, z int, drop bool) bool
+	// ForceChunk は ServerLevel.setChunkForced(変わったなら true)。ForcedChunks は ChunkPos.pack の昇順。
+	ForceChunk(dim string, cx, cz int, forced bool) bool
+	ForcedChunks(dim string) []int64
 	// Border はワールドボーダー。
 	Border() Border
 }

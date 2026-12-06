@@ -93,13 +93,14 @@ type Server struct {
 	engineName string
 	lastLight  level.LightStats
 	ops        []opEntry
-	border     *border               // ワールドボーダー
-	rules      *gamerule.Rules       // ゲームルール
-	sb         *command.Scoreboard   // スコアボード
-	access     *access               // BAN 一覧とホワイトリスト
-	tags       map[[16]byte][]string // エンティティのタグ(/tag)
-	noSave     bool                  // /save-off
-	spawn      *worldSpawn           // /setworldspawn で決めたスポーン地点
+	forced     map[string]map[int64]bool // 強制読み込みチャンク(次元 → ChunkPos.pack)
+	border     *border                   // ワールドボーダー
+	rules      *gamerule.Rules           // ゲームルール
+	sb         *command.Scoreboard       // スコアボード
+	access     *access                   // BAN 一覧とホワイトリスト
+	tags       map[[16]byte][]string     // エンティティのタグ(/tag)
+	noSave     bool                      // /save-off
+	spawn      *worldSpawn               // /setworldspawn で決めたスポーン地点
 }
 
 // worldSpawn は /setworldspawn のスポーン地点。
@@ -150,6 +151,8 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.loadScoreboard()
 	s.loadSpawn()
 	s.border = newBorder()
+	s.forced = map[string]map[int64]bool{}
+	s.loadForced()
 	s.loadBorder()
 	s.lootSeq = loot.NewSequences(cfg.Seed)
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }

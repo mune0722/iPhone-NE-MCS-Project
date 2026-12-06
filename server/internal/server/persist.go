@@ -193,4 +193,5 @@ func (s *Server) saveWorldExtras() {
 	s.saveScoreboard()
 	s.saveSpawn()
 	s.saveBorder()
+	s.saveForced()
 }

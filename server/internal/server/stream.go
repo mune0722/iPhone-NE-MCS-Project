@@ -245,6 +245,9 @@ func (s *Server) step() {
 	if s.tick%UnloadEvery == 0 {
 		r := s.cfg.ViewDistance + 2
 		if err := s.level.Unload(func(cx, cz int) bool {
+			if s.forced["minecraft:overworld"][packChunk(cx, cz)] {
+				return true
+			}
 			for _, p := range s.players {
 				if dx, dz := cx-p.centerX, cz-p.centerZ; dx >= -r && dx <= r && dz >= -r && dz <= r {
 					return true

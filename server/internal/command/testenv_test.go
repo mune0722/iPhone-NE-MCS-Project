@@ -215,3 +215,6 @@ func (b *testBorder) SetWarningBlocks(n int)          { b.wb = n }
 var tb = &testBorder{size: 5.9999968e7, dmg: 0.2, buf: 5, wt: 300, wb: 5}
 
 func (w *testWorld) Border() Border { return tb }
+
+func (w *testWorld) ForceChunk(string, int, int, bool) bool { return false }
+func (w *testWorld) ForcedChunks(string) []int64            { return nil }

@@ -2,6 +2,7 @@ package server
 
 import (
 	"math"
+	"sort"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
@@ -219,5 +220,73 @@ func (s *Server) saveBorder() {
 		"lerp_time": b.lerpTime(now), "damage_per_block": b.damage, "safe_zone": b.buffer,
 		"warning_blocks": b.warnBlocks, "warning_time": b.warnTime}); err != nil {
 		s.Logs.Err("ワールドボーダーの保存に失敗: %v", err)
+	}
+}
+
+// --- 強制読み込みチャンク(/forceload) ---
+
+func packChunk(cx, cz int) int64 { return int64(uint32(int32(cx))) | int64(int32(cz))<<32 }
+
+func (c cmdWorld) ForceChunk(dim string, cx, cz int, forced bool) bool {
+	m := c.s.forced[dim]
+	k := packChunk(cx, cz)
+	if m[k] == forced {
+		return false
+	}
+	if forced {
+		if m == nil {
+			m = map[int64]bool{}
+			c.s.forced[dim] = m
+		}
+		m[k] = true
+		if dim == "minecraft:overworld" {
+			c.s.level.Request(cx, cz)
+		}
+	} else {
+		delete(m, k)
+	}
+	return true
+}
+
+func (c cmdWorld) ForcedChunks(dim string) []int64 {
+	var out []int64
+	for k := range c.s.forced[dim] {
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
+// 保存先は data/minecraft/ne_forced_chunks.dat(バニラの chunks.dat とは別の独自の形)。
+func (s *Server) loadForced() {
+	if s.cfg.WorldDir == "" {
+		return
+	}
+	d := readDat(dataPath(s.cfg.WorldDir, "ne_forced_chunks"))
+	for dim, v := range d {
+		if l, ok := v.([]int64); ok {
+			m := map[int64]bool{}
+			for _, k := range l {
+				m[k] = true
+			}
+			s.forced[dim] = m
+		}
+	}
+}
+
+func (s *Server) saveForced() {
+	if s.cfg.WorldDir == "" {
+		return
+	}
+	d := map[string]any{}
+	for dim, m := range s.forced {
+		l := make([]int64, 0, len(m))
+		for k := range m {
+			l = append(l, k)
+		}
+		d[dim] = l
+	}
+	if err := writeDat(dataPath(s.cfg.WorldDir, "ne_forced_chunks"), d); err != nil {
+		s.Logs.Err("強制読み込みチャンクの保存に失敗: %v", err)
 	}
 }
