@@ -42,6 +42,10 @@ type menu struct {
 	stateID int32
 	conts   []*container // チェストなど(2 つ続きなら 2 つ、上半分が先)
 
+	fsent   [3]stack // かまどの画面: 最後に送った中身
+	fdata   [4]int32 // 同、ContainerData
+	fdataOK bool
+
 	qcStatus, qcType int
 	qcSlots          []int
 }
@@ -135,6 +139,9 @@ func (p *Player) mayPlace(i int, st stack) bool {
 			return item.EquipSlot(st.id) == want
 		}
 	}
+	if p.furnaceMenu() != nil && i < 3 {
+		return furnaceMayPlace(i, st)
+	}
 	return true
 }
 
@@ -145,10 +152,13 @@ func (p *Player) slotMax(i int, st stack) int32 {
 			return 1
 		}
 	}
+	if i == furnaceSlotFuel && st.id == idBucket && p.furnaceMenu() != nil { // FurnaceFuelSlot.getMaxStackSize
+		return 1
+	}
 	return min(m, 99)
 }
 
-func (p *Player) allowModification(i int) bool { return !p.isResult(i) }
+func (p *Player) allowModification(i int) bool { return !p.isResult(i) && !p.isFurnaceResult(i) }
 
 // --- クラフトの結果 ---
 
@@ -264,6 +274,9 @@ func (p *Player) tryRemove(i int, n, decrement int32) (stack, bool) {
 	if cur.n == 0 {
 		*cur = stack{}
 	}
+	if p.isFurnaceResult(i) {
+		p.takeFurnaceResult()
+	}
 	return out, true
 }
 
@@ -326,7 +339,9 @@ func (p *Player) quickMove(i int) stack {
 	st := *src
 	orig := st
 	ok := true
-	if m := p.cur(); len(m.conts) > 0 {
+	if p.furnaceMenu() != nil {
+		ok = p.furnaceQuickMove(&st, i)
+	} else if m := p.cur(); len(m.conts) > 0 {
 		// ChestMenu.quickMoveStack
 		n := m.csize()
 		if i < n {
@@ -381,6 +396,9 @@ func (p *Player) quickMove(i int) stack {
 			p.s.dropFromPlayer(p, st, false)
 		}
 		return orig
+	}
+	if p.isFurnaceResult(i) {
+		p.takeFurnaceResult() // onQuickCraft → checkTakeAchievements
 	}
 	*src = st
 	if st.n == orig.n {
@@ -547,7 +565,11 @@ func (p *Player) doClick(slot int, button int, kind int) {
 		}
 		switch {
 		case other.empty():
-			if p.isResult(slot) {
+			if p.isFurnaceResult(slot) {
+				*hb = cur
+				*p.slotRef(slot) = stack{}
+				p.takeFurnaceResult()
+			} else if p.isResult(slot) {
 				*hb = cur
 				*p.slotRef(slot) = stack{}
 				p.onTakeResult()
@@ -678,7 +700,15 @@ func (p *Player) handleClick(containerID int32, slot, button, kind int) {
 		p.sendMenu()
 		return
 	}
+	f := p.furnaceMenu()
+	var old0 stack
+	if f != nil {
+		old0 = f.items()[furnaceSlotInput]
+	}
 	p.doClick(slot, button, kind)
+	if f != nil && f.items()[furnaceSlotInput] != old0 {
+		f.itemChanged(furnaceSlotInput, old0) // 材料が変わったら焼き時間をやり直す(setItem)
+	}
 	if len(m.conts) > 0 {
 		p.s.containerChanged(p)
 	} else {
@@ -701,6 +731,10 @@ func (p *Player) sendMenu() {
 	}
 	writeSlot(pk, p.carried.id, p.carried.n)
 	p.send(pk.Frame())
+	if f := p.furnaceMenu(); f != nil {
+		copy(m.fsent[:], f.items())
+		p.sendFurnaceData()
+	}
 }
 
 var nextContainer int32

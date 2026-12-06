@@ -180,6 +180,17 @@ func (l *Level) Set(x, y, z int, v uint16) *chunk.Column {
 	return c
 }
 
+// Columns はメモリにあるチャンクの一覧(その時点の写し)。
+func (l *Level) Columns() []*chunk.Column {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := make([]*chunk.Column, 0, len(l.cols))
+	for _, c := range l.cols {
+		out = append(out, c)
+	}
+	return out
+}
+
 // Count はメモリにあるチャンクの数。
 func (l *Level) Count() int {
 	l.mu.Lock()

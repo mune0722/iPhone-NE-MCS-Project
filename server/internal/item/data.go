@@ -24,6 +24,8 @@ type info struct {
 	Food []any   `json:"food"` // [nutrition, saturation, can_always_eat]
 	Use  float64 `json:"use"`  // consume_seconds(consumable がなければ 0)
 	Rem  string  `json:"rem"`  // use_remainder
+	// Fuel は minecraft:cooking_fuel をブロック(かまど・燻製器・溶鉱炉)ごとに解決した [燃焼時間, 速度倍率]。
+	Fuel map[string][2]float64 `json:"fuel"`
 }
 
 // Food は minecraft:food(なければ ok=false)。
@@ -98,11 +100,15 @@ func init() {
 		tagIDs[t] = m
 	}
 	for _, raw := range d.Recipes {
+		if parseCooking(raw) {
+			continue
+		}
 		if rc := parseRecipe(raw); rc != nil {
 			Recipes = append(Recipes, rc)
 		}
 	}
 	sort.SliceStable(Recipes, func(i, j int) bool { return Recipes[i].ID < Recipes[j].ID })
+	sortCooking()
 }
 
 // ID はアイテム名の番号(なければ 0 = 空気)。

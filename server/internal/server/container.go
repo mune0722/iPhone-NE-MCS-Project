@@ -28,7 +28,8 @@ type container struct {
 	kind    string // ブロックエンティティの種類
 	items   []stack
 	viewers map[*Player]bool
-	opened  int // 前に知らせた人数
+	opened  int      // 前に知らせた人数
+	f       *furnace // かまど・燻製器・溶鉱炉なら、その状態(items は共有)
 }
 
 func (s *Server) beData(x, y, z int) map[string]any {
@@ -40,6 +41,9 @@ func (s *Server) openContainer(x, y, z int, size int) *container {
 	k := [3]int{x, y, z}
 	if c := s.containers[k]; c != nil {
 		return c
+	}
+	if f := s.furnaceAt(x, y, z); f != nil {
+		return f.c
 	}
 	c := &container{pos: k, kind: blockstate.BlockEntityType(s.level.Get(x, y, z)), items: make([]stack, size), viewers: map[*Player]bool{}}
 	if d := s.beData(x, y, z); d != nil {
@@ -77,6 +81,9 @@ func (s *Server) saveContainer(c *container) {
 		delete(d, "Items")
 	} else {
 		d["Items"] = list
+	}
+	if c.f != nil {
+		c.f.writeNBT(d)
 	}
 	col.SetBlockEntity(x, y, z, d)
 }
@@ -217,10 +224,14 @@ func (s *Server) containerChanged(p *Player) {
 func (s *Server) closeContainers(p *Player, m *menu) {
 	for _, c := range m.conts {
 		delete(c.viewers, p)
-		s.chestOpenCount(c)
+		if c.f == nil {
+			s.chestOpenCount(c)
+		}
 		if len(c.viewers) == 0 {
 			s.saveContainer(c)
-			delete(s.containers, c.pos)
+			if c.f == nil { // かまどは開いていなくても動くので残す
+				delete(s.containers, c.pos)
+			}
 		}
 	}
 }
@@ -283,7 +294,9 @@ func floorF(v float64) float64 {
 
 // removeBlockEntity はブロックが消えたときに呼ぶ(コンテナなら中身をばらまく)。
 func (s *Server) removeBlockEntity(x, y, z int, drop bool) {
-	if drop {
+	if f := s.furnaceAt(x, y, z); f != nil {
+		s.breakFurnace(f, drop)
+	} else if drop {
 		s.dropContainer(x, y, z)
 	} else {
 		delete(s.containers, [3]int{x, y, z})

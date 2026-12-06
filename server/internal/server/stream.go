@@ -227,6 +227,7 @@ func (s *Server) step() {
 	s.fl.Tick()
 	s.flushFluid()
 	s.tickWorld()
+	s.tickFurnaces()
 	s.tickItems()
 	s.tickOrbs()
 	s.lightStep()
@@ -422,6 +423,10 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 		switch stateName(cur0) {
 		case "crafting_table":
 			p.openCraftingTable()
+			return
+		}
+		if _, ok := furnaceKinds[blockstate.BlockEntityType(cur0)]; ok {
+			s.openFurnace(p, x, y, z)
 			return
 		}
 		if blockstate.BlockEntityType(cur0) == "minecraft:chest" || blockstate.BlockEntityType(cur0) == "minecraft:trapped_chest" {

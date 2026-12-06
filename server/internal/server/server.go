@@ -55,7 +55,8 @@ type Config struct {
 
 type Server struct {
 	cfg        Config
-	containers map[[3]int]*container // 開いているチェストなど
+	containers map[[3]int]*container // 開いているチェストなど(かまどは動いている間ずっと)
+	furnaces   map[[3]int]*furnace   // メモリにあるチャンクのかまど・燻製器・溶鉱炉
 	orbs       map[int32]*entity.Orb // 経験値オーブ
 	Logs       *LogBuf
 
@@ -120,6 +121,7 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.fl = fluid.New(fluidWorld{s.level})
 	s.items = map[int32]*entity.Item{}
 	s.containers = map[[3]int]*container{}
+	s.furnaces = map[[3]int]*furnace{}
 	s.orbs = map[int32]*entity.Orb{}
 	s.world = newWorldState()
 	s.world.load(cfg.WorldDir)
