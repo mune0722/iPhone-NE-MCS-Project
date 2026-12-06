@@ -429,6 +429,39 @@ func (cx *ctx) classState(name string, s uint16) (uint16, bool, bool) {
 			return with(t, dirNames[d], "true"), true, true
 		}
 		return 0, false, true
+	case isA(name, "ChestBlock"):
+		// ChestBlock.getStateForPlacement
+		partner := func(d int) int {
+			n := cx.w.at(rel(cx.pos, d))
+			if sameBlock(n, s) && prop(n, "type") == "single" {
+				return dirOf(prop(n, "facing"))
+			}
+			return -1
+		}
+		f := Opposite(cx.hdir)
+		typ := "single"
+		sneak := cx.c.Sneak
+		face := cx.c.Face
+		if isHorizontal(face) && sneak {
+			d := partner(Opposite(face))
+			if d >= 0 && axisOf(d) != axisOf(face) {
+				f = d
+				if counterClockwise(d) == Opposite(face) {
+					typ = "right"
+				} else {
+					typ = "left"
+				}
+			}
+		}
+		if typ == "single" && !sneak {
+			if f == partner(clockwise(f)) {
+				typ = "left"
+			} else if f == partner(counterClockwise(f)) {
+				typ = "right"
+			}
+		}
+		t := with(withDir(s, "facing", f), "type", typ)
+		return with(t, "waterlogged", boolStr(isWaterSource(old))), true, true
 	case isA(name, "LanternBlock"):
 		for _, d := range cx.looks {
 			if d != Up && d != Down {

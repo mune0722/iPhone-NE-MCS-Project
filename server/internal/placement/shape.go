@@ -64,16 +64,6 @@ func (cx *ctx) connectedState(s uint16, pos [3]int) uint16 {
 	return s
 }
 
-// boxesOverlap は、ブロック内の箱の集まり a と、箱 t(ブロック内の座標)が重なるか。
-func boxesOverlap(boxes [][6]float64, t [6]float64) bool {
-	for _, b := range boxes {
-		if b[0] < t[3] && b[3] > t[0] && b[1] < t[4] && b[4] > t[1] && b[2] < t[5] && b[5] > t[2] {
-			return true
-		}
-	}
-	return false
-}
-
 // covers は、箱 t が boxes の合わせたものにすっかり含まれるか(格子で調べる)。
 func covers(boxes [][6]float64, t [6]float64) bool {
 	for i := 0; i < 3; i++ {
@@ -98,6 +88,44 @@ func covers(boxes [][6]float64, t [6]float64) bool {
 	return true
 }
 
+// coversFaceDown は、上のブロックの当たり判定 boxes の下面の断面(VoxelShape.getFaceShape(DOWN):y=0 をまたぐ箱の x・z の広がりを高さいっぱいに伸ばしたもの)が、
+// 箱 t(WallBlock.isCovered の相手)をすっかり含むか。箱は 1/16 刻みなので、1/64 刻みの中心点で正確に調べられる。
+func coversFaceDown(boxes [][6]float64, t [6]float64) bool {
+	var face [][6]float64
+	for _, b := range boxes {
+		if b[1] <= 1e-7 && b[4] > 1e-7 {
+			face = append(face, b)
+		}
+	}
+	if len(face) == 0 {
+		return false
+	}
+	const n = 64
+	for i := 0; i < n; i++ {
+		x := (float64(i) + 0.5) / n
+		if x <= t[0] || x >= t[3] {
+			continue
+		}
+		for k := 0; k < n; k++ {
+			z := (float64(k) + 0.5) / n
+			if z <= t[2] || z >= t[5] {
+				continue
+			}
+			in := false
+			for _, b := range face {
+				if x > b[0] && x < b[3] && z > b[2] && z < b[5] {
+					in = true
+					break
+				}
+			}
+			if !in {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 var wallTest = map[int][6]float64{
 	North: {0.4375, 0, 0, 0.5625, 1, 0.5625},
 	South: {0.4375, 0, 0.4375, 0.5625, 1, 1},
@@ -114,7 +142,7 @@ func (cx *ctx) wallState(s uint16, pos [3]int) uint16 {
 		n := cx.w.at(rel(pos, d))
 		if !wallConnects(n, d) {
 			side[d] = "none"
-		} else if boxesOverlap(col, wallTest[d]) {
+		} else if coversFaceDown(col, wallTest[d]) {
 			side[d] = "tall"
 		} else {
 			side[d] = "low"
@@ -133,7 +161,7 @@ func (cx *ctx) wallState(s uint16, pos [3]int) uint16 {
 		} else if (n == "tall" && so == "tall") || (we == "tall" && e == "tall") {
 			up = false
 		} else {
-			up = tag("wall_post_override", bname(above)) || covers(col, postTest)
+			up = tag("wall_post_override", bname(above)) || coversFaceDown(col, postTest)
 		}
 	}
 	return with(s, "up", boolStr(up))

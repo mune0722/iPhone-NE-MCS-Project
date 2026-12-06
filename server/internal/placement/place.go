@@ -35,15 +35,16 @@ func (cx *ctx) canBeReplaced(s uint16) bool {
 			return f == Up || (upper && isHorizontal(f))
 		}
 		return f == Down || (!upper && isHorizontal(f))
-	case name == "snow" && same:
+	case name == "snow":
+		// SnowLayerBlock.canBeReplaced:同じアイテムで 8 未満なら、クリックした面が上のときだけ(隣に置くときは常に)。それ以外は 1 層のときだけ
 		n := atoi(prop(s, "layers"))
-		if n >= 8 {
-			return false
+		if same && n < 8 {
+			if cx.replaceClicked {
+				return cx.c.Face == Up
+			}
+			return true
 		}
-		if cx.replaceClicked {
-			return cx.c.Face == Up
-		}
-		return true
+		return n == 1
 	case strings.HasSuffix(name, "candle") && same:
 		return !cx.c.Sneak && atoi(prop(s, "candles")) < 4
 	case name == "sea_pickle" && same:

@@ -34,8 +34,8 @@ func (g *gen) fill(x1, y1, z1, x2, y2, z2 int, block string) {
 const (
 	halfX  = 20
 	halfZ  = 20
-	minRel = -1  // 原点より下 1 段(床)
-	maxRel = 24  // 上
+	minRel = -1 // 原点より下 1 段(床)
+	maxRel = 24 // 上
 )
 
 // 共通の準備:床を石にして、上を空気にする。

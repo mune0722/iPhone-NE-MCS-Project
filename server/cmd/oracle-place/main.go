@@ -301,11 +301,15 @@ func compare(cases []Case, rec map[string]Result, show int) {
 					got["tick"] = fmt.Sprint(len(res.BlockTicks), "/", len(res.FluidTicks))
 				}
 			} else {
-				chs = placement.Place(w, placement.Click{
+				res := placement.PlaceResult(w, placement.Click{
 					Item: c.Item, X: c.Click[0], Y: c.Click[1], Z: c.Click[2], Face: c.Face,
 					CX: c.Cursor[0], CY: c.Cursor[1], CZ: c.Cursor[2], Yaw: c.Yaw, Pitch: c.Pitch, Sneak: c.Sneak,
 					PX: 0.5, PY: -1, PZ: 4.5, NoGameMaster: true,
 				})
+				chs = res.Changes
+				if len(res.BlockTicks) > 0 || len(res.FluidTicks) > 0 {
+					got["tick"] = fmt.Sprint(len(res.BlockTicks), "/", len(res.FluidTicks))
+				}
 			}
 			for _, ch := range chs {
 				k := rel(ch.X, ch.Y, ch.Z)
@@ -320,6 +324,15 @@ func compare(cases []Case, rec map[string]Result, show int) {
 			}
 		}()
 		ticked := false
+		for _, b := range c.Setup {
+			if sid, _ := blockstate.Parse(b.State); strings.Contains(blockstate.Format(sid), "waterlogged=true") {
+				ticked = true
+			}
+			// setblock で置いた水・溶岩は LiquidBlock.onPlace でティックが予約され、置いたあとにも流れ出す
+			if strings.HasPrefix(b.State, "minecraft:water") || strings.HasPrefix(b.State, "minecraft:lava") || strings.Contains(b.State, "waterlogged=true") {
+				ticked = true
+			}
+		}
 		if _, ok := got["tick"]; ok {
 			delete(got, "tick")
 			ticked = true
@@ -420,8 +433,12 @@ func compare(cases []Case, rec map[string]Result, show int) {
 	sort.SliceStable(bads, func(i, j int) bool { return bads[i].c.Item < bads[j].c.Item })
 	shown := map[string]int{}
 	cnt := 0
+	per := 3
+	if v, err := strconv.Atoi(os.Getenv("PER_ITEM")); err == nil {
+		per = v // 1アイテムあたりの表示件数(既定3)
+	}
 	for _, b := range bads {
-		if shown[b.c.Item] >= 3 || cnt >= show {
+		if shown[b.c.Item] >= per || cnt >= show {
 			continue
 		}
 		shown[b.c.Item]++
