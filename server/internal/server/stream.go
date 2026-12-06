@@ -446,6 +446,10 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 			s.openFurnace(p, x, y, z)
 			return
 		}
+		if s.fl.Use(x, y, z, placement.HFacing(p.yaw)) { // レバー・ボタン・ドア・トラップドア・フェンスゲート
+			s.flushFluid()
+			return
+		}
 		if blockstate.BlockEntityType(cur0) == "minecraft:chest" || blockstate.BlockEntityType(cur0) == "minecraft:trapped_chest" {
 			s.openChest(p, x, y, z)
 			return

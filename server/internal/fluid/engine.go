@@ -212,6 +212,16 @@ func (v view) ArrowOnButton(x, y, z int) bool {
 // View は placement に渡すワールド(予約済みのブロックティックも教える)。
 func (e *Engine) View() placement.World { return view{e} }
 
+// Use は pos のブロックを(アイテムなしで)使う。使えるブロックなら true で、結果を反映する。
+func (e *Engine) Use(x, y, z, playerDir int) bool {
+	o := e.ops()
+	if !o.Use([3]int{x, y, z}, playerDir) {
+		return false
+	}
+	e.apply(o.Result())
+	return true
+}
+
 func (e *Engine) ops() *placement.Ops { return placement.NewOps(view{e}, &e.Level) }
 
 // apply は Ops の結果をワールドに書き、予約を列に積む。
