@@ -92,8 +92,33 @@ type clampedNormalInt struct {
 func (c clampedNormalInt) Sample(r Random) int32 {
 	// ClampedNormalInt.sample(random, mean, deviation, min, max) = Mth.clamp((int)Mth.normal(random, mean, deviation), min, max)
 	// Mth.normal(random, mean, deviation) = mean + (float)random.nextGaussian() * deviation
-	v := c.mean + float32(r.NextGaussian())*c.dev
-	return min(max(int32(v), c.lo), c.hi)
+	v := c.mean + float32(float32(r.NextGaussian())*c.dev)
+	lo, hi := float32(c.lo), float32(c.hi)
+	if v < lo {
+		v = lo
+	} else if v > hi {
+		v = hi
+	}
+	return int32(v)
+}
+
+type trapezoidInt struct{ lo, hi, plateau int32 }
+
+func (t trapezoidInt) Sample(r Random) int32 {
+	if t.plateau == 0 && t.hi == -t.lo {
+		a := r.NextIntN(t.hi + 1)
+		b := r.NextIntN(t.hi + 1)
+		return a - b
+	}
+	span := t.hi - t.lo
+	if t.plateau == span {
+		return randomBetweenInclusive(r, t.lo, t.hi)
+	}
+	k := (span - t.plateau) / 2
+	m := span - k
+	a := randomBetweenInclusive(r, 0, m)
+	b := randomBetweenInclusive(r, 0, k)
+	return t.lo + a + b
 }
 
 type weightedInt struct {
@@ -130,6 +155,8 @@ func ParseIntProvider(v any) IntProvider {
 		return clampedInt{ParseIntProvider(m["source"]), asInt(m["min_inclusive"]), asInt(m["max_inclusive"])}
 	case "clamped_normal":
 		return clampedNormalInt{float32(asFloat(m["mean"])), float32(asFloat(m["deviation"])), asInt(m["min_inclusive"]), asInt(m["max_inclusive"])}
+	case "trapezoid":
+		return trapezoidInt{asInt(m["min"]), asInt(m["max"]), asInt(m["plateau"])}
 	case "weighted_list":
 		w := weightedInt{}
 		for _, e := range asList(m["distribution"]) {
@@ -163,7 +190,7 @@ func (u uniformFloat) Sample(r Random) float32 { return float32(r.NextFloat()*(u
 type clampedNormalFloat struct{ mean, dev, lo, hi float32 }
 
 func (c clampedNormalFloat) Sample(r Random) float32 {
-	v := c.mean + float32(r.NextGaussian())*c.dev
+	v := c.mean + float32(float32(r.NextGaussian())*c.dev)
 	return min(max(v, c.lo), c.hi)
 }
 

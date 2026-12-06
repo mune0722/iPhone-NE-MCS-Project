@@ -3,9 +3,12 @@ package feature
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"sync"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/data"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/surface"
 )
 
 // Feature は net.minecraft.world.level.levelgen.feature.Feature(設定を持った地物)。
@@ -85,12 +88,118 @@ func parseModifier(v any) modifier {
 			}
 		})
 	case "offset":
-		xz, yy := ParseIntProvider(m["xz_spread"]), ParseIntProvider(m["y_spread"])
+		px, py, pz := ParseIntProvider(m["x"]), ParseIntProvider(m["y"]), ParseIntProvider(m["z"])
 		return modFunc(func(c *placeCtx, r Random, p Pos, emit func(Pos)) {
-			dx := xz.Sample(r)
-			dy := yy.Sample(r)
-			dz := xz.Sample(r)
+			dx := px.Sample(r)
+			dy := py.Sample(r)
+			dz := pz.Sample(r)
 			emit(p.Add(dx, dy, dz))
+		})
+	case "random_chance":
+		chance := float32(asFloat(m["chance"]))
+		return filter(func(c *placeCtx, r Random, p Pos) bool { return r.NextFloat() < chance })
+	case "noise_threshold_count":
+		level := asFloat(m["noise_level"])
+		below, above := asInt(m["below_noise"]), asInt(m["above_noise"])
+		return modFunc(func(c *placeCtx, r Random, p Pos, emit func(Pos)) {
+			d := float64(surface.BiomeInfoNoise(float64(p.X)/200.0, float64(p.Z)/200.0))
+			n := above
+			if d < level {
+				n = below
+			}
+			for i := int32(0); i < n; i++ {
+				emit(p)
+			}
+		})
+	case "noise_based_count":
+		factor := asFloat(m["noise_factor"])
+		offset := 0.0
+		if v, ok := m["noise_offset"]; ok {
+			offset = asFloat(v)
+		}
+		ratio := asInt(m["noise_to_count_ratio"])
+		return modFunc(func(c *placeCtx, r Random, p Pos, emit func(Pos)) {
+			d := float64(surface.BiomeInfoNoise(float64(p.X)/factor, float64(p.Z)/factor))
+			n := int32(math.Ceil(float64(d+offset) * float64(ratio)))
+			for i := int32(0); i < n; i++ {
+				emit(p)
+			}
+		})
+	case "surface_relative_threshold_filter":
+		t := parseHeightmapType(m["heightmap"].(string))
+		lo, hi := int64(math.MinInt32), int64(math.MaxInt32)
+		if v, ok := m["min_inclusive"]; ok {
+			lo = int64(asInt(v))
+		}
+		if v, ok := m["max_inclusive"]; ok {
+			hi = int64(asInt(v))
+		}
+		return filter(func(c *placeCtx, r Random, p Pos) bool {
+			h := int64(c.reg.Height(t, p.X, p.Z))
+			return h+lo <= int64(p.Y) && int64(p.Y) <= h+hi
+		})
+	case "fixed_placement":
+		var ps []Pos
+		for _, e := range asList(m["positions"]) {
+			l := asList(e)
+			ps = append(ps, Pos{asInt(l[0]), asInt(l[1]), asInt(l[2])})
+		}
+		return modFunc(func(c *placeCtx, r Random, p Pos, emit func(Pos)) {
+			for _, q := range ps {
+				emit(q)
+			}
+		})
+	case "count_on_every_layer":
+		cnt := ParseIntProvider(m["count"])
+		return modFunc(func(c *placeCtx, r Random, p Pos, emit func(Pos)) {
+			layer := int32(0)
+			for {
+				any := false
+				for i := int32(0); i < cnt.Sample(r); i++ {
+					x := r.NextIntN(16) + p.X
+					z := r.NextIntN(16) + p.Z
+					y := c.reg.Height(MotionBlocking, x, z)
+					yy := findOnGround(c.reg, x, y, z, layer)
+					if yy != math.MaxInt32 {
+						emit(Pos{x, yy, z})
+						any = true
+					}
+				}
+				layer++
+				if !any {
+					return
+				}
+			}
+		})
+	case "environment_scan":
+		dir := map[string]int{"up": 1, "down": 0}[m["direction_of_search"].(string)]
+		maxSteps := asInt(m["max_steps"])
+		target := ParseBlockPredicate(m["target_condition"])
+		allowed := BlockPredicate(predFunc(func(*Region, Pos) bool { return true }))
+		if v, ok := m["allowed_search_condition"]; ok {
+			allowed = ParseBlockPredicate(v)
+		}
+		return modFunc(func(c *placeCtx, r Random, p Pos, emit func(Pos)) {
+			q := p
+			if !allowed.Test(c.reg, q) {
+				return
+			}
+			for i := int32(0); i < maxSteps; i++ {
+				if target.Test(c.reg, q) {
+					emit(q)
+					return
+				}
+				q = q.Rel(dir)
+				if isOutside(q.Y) {
+					return
+				}
+				if !allowed.Test(c.reg, q) {
+					break
+				}
+			}
+			if target.Test(c.reg, q) {
+				emit(q)
+			}
 		})
 	case "block_predicate_filter":
 		pr := ParseBlockPredicate(m["predicate"])
@@ -144,10 +253,15 @@ func rawToAny(raw json.RawMessage) any {
 }
 
 // LoadPlaced は placed_feature を読む(名前は minecraft: 付きでもなしでもよい)。未対応なら ErrUnsupported。
-func LoadPlaced(name string) (pf *PlacedFeature, err error) {
-	name = ns(name)
+func LoadPlaced(name string) (*PlacedFeature, error) {
 	pfMu.Lock()
 	defer pfMu.Unlock()
+	return loadPlaced(name)
+}
+
+// loadPlaced は pfMu を持っている間に呼ぶ(入れ子の参照は同じ錠の中で読む)。
+func loadPlaced(name string) (pf *PlacedFeature, err error) {
+	name = ns(name)
 	if p, ok := pfCache[name]; ok {
 		return p, nil
 	}
@@ -238,4 +352,25 @@ func (pl *placer) place(pf *PlacedFeature, r Random, pos Pos, biomeCheck bool) b
 		pl.modified = pl.modified[:0]
 	}
 	return placed
+}
+
+// findOnGround は CountOnEveryLayerPlacement.findOnGroundYPosition。
+func findOnGround(reg *Region, x, y, z, layer int32) int32 {
+	isEmpty := func(s uint16) bool {
+		st := &blockstate.States[s]
+		return st.Air || st.Block == "minecraft:water" || st.Block == "minecraft:lava"
+	}
+	count := int32(0)
+	state := reg.State(x, y, z)
+	for j := y; j >= MinY+1; j-- {
+		below := reg.State(x, j-1, z)
+		if !isEmpty(below) && isEmpty(state) && blockstate.States[below].Block != "minecraft:bedrock" {
+			if count == layer {
+				return j
+			}
+			count++
+		}
+		state = below
+	}
+	return math.MaxInt32
 }

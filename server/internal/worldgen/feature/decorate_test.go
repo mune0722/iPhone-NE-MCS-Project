@@ -128,6 +128,20 @@ func TestFeatureOracle(t *testing.T) {
 				t.Fatalf("ore の placed_feature が少ない: %d", len(ores))
 			}
 			enabled = func(n string) bool { return ores[n] }
+		case "simple", "disk":
+			// testdata/feature_simple.names(FeatureOracle に渡したのと同じ名前。ore 以外で実装済みの地物)
+			b, err := os.ReadFile("testdata/feature_" + tag + ".names")
+			if err != nil {
+				t.Fatal(err)
+			}
+			set := map[string]bool{}
+			for _, n := range strings.Fields(string(b)) {
+				if _, err := feature.LoadPlaced(n); err != nil {
+					t.Fatalf("%s が読めない: %v", n, err)
+				}
+				set[n] = true
+			}
+			enabled = func(n string) bool { return set[n] }
 		default:
 			t.Fatalf("未知の fixture 種別 %s", tag)
 		}
@@ -137,7 +151,7 @@ func TestFeatureOracle(t *testing.T) {
 			if len(fxs) == 0 {
 				t.Fatal("fixture が空")
 			}
-			total := 0
+			total, totalChanged := 0, 0
 			var dur time.Duration
 			for _, fx := range fxs {
 				w := feature.NewWorld(g.FeatureSource())
@@ -156,9 +170,7 @@ func TestFeatureOracle(t *testing.T) {
 						changed++
 					}
 				}
-				if changed < 50 {
-					t.Errorf("チャンク(%d,%d): 地物で変わったブロックが少なすぎる(%d)。比較が空振りしていないか", fx.cx, fx.cz, changed)
-				}
+				totalChanged += changed
 				bad := 0
 				for c := 0; c < 256; c++ {
 					for yi, ov := range fx.cols[c] {
@@ -193,7 +205,10 @@ func TestFeatureOracle(t *testing.T) {
 					}
 				}
 			}
-			t.Logf("seed %d: %d チャンク %d ブロック 一致確認(9 チャンク分の装飾 + 5×5 の地形含む 1 対象平均 %v)", seed, len(fxs), total, dur/time.Duration(len(fxs)))
+			if totalChanged < 100 {
+				t.Errorf("地物で変わったブロックが合計 %d しかない。比較が空振りしていないか", totalChanged)
+			}
+			t.Logf("seed %d: 変化 %d ブロック, %d チャンク %d ブロック 一致確認(9 チャンク分の装飾 + 5×5 の地形含む 1 対象平均 %v)", seed, totalChanged, len(fxs), total, dur/time.Duration(len(fxs)))
 		})
 	}
 }

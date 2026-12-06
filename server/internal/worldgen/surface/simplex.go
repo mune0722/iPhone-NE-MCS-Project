@@ -2,6 +2,7 @@ package surface
 
 import (
 	"math"
+	"sync"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
 )
@@ -104,4 +105,15 @@ func (s simplexStack) get(x, z float64) float32 {
 		sum = sum + float32(l.amp*v)
 	}
 	return sum
+}
+
+var (
+	infoOnce  sync.Once
+	infoNoise *simplex
+)
+
+// BiomeInfoNoise は Biome.BIOME_INFO_NOISE.get(x, z)(地物の noise_threshold_count などが使う)。
+func BiomeInfoNoise(x, z float64) float32 {
+	infoOnce.Do(func() { infoNoise = newSimplex(rng.NewLegacy(2345)) })
+	return infoNoise.get(x, z)
 }

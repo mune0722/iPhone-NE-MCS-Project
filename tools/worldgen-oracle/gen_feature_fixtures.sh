@@ -27,3 +27,9 @@ mkdir -p $OUT
 run 12345_ore 12345 "$ORES" 0 0 3 -2 -9 7 20 20
 run 777_ore 777 "$ORES" 5 5 -4 12 30 -17
 run 31337_ore 31337 "$ORES" 0 0 11 -6 -20 -20
+
+# ore 以外で実装済みの地物(testdata/feature_simple.names)。陸の対象チャンク(平原・森・花の森・砂漠・サバンナ・ジャングルなど)を選ぶ。
+SIMPLE=$(tr '\n' ',' < $OUT/feature_simple.names | sed 's/,$//')
+run 777_simple 777 "$SIMPLE" 24 0 48 12 48 24 0 12 -36 -24 -24 -48
+run 99_simple 99 "$SIMPLE" 36 36 -12 12 -12 0 -24 0 48 -48
+run 12345_simple 12345 "$SIMPLE" 36 36 -24 24 -36 24 -36 -36

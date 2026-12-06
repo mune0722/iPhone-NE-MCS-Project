@@ -1,8 +1,6 @@
 package feature
 
 import (
-	"fmt"
-
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 )
 
@@ -132,7 +130,7 @@ func ParseBlockPredicate(v any) BlockPredicate {
 		off := parseOffset(m)
 		return predFunc(func(r *Region, p Pos) bool { return !isOutside(p.Y + off.Y) })
 	}
-	panic(fmt.Sprintf("feature: 未対応の BlockPredicate %s", typeOf(v)))
+	panic(ErrUnsupported{"BlockPredicate " + typeOf(v)})
 }
 
 // FluidName は状態の流体の名前(空なら "minecraft:empty")。
