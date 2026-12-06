@@ -221,3 +221,6 @@ func (c *Ctx) SelfPlayer() (Player, error) {
 }
 
 func itoa(i int) string { return strconvItoa(i) }
+
+// gamemode はゲームモード引数(0 サバイバル〜3 スペクテイター)。
+func (c *Ctx) gamemode(n string) int { return c.args[n].(int) }

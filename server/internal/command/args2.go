@@ -606,8 +606,7 @@ func parseOperation(r *Reader) (any, *SyntaxError) {
 			return s, nil
 		}
 	}
-	r.Pos = start
-	return nil, r.Err("arguments.operation.invalid")
+	return nil, fail("arguments.operation.invalid")
 }
 
 var scoreboardSlots = []string{"list", "sidebar", "below_name", "sidebar.team.black", "sidebar.team.dark_blue", "sidebar.team.dark_green",
@@ -616,14 +615,12 @@ var scoreboardSlots = []string{"list", "sidebar", "below_name", "sidebar.team.bl
 	"sidebar.team.light_purple", "sidebar.team.yellow", "sidebar.team.white"}
 
 func parseSlotName(r *Reader) (any, *SyntaxError) {
-	start := r.Pos
 	s := r.ReadUnquoted()
 	for _, n := range scoreboardSlots {
 		if n == s {
 			return s, nil
 		}
 	}
-	r.Pos = start
 	return nil, r.Err("argument.scoreboardDisplaySlot.invalid", s)
 }
 
@@ -809,7 +806,6 @@ func parseParticle(r *Reader) (any, *SyntaxError) {
 		return nil, err
 	}
 	if !registryHas("minecraft:particle_type", id) {
-		r.Pos = start
 		return nil, r.Err("particle.notFound", id)
 	}
 	p := &ParticleArg{ID: id}

@@ -16,6 +16,16 @@ func (s *Server) hookRules() {
 			s.world.advanceWeather = v != 0
 		case "players_sleeping_percentage":
 			s.world.playersSleepingPercentage = int(v)
+		case "immediate_respawn": // ClientboundGameEventPacket.IMMEDIATE_RESPAWN
+			s.broadcast(gameEvent(11, float32(v)))
+		case "reduced_debug_info": // entity event 22(減らす)/ 23(元に戻す)
+			for _, p := range s.players {
+				if p.joined {
+					p.sendEntityEvent(23 - int(v))
+				}
+			}
+		case "limited_crafting":
+			s.broadcast(gameEvent(12, float32(v)))
 		}
 	}
 	s.rules.OnSet = apply

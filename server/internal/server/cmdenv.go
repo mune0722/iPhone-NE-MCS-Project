@@ -120,7 +120,11 @@ func disguisedPacket(text command.Msg, chat int32, name command.Msg, target comm
 // Disguised は発言として送る(バニラの disguised_chat と同じ形: 本文、チャットの種類、発言者の名前、送り先)。
 func (e cmdEnv) Disguised(text command.Msg, chat int32, name command.Msg) {
 	e.s.broadcast(disguisedPacket(text, chat, name, nil))
-	e.s.Logs.Info("%s", plain(text))
+	key := "chat.type.announcement"
+	if chat == command.ChatEmote {
+		key = "chat.type.emote"
+	}
+	e.s.Logs.Info("%s", plain(command.Msg{"translate": key, "with": []any{name, text}}))
 }
 
 func (e cmdEnv) DisguisedTo(to command.Entity, text command.Msg, chat int32, name command.Msg, target command.Msg) {

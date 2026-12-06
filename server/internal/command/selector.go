@@ -92,7 +92,6 @@ func parseSelector(r *Reader, single, playersOnly bool, src *Source) (*Selector,
 		return nil, r.Err("argument.entity.toomany")
 	}
 	if sel.includesEntities && playersOnly && !sel.selfSelector {
-		r.Pos = 0
 		return nil, r.Err("argument.player.entities")
 	}
 	return sel, nil
@@ -126,6 +125,7 @@ func (p *selParser) parseNameOrUUID() *SyntaxError {
 	if err != nil {
 		return err
 	}
+	p.sel.maxResults = 1
 	if u, ok := parseUUID(name); ok {
 		p.sel.uuid = &u
 		p.sel.includesEntities = true
@@ -411,6 +411,13 @@ func init() {
 			r := p.r
 			start := r.Pos
 			inv := readInvert(r)
+			if p.sel.hasTypeInv && !inv {
+				r.Pos = start
+				return r.Err("argument.entity.options.inapplicable", "type")
+			}
+			if inv {
+				p.sel.hasTypeInv = true
+			}
 			if r.CanRead() && r.Peek() == '#' {
 				r.Skip()
 				id, err := readResourceLocation(r)
@@ -424,7 +431,7 @@ func init() {
 				p.sel.filters = append(p.sel.filters, func(e Entity, s *Source, pos Vec3) bool {
 					return tagContains("minecraft:entity_type", id, e.Type()) != inv
 				})
-				p.sel.hasType = true
+				p.sel.hasType = !inv
 				return nil
 			}
 			idStart := r.Pos
@@ -440,7 +447,7 @@ func init() {
 			if id == "minecraft:player" && !inv {
 				p.sel.includesEntities = false
 			}
-			p.sel.hasType = true
+			p.sel.hasType = !inv
 			p.sel.filters = append(p.sel.filters, func(e Entity, s *Source, pos Vec3) bool { return (e.Type() == id) != inv })
 			return nil
 		}},

@@ -57,11 +57,6 @@ func init() {
 		c.Src.SendSuccess(translate("commands.time.query.gametime", t), false)
 		return int(t), nil
 	})
-	register("time of <clock> query gametime", func(c *Ctx) (int, error) {
-		t := c.Src.Env.World().GameTime()
-		c.Src.SendSuccess(translate("commands.time.query.gametime", t), false)
-		return int(t), nil
-	})
 
 	// weather
 	weather := func(kind string) {
@@ -136,7 +131,7 @@ func init() {
 	})
 
 	register("defaultgamemode <gamemode>", func(c *Ctx) (int, error) {
-		m := c.Int("gamemode")
+		m := c.gamemode("gamemode")
 		c.Src.Env.World().SetDefaultGameMode(m)
 		c.Src.SendSuccess(translate("commands.defaultgamemode.success", translate("gameMode."+modeNames[m])), true)
 		return m, nil
@@ -341,11 +336,6 @@ func setSpawnPoint(c *Ctx, ps []Player, pos [3]int, yaw, pitch float32) (int, er
 			n++
 		}
 	}
-	if n == 0 {
-		return 0, fail("commands.spawnpoint.failed")
-	}
-	args := []any{int32(pos[0]), int32(pos[1]), int32(pos[2]), yaw, pitch, Msg{"translate": ""}}
-	_ = args
 	if len(ps) == 1 {
 		c.Src.SendSuccess(translate("commands.spawnpoint.success.single", int32(pos[0]), int32(pos[1]), int32(pos[2]), yaw, pitch,
 			c.Src.Dim, ps[0].DisplayName()), true)

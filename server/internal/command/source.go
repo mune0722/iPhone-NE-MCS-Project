@@ -89,7 +89,7 @@ func (s *Source) forkLimit() int {
 
 func (s *Source) fireCallback(ok bool, r int) {
 	if s.Callback != nil {
-		s.Callback(ok, r)
+		s.Callback(ok && r != 0, r)
 	}
 }
 

@@ -184,8 +184,8 @@ func parseArgument(n *Node, r *Reader, src *Source) (any, *SyntaxError) {
 			return nil, err
 		}
 		if !knownDimension(id) {
-			r.Pos = start
-			return nil, r.Err("argument.dimension.invalid", id)
+			_ = start
+			return nil, fail("argument.dimension.invalid", id)
 		}
 		return id, nil
 	case ArgGameMode:
@@ -272,7 +272,27 @@ func uuidString(u [16]byte) string {
 // --- レジストリ ---
 
 // registryHas は登録簿に ID があるか。
+// 組み込みのデータ駆動の登録簿(時計とタイムライン)。
+var staticRegistries = map[string]map[string]bool{
+	"minecraft:world_clock": {"minecraft:overworld": true, "minecraft:the_end": true},
+	"minecraft:timeline":    {"minecraft:day": true, "minecraft:early_game": true, "minecraft:moon": true, "minecraft:villager_schedule": true},
+}
+
+// registryKnown はその登録簿の中身を全部知っているか(知らないものは引数の段階では確かめない)。
+func registryKnown(reg string) bool {
+	if _, ok := staticRegistries[reg]; ok {
+		return true
+	}
+	if m, ok := vanilla.Registries[reg]; ok && len(m) > 0 {
+		return true
+	}
+	return false
+}
+
 func registryHas(reg, id string) bool {
+	if m, ok := staticRegistries[reg]; ok {
+		return m[id]
+	}
 	if m, ok := vanilla.Registries[reg]; ok {
 		_, ok := m[id]
 		return ok

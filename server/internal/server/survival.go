@@ -122,8 +122,9 @@ func (s *Server) tickSurvival(p *Player) {
 			}
 		}
 		hurt := sv.health > 0 && sv.health < p.maxHealth()
+		regen := hurt && s.rules.Bool("natural_health_regeneration")
 		switch {
-		case sv.saturation > 0 && hurt && sv.food >= 20:
+		case sv.saturation > 0 && regen && sv.food >= 20:
 			sv.foodTimer++
 			if sv.foodTimer >= 10 {
 				f := min(sv.saturation, 6)
@@ -131,7 +132,7 @@ func (s *Server) tickSurvival(p *Player) {
 				p.addExhaustion(f)
 				sv.foodTimer = 0
 			}
-		case sv.food >= 18 && hurt:
+		case sv.food >= 18 && regen:
 			sv.foodTimer++
 			if sv.foodTimer >= 80 {
 				p.heal(1)
@@ -182,6 +183,14 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 		return false
 	}
 	if dt.fire && p.hasEffect("minecraft:fire_resistance") {
+		return false
+	}
+	// ゲームルール: 種類ごとのダメージの入り切り
+	switch {
+	case damageType == "minecraft:fall" && !s.rules.Bool("fall_damage"),
+		dt.fire && !s.rules.Bool("fire_damage"),
+		damageType == "minecraft:drown" && !s.rules.Bool("drowning_damage"),
+		damageType == "minecraft:freeze" && !s.rules.Bool("freeze_damage"):
 		return false
 	}
 	s.stopSleepInBed(p, true, true) // LivingEntity.hurtServer: 起こされる(その後の無敵時間で無効になっても起きる)
@@ -248,27 +257,39 @@ func (s *Server) die(p *Player, damageType string) {
 		key = "death.attack.generic"
 	}
 	msg := command.Msg{"translate": key, "with": []any{command.Msg{"text": p.name}}}
+	show := s.rules.Bool("show_death_messages")
+	shown := command.Msg{"text": ""}
+	if show {
+		shown = msg
+	}
 	pk := proto.NewPacket(pCombatKill)
 	pk.VarInt(p.eid)
-	pk.Write(command.Encode(msg))
+	pk.Write(command.Encode(shown))
 	p.send(pk.Frame())
-	s.broadcast(systemChat(msg))
+	if show {
+		s.broadcast(systemChat(msg))
+	}
 	p.closeMenu(false)
+	keep := s.rules.Bool("keep_inventory") || p.gamemode == 3
+	p.keptInv = keep
 	// 経験値を落とす(Player.getBaseExperienceReward: レベル×7、最大 100)
-	if p.gamemode != 3 {
+	if p.gamemode != 3 && !keep {
 		if xp := min(int(p.sv.xpLevel)*7, 100); xp > 0 {
 			s.awardExperience(p.x, p.y, p.z, xp)
 		}
 	}
-	// 持ち物をばらまく(Inventory.dropAll、throwRandomly)
+	// 持ち物をばらまく(Inventory.dropAll、throwRandomly)。keep_inventory ならそのまま残る
 	for i := range p.inv {
+		if keep {
+			break
+		}
 		if i == 0 || p.inv[i].empty() {
 			continue
 		}
 		s.dropFromPlayerRandom(p, p.inv[i])
 		p.inv[i] = stack{}
 	}
-	if !p.carried.empty() {
+	if !p.carried.empty() && !keep {
 		s.dropFromPlayerRandom(p, p.carried)
 		p.carried = stack{}
 	}
@@ -281,7 +302,12 @@ func (s *Server) respawn(p *Player) {
 	if !p.sv.dead {
 		return
 	}
+	old := p.sv
 	p.sv = newSurvival()
+	if p.keptInv { // ServerPlayer.restoreFrom: keep_inventory なら経験値を引き継ぐ
+		p.sv.xpLevel, p.sv.xpProgress, p.sv.xpTotal = old.xpLevel, old.xpProgress, old.xpTotal
+	}
+	p.keptInv = false
 	p.sleepCount = 0
 	p.x, p.y, p.z = s.spawnPoint()
 	if p.respawn != nil { // findRespawnPositionAndUseSpawnBlock

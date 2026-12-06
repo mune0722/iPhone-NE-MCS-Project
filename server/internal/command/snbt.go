@@ -29,10 +29,27 @@ func parseCompoundSNBT(r *Reader) (map[string]any, *SyntaxError) {
 	return m, nil
 }
 
+// snbtKind は直前に読んだ値の種類(0 その他、1 数値らしい語、2 それ以外の語)。区切りがないときの「期待」の文言を決める。
+var snbtKind int
+
+func litErr(r *Reader, lit string) *SyntaxError { return r.Err("argument.literal.incorrect", lit) }
+
+// afterValue は値のあと(空白を飛ばした先)が区切り(, や閉じ)でないときのエラー。
+func afterValue(r *Reader, wsSkipped bool) *SyntaxError {
+	switch {
+	case !wsSkipped && snbtKind == 1:
+		return litErr(r, ".")
+	case !wsSkipped && snbtKind == 2:
+		return litErr(r, "(")
+	}
+	return litErr(r, ",")
+}
+
 func parseSNBTValue(r *Reader) (any, *SyntaxError) {
 	r.SkipWhitespace()
+	snbtKind = 0
 	if !r.CanRead() {
-		return nil, r.Err("argument.nbt.expected.value")
+		return nil, r.Err("snbt.parser.expected_unquoted_string")
 	}
 	switch c := r.Peek(); {
 	case c == '{':
@@ -42,7 +59,7 @@ func parseSNBTValue(r *Reader) (any, *SyntaxError) {
 	case isQuote(c):
 		s, err := r.ReadQuoted()
 		if err != nil {
-			return nil, err
+			return nil, r.Err("snbt.parser.invalid_string_contents")
 		}
 		return s, nil
 	}
@@ -52,9 +69,18 @@ func parseSNBTValue(r *Reader) (any, *SyntaxError) {
 	}
 	s := r.In[start:r.Pos]
 	if s == "" {
-		return nil, r.Err("argument.nbt.expected.value")
+		return nil, r.Err("snbt.parser.expected_unquoted_string")
 	}
-	return snbtScalar(s), nil
+	v := snbtScalar(s)
+	if _, isStr := v.(string); isStr {
+		snbtKind = 2
+	} else if s != "true" && s != "false" {
+		snbtKind = 1
+	}
+	if c := s[0]; (c >= '0' && c <= '9' || c == '-' || c == '+' || c == '.') && snbtKind == 2 {
+		snbtKind = 1
+	}
+	return v, nil
 }
 
 func parseSNBTCompound(r *Reader) (any, *SyntaxError) {
@@ -75,26 +101,37 @@ func parseSNBTCompound(r *Reader) (any, *SyntaxError) {
 		}
 		if key == "" {
 			r.Pos = start
-			return nil, r.Err("argument.nbt.expected.key")
+			return nil, litErr(r, "\"")
 		}
 		r.SkipWhitespace()
-		if err := r.Expect(':'); err != nil {
-			return nil, err
+		if !r.CanRead() || r.Peek() != ':' {
+			return nil, litErr(r, ":")
 		}
+		r.Skip()
 		v, err := parseSNBTValue(r)
 		if err != nil {
 			return nil, err
 		}
 		out[key] = v
+		p0 := r.Pos
 		r.SkipWhitespace()
 		if r.CanRead() && r.Peek() == ',' {
 			r.Skip()
 			r.SkipWhitespace()
+			if !r.CanRead() || (r.Peek() != '}' && r.Peek() != '"' && r.Peek() != '\'' && !isUnquotedChar(r.Peek())) {
+				return nil, litErr(r, "\"")
+			}
 			continue
+		}
+		if !r.CanRead() || r.Peek() != '}' {
+			return nil, afterValue(r, r.Pos != p0)
 		}
 		break
 	}
 	r.SkipWhitespace()
+	if !r.CanRead() {
+		return nil, litErr(r, "\"")
+	}
 	if err := r.Expect('}'); err != nil {
 		return nil, err
 	}
@@ -160,17 +197,24 @@ func parseSNBTList(r *Reader) (any, *SyntaxError) {
 		return out, nil
 	}
 	out := []any{}
+	if !r.CanRead() || r.Peek() == '}' {
+		return nil, litErr(r, "B")
+	}
 	for r.CanRead() && r.Peek() != ']' {
 		v, err := parseSNBTValue(r)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, v)
+		p0 := r.Pos
 		r.SkipWhitespace()
 		if r.CanRead() && r.Peek() == ',' {
 			r.Skip()
 			r.SkipWhitespace()
 			continue
+		}
+		if !r.CanRead() || r.Peek() != ']' {
+			return nil, afterValue(r, r.Pos != p0)
 		}
 		break
 	}

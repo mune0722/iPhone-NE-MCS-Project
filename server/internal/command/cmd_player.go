@@ -44,14 +44,14 @@ func init() {
 		if err != nil {
 			return 0, err
 		}
-		return setGameModes(c, []Player{p}, c.Int("gamemode")), nil
+		return setGameModes(c, []Player{p}, c.gamemode("gamemode")), nil
 	})
 	register("gamemode <gamemode> <target>", func(c *Ctx) (int, error) {
 		ps, err := c.Players("target")
 		if err != nil {
 			return 0, err
 		}
-		return setGameModes(c, ps, c.Int("gamemode")), nil
+		return setGameModes(c, ps, c.gamemode("gamemode")), nil
 	})
 
 	// --- give ---

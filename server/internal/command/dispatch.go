@@ -247,7 +247,12 @@ func runChain(chain []*pctx, i int, srcs []*Source, input string) (int, error) {
 			}
 			ss, err := mod(&Ctx{Src: s, args: c.args, input: input, node: next.redir, nodes: c.nodes})
 			if err != nil {
-				return 0, err
+				s.reportError(err, input)
+				s.fireCallback(false, 0)
+				if len(srcs) == 1 {
+					return 0, err
+				}
+				continue
 			}
 			out = append(out, ss...)
 			if len(out) > s.forkLimit() {

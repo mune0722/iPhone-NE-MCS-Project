@@ -1,14 +1,13 @@
 package command
 
-import "sort"
-
 // Scoreboard はバニラの ServerScoreboard の内容(目標・スコア・チーム・表示スロット)。
 type Scoreboard struct {
 	Objectives map[string]*Objective
-	order      []string
+	objMap     *fmap
+	holderMap  *fmap
+	teamMap    *fmap
 	Scores     map[string]map[string]*Score // 保持者 → 目標名 → スコア
 	Teams      map[string]*Team
-	teamOrder  []string
 	TeamOf     map[string]string // 保持者(名前または UUID 文字列)→ チーム名
 	Slots      map[string]string // 表示スロット名 → 目標名
 	Dirty      bool
@@ -41,16 +40,18 @@ type Team struct {
 	DeathMsgVis    string
 	Collision      string
 	Members        []string
+	cap            int // HashSet の表の大きさ(縮まない)
 }
 
 func NewScoreboard() *Scoreboard {
 	return &Scoreboard{Objectives: map[string]*Objective{}, Scores: map[string]map[string]*Score{},
-		Teams: map[string]*Team{}, TeamOf: map[string]string{}, Slots: map[string]string{}}
+		Teams: map[string]*Team{}, TeamOf: map[string]string{}, Slots: map[string]string{},
+		objMap: newFmap(16, 0.5), holderMap: newFmap(16, 0.5), teamMap: newFmap(16, 0.75)}
 }
 
 func (b *Scoreboard) ObjectiveList() []*Objective {
 	var out []*Objective
-	for _, n := range b.order {
+	for _, n := range b.objMap.keys() {
 		if o := b.Objectives[n]; o != nil {
 			out = append(out, o)
 		}
@@ -60,23 +61,15 @@ func (b *Scoreboard) ObjectiveList() []*Objective {
 
 func (b *Scoreboard) AddObjective(o *Objective) {
 	b.Objectives[o.Name] = o
-	b.order = append(b.order, o.Name)
+	b.objMap.add(o.Name)
 	b.Dirty = true
 }
 
 func (b *Scoreboard) RemoveObjective(name string) {
 	delete(b.Objectives, name)
-	for i, n := range b.order {
-		if n == name {
-			b.order = append(b.order[:i], b.order[i+1:]...)
-			break
-		}
-	}
-	for h, m := range b.Scores {
-		delete(m, name)
-		if len(m) == 0 {
-			delete(b.Scores, h)
-		}
+	b.objMap.remove(name)
+	for _, m := range b.Scores {
+		delete(m, name) // バニラは空になった持ち主を表に残す
 	}
 	for s, n := range b.Slots {
 		if n == name {
@@ -101,10 +94,11 @@ func (b *Scoreboard) Set(holder, obj string, v int32) {
 	if m == nil {
 		m = map[string]*Score{}
 		b.Scores[holder] = m
+		b.holderMap.add(holder)
 	}
 	s := m[obj]
 	if s == nil {
-		s = &Score{}
+		s = &Score{Locked: true}
 		m[obj] = s
 	}
 	s.Value = v
@@ -116,6 +110,7 @@ func (b *Scoreboard) ResetScore(holder, obj string) {
 		delete(m, obj)
 		if len(m) == 0 {
 			delete(b.Scores, holder)
+			b.holderMap.remove(holder)
 		}
 	}
 	b.Dirty = true
@@ -123,28 +118,22 @@ func (b *Scoreboard) ResetScore(holder, obj string) {
 
 func (b *Scoreboard) ResetHolder(holder string) {
 	delete(b.Scores, holder)
+	b.holderMap.remove(holder)
 	b.Dirty = true
 }
 
-// Holders はスコアを持つ保持者の名前(並びは安定させる)。
-func (b *Scoreboard) Holders() []string {
-	var out []string
-	for h := range b.Scores {
-		out = append(out, h)
-	}
-	sort.Strings(out)
-	return out
-}
+// Holders はスコアを持つ保持者の名前(バニラと同じ並び)。
+func (b *Scoreboard) Holders() []string { return b.holderMap.keysAsc() }
 
 func (b *Scoreboard) AddTeam(t *Team) {
 	b.Teams[t.Name] = t
-	b.teamOrder = append(b.teamOrder, t.Name)
+	b.teamMap.add(t.Name)
 	b.Dirty = true
 }
 
 func (b *Scoreboard) TeamList() []*Team {
 	var out []*Team
-	for _, n := range b.teamOrder {
+	for _, n := range b.teamMap.keys() {
 		if t := b.Teams[n]; t != nil {
 			out = append(out, t)
 		}
@@ -161,12 +150,7 @@ func (b *Scoreboard) RemoveTeam(name string) {
 		delete(b.TeamOf, m)
 	}
 	delete(b.Teams, name)
-	for i, n := range b.teamOrder {
-		if n == name {
-			b.teamOrder = append(b.teamOrder[:i], b.teamOrder[i+1:]...)
-			break
-		}
-	}
+	b.teamMap.remove(name)
 	b.Dirty = true
 }
 
@@ -175,6 +159,7 @@ func (b *Scoreboard) JoinTeam(holder, team string) {
 	b.LeaveTeam(holder)
 	t := b.Teams[team]
 	t.Members = append(t.Members, holder)
+	t.cap = javaSetCap(len(t.Members), t.cap)
 	b.TeamOf[holder] = team
 	b.Dirty = true
 }
@@ -195,4 +180,9 @@ func (b *Scoreboard) LeaveTeam(holder string) bool {
 	delete(b.TeamOf, holder)
 	b.Dirty = true
 	return true
+}
+
+// MembersInOrder はバニラの HashSet と同じ並びのメンバー。
+func (t *Team) MembersInOrder() []string {
+	return javaSetOrder(t.Members, javaSetCap(len(t.Members), t.cap))
 }

@@ -42,6 +42,7 @@ type Player struct {
 	sleepPos   *[3]int        // 寝ているベッド(頭)の場所
 	sleepCount int            // sleepCounter(寝てからの tick。起きた後は 110 まで数える)
 	respawn    *respawnConfig // リスポーン地点
+	keptInv    bool           // 直前の死で持ち物を残した(keep_inventory)
 
 	// 送ったチャンクと、これから送るチャンク
 	chunks       map[[2]int]bool

@@ -1,0 +1,1682 @@
+[
+ {
+  "cmd": "scoreboard players reset *",
+  "out": "No relevant score holders could be found"
+ },
+ {
+  "cmd": "gamerule keep_inventory false",
+  "out": "Game rule keep_inventory is already set to false"
+ },
+ {
+  "cmd": "gamerule advance_time true",
+  "out": "Game rule advance_time is already set to true"
+ },
+ {
+  "cmd": "difficulty easy",
+  "out": "The difficulty did not change; it is already set to Easy"
+ },
+ {
+  "cmd": "foo",
+  "out": "Unknown or incomplete command. See below for errorfoo<--[HERE]"
+ },
+ {
+  "cmd": "",
+  "out": "Unknown or incomplete command. See below for error<--[HERE]"
+ },
+ {
+  "cmd": "gamerule",
+  "out": "Unknown or incomplete command. See below for errorgamerule<--[HERE]"
+ },
+ {
+  "cmd": "gamerule keep_inventory",
+  "out": "Game rule keep_inventory is currently set to false"
+ },
+ {
+  "cmd": "gamerule keep_inventory maybe",
+  "out": "Invalid boolean: expected 'true' or 'false' but found 'maybe'...inventory maybe<--[HERE]"
+ },
+ {
+  "cmd": "gamerule keep_inventory true",
+  "out": "Game rule keep_inventory is now set to true"
+ },
+ {
+  "cmd": "gamerule keep_inventory true",
+  "out": "Game rule keep_inventory is already set to true"
+ },
+ {
+  "cmd": "gamerule keep_inventory false",
+  "out": "Game rule keep_inventory is now set to false"
+ },
+ {
+  "cmd": "gamerule nonexistent",
+  "out": "Incorrect argument for commandgamerule nonexistent<--[HERE]"
+ },
+ {
+  "cmd": "gamerule random_tick_speed",
+  "out": "Game rule random_tick_speed is currently set to 3"
+ },
+ {
+  "cmd": "gamerule random_tick_speed 5",
+  "out": "Game rule random_tick_speed is now set to 5"
+ },
+ {
+  "cmd": "gamerule random_tick_speed abc",
+  "out": "Expected integer...ick_speed abc<--[HERE]"
+ },
+ {
+  "cmd": "gamerule random_tick_speed -1",
+  "out": "Integer must not be less than 0: found -1...ick_speed -1<--[HERE]"
+ },
+ {
+  "cmd": "gamerule random_tick_speed 3",
+  "out": "Game rule random_tick_speed is now set to 3"
+ },
+ {
+  "cmd": "gamerule max_command_sequence_length 100000",
+  "out": "Game rule max_command_sequence_length is now set to 100000"
+ },
+ {
+  "cmd": "gamerule max_command_sequence_length 65536",
+  "out": "Game rule max_command_sequence_length is now set to 65536"
+ },
+ {
+  "cmd": "time",
+  "out": "Unknown or incomplete command. See below for errortime<--[HERE]"
+ },
+ {
+  "cmd": "time set",
+  "out": "Unknown or incomplete command. See below for errortime set<--[HERE]"
+ },
+ {
+  "cmd": "time set abc",
+  "out": "Time marker minecraft:abc does not exist for clock minecraft:overworld"
+ },
+ {
+  "cmd": "time set 1x",
+  "out": "Time marker minecraft:1x does not exist for clock minecraft:overworld"
+ },
+ {
+  "cmd": "time set day",
+  "out": "Set minecraft:overworld to time marker minecraft:day"
+ },
+ {
+  "cmd": "time set 5",
+  "out": "Set minecraft:overworld to 5 tick(s)"
+ },
+ {
+  "cmd": "time set 5",
+  "out": "Clock minecraft:overworld is already set to 5 tick(s)"
+ },
+ {
+  "cmd": "time add 10",
+  "out": "Set minecraft:overworld to 15 tick(s)"
+ },
+ {
+  "cmd": "time of foo",
+  "out": "Can't find element 'minecraft:foo' of type 'minecraft:world_clock'...ime of foo<--[HERE]"
+ },
+ {
+  "cmd": "time query foo",
+  "out": "Can't find element 'minecraft:foo' of type 'minecraft:timeline'... query foo<--[HERE]"
+ },
+ {
+  "cmd": "time pause",
+  "out": "Paused clock minecraft:overworld"
+ },
+ {
+  "cmd": "time resume",
+  "out": "Resumed clock minecraft:overworld"
+ },
+ {
+  "cmd": "time rate 0",
+  "out": "Float must not be less than 1.0E-5: found 0.0time rate 0<--[HERE]"
+ },
+ {
+  "cmd": "time rate 2",
+  "out": "Clock minecraft:overworld will now advance at 2.0x normal rate"
+ },
+ {
+  "cmd": "time rate 1",
+  "out": "Clock minecraft:overworld will now advance at 1.0x normal rate"
+ },
+ {
+  "cmd": "difficulty",
+  "out": "The difficulty is Easy"
+ },
+ {
+  "cmd": "difficulty foo",
+  "out": "Incorrect argument for command...ifficulty foo<--[HERE]"
+ },
+ {
+  "cmd": "difficulty hard",
+  "out": "The difficulty has been set to Hard"
+ },
+ {
+  "cmd": "difficulty hard",
+  "out": "The difficulty did not change; it is already set to Hard"
+ },
+ {
+  "cmd": "difficulty peaceful extra",
+  "out": "Incorrect argument for command... peaceful extra<--[HERE]"
+ },
+ {
+  "cmd": "difficulty easy",
+  "out": "The difficulty has been set to Easy"
+ },
+ {
+  "cmd": "defaultgamemode foo",
+  "out": "Unknown game mode: foo...memode foo<--[HERE]"
+ },
+ {
+  "cmd": "defaultgamemode creative",
+  "out": "The default game mode is now Creative Mode"
+ },
+ {
+  "cmd": "defaultgamemode survival",
+  "out": "The default game mode is now Survival Mode"
+ },
+ {
+  "cmd": "weather foo",
+  "out": "Incorrect argument for commandweather foo<--[HERE]"
+ },
+ {
+  "cmd": "weather clear 0",
+  "out": "The tick count must not be less than 1: found 0...er clear 0<--[HERE]"
+ },
+ {
+  "cmd": "weather clear -1",
+  "out": "The tick count must not be less than 1: found -1...r clear -1<--[HERE]"
+ },
+ {
+  "cmd": "list",
+  "out": "There are 0 of a max of 20 players online: "
+ },
+ {
+  "cmd": "list uuids",
+  "out": "There are 0 of a max of 20 players online: "
+ },
+ {
+  "cmd": "list foo",
+  "out": "Incorrect argument for commandlist foo<--[HERE]"
+ },
+ {
+  "cmd": "seed",
+  "out": "Seed: [1]"
+ },
+ {
+  "cmd": "kill @e[type=minecraft:arrow]",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill @e[type=foo]",
+  "out": "Invalid or unknown entity type 'minecraft:foo'...l @e[type=foo]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[distance=..-1]",
+  "out": "Distance cannot be negative...[distance=..-1]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[limit=0]",
+  "out": "Limit must be at least 1... @e[limit=0]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[sort=foo]",
+  "out": "Invalid or unknown sort type 'foo'...l @e[sort=foo]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[foo=1]",
+  "out": "Unknown option 'foo'kill @e[foo=1]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[",
+  "out": "Expected end of optionskill @e[<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[type=minecraft:arrow",
+  "out": "Expected end of options...raft:arrow<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[type=minecraft:arrow,]",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill @x",
+  "out": "Unknown selector type '@x'kill @x<--[HERE]"
+ },
+ {
+  "cmd": "kill @",
+  "out": "Missing selector typekill @<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[gamemode=foo]",
+  "out": "Invalid or unknown game mode 'foo'...[gamemode=foo]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[level=abc]",
+  "out": "Expected value or range of values... @e[level=abc]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[x=abc]",
+  "out": "Expected doublekill @e[x=abc]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[scores={a=1}]",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill @e[scores={a=",
+  "out": "Expected value or range of values...scores={a=<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[nbt={a:1b}]",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill @e[nbt={a:]",
+  "out": "Expected a valid unquoted string...@e[nbt={a:]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[limit=1,limit=2]",
+  "out": "Option 'limit' isn't applicable here...e[limit=1,limit=2]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[type=minecraft:arrow,type=minecraft:arrow]",
+  "out": "Option 'type' isn't applicable here...aft:arrow,type=minecraft:arrow]<--[HERE]"
+ },
+ {
+  "cmd": "kill @e[type=!minecraft:arrow,type=minecraft:arrow]",
+  "out": "Option 'type' isn't applicable here...rrow,type=minecraft:arrow]<--[HERE]"
+ },
+ {
+  "cmd": "kill @a[x_rotation=abc]",
+  "out": "Expected value or range of values..._rotation=abc]<--[HERE]"
+ },
+ {
+  "cmd": "kill @a[name=]",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill @s",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill @p",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill @a",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill @r",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill Nobody",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "kill 00000000-0000-0000-0000-000000000000",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "give @a foo",
+  "out": "Unknown item 'minecraft:foo'give @a foo<--[HERE]"
+ },
+ {
+  "cmd": "give @a minecraft:stone 0",
+  "out": "Integer must not be less than 1: found 0...aft:stone 0<--[HERE]"
+ },
+ {
+  "cmd": "give @a minecraft:stone abc",
+  "out": "Expected integer...aft:stone abc<--[HERE]"
+ },
+ {
+  "cmd": "give @a minecraft:stone[foo=1]",
+  "out": "Unknown item component 'minecraft:foo'...aft:stone[foo=1]<--[HERE]"
+ },
+ {
+  "cmd": "give @a minecraft:stone 1 2",
+  "out": "Incorrect argument for command...t:stone 1 2<--[HERE]"
+ },
+ {
+  "cmd": "give @a",
+  "out": "Unknown or incomplete command. See below for errorgive @a<--[HERE]"
+ },
+ {
+  "cmd": "gamemode foo",
+  "out": "Unknown game mode: foo...memode foo<--[HERE]"
+ },
+ {
+  "cmd": "gamemode creative",
+  "out": "A player is required to run this command here"
+ },
+ {
+  "cmd": "gamemode creative @a",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "gamemode creative Nobody",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "effect give @a foo",
+  "out": "Can't find element 'minecraft:foo' of type 'minecraft:mob_effect'...ive @a foo<--[HERE]"
+ },
+ {
+  "cmd": "effect give @a minecraft:speed 1000000 300",
+  "out": "Integer must not be more than 255: found 300...d 1000000 300<--[HERE]"
+ },
+ {
+  "cmd": "effect give @a minecraft:speed abc",
+  "out": "Expected integer...aft:speed abc<--[HERE]"
+ },
+ {
+  "cmd": "effect give @a minecraft:speed 5 1 maybe",
+  "out": "Invalid boolean: expected 'true' or 'false' but found 'maybe'...speed 5 1 maybe<--[HERE]"
+ },
+ {
+  "cmd": "effect clear @a",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "effect clear @a foo",
+  "out": "Can't find element 'minecraft:foo' of type 'minecraft:mob_effect'...ear @a foo<--[HERE]"
+ },
+ {
+  "cmd": "xp add @a abc",
+  "out": "Expected integerxp add @a abc<--[HERE]"
+ },
+ {
+  "cmd": "xp add @a 5 foo",
+  "out": "Incorrect argument for command... add @a 5 foo<--[HERE]"
+ },
+ {
+  "cmd": "xp query @a levels",
+  "out": "Only one player is allowed, but the provided selector allows more than onexp query @a levels<--[HERE]"
+ },
+ {
+  "cmd": "xp set @a -1",
+  "out": "Integer must not be less than 0: found -1xp set @a -1<--[HERE]"
+ },
+ {
+  "cmd": "xp",
+  "out": "Unknown or incomplete command. See below for errorxp<--[HERE]"
+ },
+ {
+  "cmd": "experience",
+  "out": "Unknown or incomplete command. See below for errorexperience<--[HERE]"
+ },
+ {
+  "cmd": "setblock 1 2 3",
+  "out": "Unknown or incomplete command. See below for error...lock 1 2 3<--[HERE]"
+ },
+ {
+  "cmd": "setblock 1 2 3 foo",
+  "out": "Unknown block type 'minecraft:foo'...ock 1 2 3 foo<--[HERE]"
+ },
+ {
+  "cmd": "setblock 1 2 3 minecraft:stone[foo=1]",
+  "out": "Block minecraft:stone does not have property 'foo'...aft:stone[foo=1]<--[HERE]"
+ },
+ {
+  "cmd": "setblock 1 2 3 minecraft:stone[",
+  "out": "Expected closing ] for block state properties...aft:stone[<--[HERE]"
+ },
+ {
+  "cmd": "setblock 1 2 3 minecraft:stone replace extra",
+  "out": "Incorrect argument for command...e replace extra<--[HERE]"
+ },
+ {
+  "cmd": "setblock a b c stone",
+  "out": "Expected integersetblock a b c stone<--[HERE]"
+ },
+ {
+  "cmd": "setblock ~ 1",
+  "out": "Incomplete (expected 3 coordinates)setblock ~ 1<--[HERE]"
+ },
+ {
+  "cmd": "setblock ~ ^ ~ stone",
+  "out": "Cannot mix world and local coordinates (everything must either use ^ or not)...etblock ~ ^ ~ stone<--[HERE]"
+ },
+ {
+  "cmd": "setblock 1 2 3 minecraft:stone foo",
+  "out": "Incorrect argument for command...aft:stone foo<--[HERE]"
+ },
+ {
+  "cmd": "fill 0 0 0 1 1 1",
+  "out": "Unknown or incomplete command. See below for error... 0 0 1 1 1<--[HERE]"
+ },
+ {
+  "cmd": "fill 0 0 0 1 1 1 stone foo",
+  "out": "Incorrect argument for command...1 1 stone foo<--[HERE]"
+ },
+ {
+  "cmd": "fill 0 0 0 1 1 1 stone replace",
+  "out": "That position is not loaded"
+ },
+ {
+  "cmd": "fill 0 0 0 1 1 1 stone replace foo",
+  "out": "Unknown block type 'minecraft:foo'...e replace foo<--[HERE]"
+ },
+ {
+  "cmd": "tellraw @a {",
+  "out": "Expected literal \"...llraw @a {<--[HERE]"
+ },
+ {
+  "cmd": "tellraw @a",
+  "out": "Unknown or incomplete command. See below for errortellraw @a<--[HERE]"
+ },
+ {
+  "cmd": "tellraw @a abc",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "tellraw @a {\"text\":\"hi\"}",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "tellraw Nobody {\"text\":\"hi\"}",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "title @a title {bad",
+  "out": "Expected literal :...title {bad<--[HERE]"
+ },
+ {
+  "cmd": "title @a times 1 2",
+  "out": "Unknown or incomplete command. See below for error... times 1 2<--[HERE]"
+ },
+ {
+  "cmd": "title @a times a b c",
+  "out": "Expected float... @a times a b c<--[HERE]"
+ },
+ {
+  "cmd": "title @a foo",
+  "out": "Incorrect argument for commandtitle @a foo<--[HERE]"
+ },
+ {
+  "cmd": "title Nobody clear",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "msg",
+  "out": "Unknown or incomplete command. See below for errormsg<--[HERE]"
+ },
+ {
+  "cmd": "msg @a",
+  "out": "Unknown or incomplete command. See below for errormsg @a<--[HERE]"
+ },
+ {
+  "cmd": "msg Nobody hi",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "tell Nobody hi",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "w Nobody hi",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "teammsg hi",
+  "out": "An entity is required to run this command here"
+ },
+ {
+  "cmd": "tm hi",
+  "out": "An entity is required to run this command here"
+ },
+ {
+  "cmd": "ban",
+  "out": "Unknown or incomplete command. See below for errorban<--[HERE]"
+ },
+ {
+  "cmd": "ban @e[type=minecraft:cow]",
+  "out": "Only players may be affected by this command, but the provided selector includes entities...craft:cow]<--[HERE]"
+ },
+ {
+  "cmd": "ban-ip foo",
+  "out": "Invalid IP address or unknown player"
+ },
+ {
+  "cmd": "ban-ip 1.2.3.4 test",
+  "out": "Banned IP 1.2.3.4: test"
+ },
+ {
+  "cmd": "ban-ip 1.2.3.4 test",
+  "out": "Nothing changed. That IP is already banned"
+ },
+ {
+  "cmd": "banlist ips",
+  "out": "There are 1 ban(s):1.2.3.4 was banned by Rcon: test"
+ },
+ {
+  "cmd": "pardon-ip foo",
+  "out": "Invalid IP address"
+ },
+ {
+  "cmd": "pardon-ip 1.2.3.4",
+  "out": "Unbanned IP 1.2.3.4"
+ },
+ {
+  "cmd": "pardon-ip 1.2.3.4",
+  "out": "Nothing changed. That IP isn't banned"
+ },
+ {
+  "cmd": "banlist foo",
+  "out": "Incorrect argument for commandbanlist foo<--[HERE]"
+ },
+ {
+  "cmd": "banlist ips",
+  "out": "There are no bans"
+ },
+ {
+  "cmd": "kick",
+  "out": "Unknown or incomplete command. See below for errorkick<--[HERE]"
+ },
+ {
+  "cmd": "kick Nobody",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "op",
+  "out": "Unknown or incomplete command. See below for errorop<--[HERE]"
+ },
+ {
+  "cmd": "deop Nobody",
+  "out": "Nothing changed. The player is not an operator"
+ },
+ {
+  "cmd": "whitelist",
+  "out": "Unknown or incomplete command. See below for errorwhitelist<--[HERE]"
+ },
+ {
+  "cmd": "whitelist foo",
+  "out": "Incorrect argument for commandwhitelist foo<--[HERE]"
+ },
+ {
+  "cmd": "whitelist list",
+  "out": "There are no whitelisted players"
+ },
+ {
+  "cmd": "whitelist add",
+  "out": "Unknown or incomplete command. See below for error...telist add<--[HERE]"
+ },
+ {
+  "cmd": "whitelist remove Nobody",
+  "out": "Player is not whitelisted"
+ },
+ {
+  "cmd": "whitelist on",
+  "out": "Whitelist is now turned on"
+ },
+ {
+  "cmd": "whitelist on",
+  "out": "Whitelist is already turned on"
+ },
+ {
+  "cmd": "whitelist off",
+  "out": "Whitelist is now turned off"
+ },
+ {
+  "cmd": "whitelist off",
+  "out": "Whitelist is already turned off"
+ },
+ {
+  "cmd": "save-on",
+  "out": "Saving is already turned on"
+ },
+ {
+  "cmd": "save-off",
+  "out": "Automatic saving is now disabled"
+ },
+ {
+  "cmd": "save-off",
+  "out": "Saving is already turned off"
+ },
+ {
+  "cmd": "save-on",
+  "out": "Automatic saving is now enabled"
+ },
+ {
+  "cmd": "spawnpoint 1 2 3 4 5",
+  "out": "Incomplete (expected 2 coordinates)...t 1 2 3 4 5<--[HERE]"
+ },
+ {
+  "cmd": "spawnpoint @a",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "spawnpoint Nobody",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "setworldspawn 1 2",
+  "out": "Incomplete (expected 3 coordinates)...orldspawn 1 2<--[HERE]"
+ },
+ {
+  "cmd": "setworldspawn a",
+  "out": "Expected integer...orldspawn a<--[HERE]"
+ },
+ {
+  "cmd": "tp 1 2",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "tp 1 2 3 4",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "tp @a",
+  "out": "Unknown or incomplete command. See below for errortp @a<--[HERE]"
+ },
+ {
+  "cmd": "tp Nobody 1 2 3",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "tp Nobody Nobody",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "tp 1 2 3 a b",
+  "out": "Incorrect argument for commandtp 1 2 3 a b<--[HERE]"
+ },
+ {
+  "cmd": "tp ^ ^ ^",
+  "out": "An entity is required to run this command here"
+ },
+ {
+  "cmd": "tp ~ ~ 1",
+  "out": "An entity is required to run this command here"
+ },
+ {
+  "cmd": "teleport Nobody 1 2 3 facing 1 2",
+  "out": "Incorrect argument for command...rt Nobody 1 2 3 facing 1 2<--[HERE]"
+ },
+ {
+  "cmd": "teleport Nobody 1 2 3 facing entity",
+  "out": "Unknown or incomplete command. See below for error...ing entity<--[HERE]"
+ },
+ {
+  "cmd": "teleport Nobody 1 2 3 facing entity Nobody foo",
+  "out": "Incorrect argument for command...rt Nobody 1 2 3 facing entity Nobody foo<--[HERE]"
+ },
+ {
+  "cmd": "scoreboard",
+  "out": "Unknown or incomplete command. See below for errorscoreboard<--[HERE]"
+ },
+ {
+  "cmd": "scoreboard foo",
+  "out": "Incorrect argument for command...coreboard foo<--[HERE]"
+ },
+ {
+  "cmd": "scoreboard objectives",
+  "out": "Unknown or incomplete command. See below for error...objectives<--[HERE]"
+ },
+ {
+  "cmd": "scoreboard objectives add",
+  "out": "Unknown or incomplete command. See below for error...ctives add<--[HERE]"
+ },
+ {
+  "cmd": "scoreboard objectives add a",
+  "out": "Unknown or incomplete command. See below for error...ives add a<--[HERE]"
+ },
+ {
+  "cmd": "scoreboard objectives add a foo",
+  "out": "Unknown criterion 'foo'...ves add a foo<--[HERE]"
+ },
+ {
+  "cmd": "scoreboard players",
+  "out": "Unknown or incomplete command. See below for error...rd players<--[HERE]"
+ },
+ {
+  "cmd": "scoreboard players list",
+  "out": "There are no tracked entities"
+ },
+ {
+  "cmd": "execute",
+  "out": "Unknown or incomplete command. See below for errorexecute<--[HERE]"
+ },
+ {
+  "cmd": "execute foo",
+  "out": "Incorrect argument for commandexecute foo<--[HERE]"
+ },
+ {
+  "cmd": "execute as",
+  "out": "Unknown or incomplete command. See below for errorexecute as<--[HERE]"
+ },
+ {
+  "cmd": "execute as @e[type=minecraft:arrow] run",
+  "out": "Unknown or incomplete command. See below for error...arrow] run<--[HERE]"
+ },
+ {
+  "cmd": "execute if",
+  "out": "Unknown or incomplete command. See below for errorexecute if<--[HERE]"
+ },
+ {
+  "cmd": "execute if foo",
+  "out": "Incorrect argument for command...xecute if foo<--[HERE]"
+ },
+ {
+  "cmd": "execute run",
+  "out": "Unknown or incomplete command. See below for error...xecute run<--[HERE]"
+ },
+ {
+  "cmd": "execute run foo",
+  "out": "Incorrect argument for command...ecute run foo<--[HERE]"
+ },
+ {
+  "cmd": "execute run say",
+  "out": "Unknown or incomplete command. See below for error...te run say<--[HERE]"
+ },
+ {
+  "cmd": "data",
+  "out": "Unknown or incomplete command. See below for errordata<--[HERE]"
+ },
+ {
+  "cmd": "tag",
+  "out": "Unknown or incomplete command. See below for errortag<--[HERE]"
+ },
+ {
+  "cmd": "tag @a",
+  "out": "Unknown or incomplete command. See below for errortag @a<--[HERE]"
+ },
+ {
+  "cmd": "tag @a add",
+  "out": "Unknown or incomplete command. See below for errortag @a add<--[HERE]"
+ },
+ {
+  "cmd": "tag @a foo",
+  "out": "Incorrect argument for commandtag @a foo<--[HERE]"
+ },
+ {
+  "cmd": "function",
+  "out": "Unknown or incomplete command. See below for errorfunction<--[HERE]"
+ },
+ {
+  "cmd": "function foo:bar",
+  "out": "Unknown function foo:bar"
+ },
+ {
+  "cmd": "help foo",
+  "out": "Unknown command or insufficient permissions"
+ },
+ {
+  "cmd": "locate",
+  "out": "Unknown or incomplete command. See below for errorlocate<--[HERE]"
+ },
+ {
+  "cmd": "locate biome foo",
+  "out": "Can't find element 'minecraft:foo' of type 'minecraft:worldgen/biome'... biome foo<--[HERE]"
+ },
+ {
+  "cmd": "locate biome minecraft:plains",
+  "out": "The nearest minecraft:plains is at [417, 2, 291] (505 blocks away)"
+ },
+ {
+  "cmd": "random",
+  "out": "Unknown or incomplete command. See below for errorrandom<--[HERE]"
+ },
+ {
+  "cmd": "random value",
+  "out": "Unknown or incomplete command. See below for error...ndom value<--[HERE]"
+ },
+ {
+  "cmd": "random value 0",
+  "out": "The range of the random value must be at least 1"
+ },
+ {
+  "cmd": "random value 1..0",
+  "out": "Min cannot be bigger than max...dom value 1..0<--[HERE]"
+ },
+ {
+  "cmd": "random value 1..1",
+  "out": "The range of the random value must be at least 1"
+ },
+ {
+  "cmd": "random roll 5..5",
+  "out": "The range of the random value must be at least 1"
+ },
+ {
+  "cmd": "summon",
+  "out": "Unknown or incomplete command. See below for errorsummon<--[HERE]"
+ },
+ {
+  "cmd": "summon foo",
+  "out": "Can't find element 'minecraft:foo' of type 'minecraft:entity_type'summon foo<--[HERE]"
+ },
+ {
+  "cmd": "particle",
+  "out": "Unknown or incomplete command. See below for errorparticle<--[HERE]"
+ },
+ {
+  "cmd": "particle foo",
+  "out": "Unknown particle: minecraft:foo...rticle foo<--[HERE]"
+ },
+ {
+  "cmd": "playsound",
+  "out": "Unknown or incomplete command. See below for errorplaysound<--[HERE]"
+ },
+ {
+  "cmd": "playsound foo",
+  "out": "The sound is too far away to be heard"
+ },
+ {
+  "cmd": "enchant",
+  "out": "Unknown or incomplete command. See below for errorenchant<--[HERE]"
+ },
+ {
+  "cmd": "attribute",
+  "out": "Unknown or incomplete command. See below for errorattribute<--[HERE]"
+ },
+ {
+  "cmd": "damage",
+  "out": "Unknown or incomplete command. See below for errordamage<--[HERE]"
+ },
+ {
+  "cmd": "worldborder",
+  "out": "Unknown or incomplete command. See below for error...orldborder<--[HERE]"
+ },
+ {
+  "cmd": "worldborder get",
+  "out": "The world border is currently 59999968 block(s) wide"
+ },
+ {
+  "cmd": "worldborder set",
+  "out": "Unknown or incomplete command. See below for error...border set<--[HERE]"
+ },
+ {
+  "cmd": "worldborder set abc",
+  "out": "Expected double...order set abc<--[HERE]"
+ },
+ {
+  "cmd": "forceload",
+  "out": "Unknown or incomplete command. See below for errorforceload<--[HERE]"
+ },
+ {
+  "cmd": "forceload query",
+  "out": "No force loaded chunks were found in minecraft:overworld"
+ },
+ {
+  "cmd": "reload",
+  "out": "Reloading!"
+ },
+ {
+  "cmd": "spreadplayers",
+  "out": "Unknown or incomplete command. See below for error...eadplayers<--[HERE]"
+ },
+ {
+  "cmd": "clone",
+  "out": "Unknown or incomplete command. See below for errorclone<--[HERE]"
+ },
+ {
+  "cmd": "stopsound",
+  "out": "Unknown or incomplete command. See below for errorstopsound<--[HERE]"
+ },
+ {
+  "cmd": "trigger",
+  "out": "Unknown or incomplete command. See below for errortrigger<--[HERE]"
+ },
+ {
+  "cmd": "me",
+  "out": "Unknown or incomplete command. See below for errorme<--[HERE]"
+ },
+ {
+  "cmd": "say",
+  "out": "Unknown or incomplete command. See below for errorsay<--[HERE]"
+ },
+ {
+  "cmd": "stop foo",
+  "out": "Incorrect argument for commandstop foo<--[HERE]"
+ },
+ {
+  "cmd": "tp Nobody @a",
+  "out": "Incorrect argument for commandtp Nobody @a<--[HERE]"
+ },
+ {
+  "cmd": "kill @a[limit=2",
+  "out": "Expected end of options...@a[limit=2<--[HERE]"
+ },
+ {
+  "cmd": "give @a minecraft:stone[minecraft:foo=1]",
+  "out": "Unknown item component 'minecraft:foo'...aft:stone[minecraft:foo=1]<--[HERE]"
+ },
+ {
+  "cmd": "time set 1d",
+  "out": "Set minecraft:overworld to 24000 tick(s)"
+ },
+ {
+  "cmd": "time set 1.5s",
+  "out": "Set minecraft:overworld to 30 tick(s)"
+ },
+ {
+  "cmd": "time set -1",
+  "out": "Time marker minecraft:-1 does not exist for clock minecraft:overworld"
+ },
+ {
+  "cmd": "time add 1x",
+  "out": "Invalid unit...ime add 1x<--[HERE]"
+ },
+ {
+  "cmd": "tp @e[type=minecraft:arrow] @e[type=minecraft:arrow]",
+  "out": "Incorrect argument for command...ft:arrow] @e[type=minecraft:arrow]<--[HERE]"
+ },
+ {
+  "cmd": "msg @a hi",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "scoreboard objectives list",
+  "out": "There are no objectives"
+ },
+ {
+  "cmd": "scoreboard objectives add a dummy",
+  "out": "Created new objective [a]"
+ },
+ {
+  "cmd": "scoreboard objectives add a dummy",
+  "out": "An objective already exists by that name"
+ },
+ {
+  "cmd": "scoreboard objectives add b dummy {\"text\":\"Bee\",\"color\":\"red\"}",
+  "out": "Created new objective [Bee]"
+ },
+ {
+  "cmd": "scoreboard objectives add h health",
+  "out": "Created new objective [h]"
+ },
+ {
+  "cmd": "scoreboard objectives add t trigger",
+  "out": "Created new objective [t]"
+ },
+ {
+  "cmd": "scoreboard objectives list",
+  "out": "There are 4 objective(s): [a], [t], [Bee], [h]"
+ },
+ {
+  "cmd": "scoreboard objectives remove zzz",
+  "out": "Unknown scoreboard objective 'zzz'"
+ },
+ {
+  "cmd": "scoreboard objectives setdisplay sidebar",
+  "out": "Nothing changed. That display slot is already empty"
+ },
+ {
+  "cmd": "scoreboard objectives setdisplay sidebar a",
+  "out": "Set display slot sidebar to show objective a"
+ },
+ {
+  "cmd": "scoreboard objectives setdisplay sidebar a",
+  "out": "Nothing changed. That display slot is already showing that objective"
+ },
+ {
+  "cmd": "scoreboard objectives setdisplay sidebar b",
+  "out": "Set display slot sidebar to show objective Bee"
+ },
+ {
+  "cmd": "scoreboard objectives setdisplay sidebar",
+  "out": "Cleared any objectives in display slot sidebar"
+ },
+ {
+  "cmd": "scoreboard objectives setdisplay foo",
+  "out": "Unknown display slot 'foo'...isplay foo<--[HERE]"
+ },
+ {
+  "cmd": "scoreboard objectives modify a displayname {\"text\":\"Aye\"}",
+  "out": "Changed the display name of a to [Aye]"
+ },
+ {
+  "cmd": "scoreboard objectives modify a rendertype hearts",
+  "out": "Changed the render type of objective [Aye]"
+ },
+ {
+  "cmd": "scoreboard objectives modify a rendertype integer",
+  "out": "Changed the render type of objective [Aye]"
+ },
+ {
+  "cmd": "scoreboard objectives modify a displayautoupdate true",
+  "out": "Enabled display auto-update for objective a"
+ },
+ {
+  "cmd": "scoreboard objectives modify a displayautoupdate false",
+  "out": "Disabled display auto-update for objective a"
+ },
+ {
+  "cmd": "scoreboard objectives modify a numberformat blank",
+  "out": "Changed default number format of objective a"
+ },
+ {
+  "cmd": "scoreboard objectives modify a numberformat",
+  "out": "Cleared default number format of objective a"
+ },
+ {
+  "cmd": "scoreboard objectives modify zzz displayname x",
+  "out": "Unknown scoreboard objective 'zzz'"
+ },
+ {
+  "cmd": "scoreboard players list",
+  "out": "There are no tracked entities"
+ },
+ {
+  "cmd": "scoreboard players get Alice a",
+  "out": "Can't get value of a for Alice; none is set"
+ },
+ {
+  "cmd": "scoreboard players set Alice a 5",
+  "out": "Set [Aye] for Alice to 5"
+ },
+ {
+  "cmd": "scoreboard players get Alice a",
+  "out": "Alice has 5 [Aye]"
+ },
+ {
+  "cmd": "scoreboard players set Alice h 5",
+  "out": "Scoreboard objective 'h' is read-only"
+ },
+ {
+  "cmd": "scoreboard players set Alice zzz 5",
+  "out": "Unknown scoreboard objective 'zzz'"
+ },
+ {
+  "cmd": "scoreboard players add Alice a 3",
+  "out": "Added 3 to [Aye] for Alice (now 8)"
+ },
+ {
+  "cmd": "scoreboard players remove Alice a 10",
+  "out": "Removed 10 from [Aye] for Alice (now -2)"
+ },
+ {
+  "cmd": "scoreboard players get Alice a",
+  "out": "Alice has -2 [Aye]"
+ },
+ {
+  "cmd": "scoreboard players add Bob a 1",
+  "out": "Added 1 to [Aye] for Bob (now 1)"
+ },
+ {
+  "cmd": "scoreboard players list",
+  "out": "There are 2 tracked entity/entities: Bob, Alice"
+ },
+ {
+  "cmd": "scoreboard players list Alice",
+  "out": "Alice has 1 score(s):[Aye]: -2"
+ },
+ {
+  "cmd": "scoreboard players list Nobody2",
+  "out": "Nobody2 has no scores to show"
+ },
+ {
+  "cmd": "scoreboard players set * a 2",
+  "out": "Set [Aye] for 2 entities to 2"
+ },
+ {
+  "cmd": "scoreboard players add * a 1",
+  "out": "Added 1 to [Aye] for 2 entities"
+ },
+ {
+  "cmd": "scoreboard players get * a",
+  "out": "No relevant score holders could be found"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a = Bob a",
+  "out": "Set [Aye] for Alice to 3"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a += Bob a",
+  "out": "Set [Aye] for Alice to 6"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a *= Bob a",
+  "out": "Set [Aye] for Alice to 18"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a /= Bob a",
+  "out": "Set [Aye] for Alice to 6"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a %= Bob a",
+  "out": "Set [Aye] for Alice to 0"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a >< Bob a",
+  "out": "Set [Aye] for Alice to 3"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a < Bob a",
+  "out": "Set [Aye] for Alice to 0"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a > Bob a",
+  "out": "Set [Aye] for Alice to 0"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a foo Bob a",
+  "out": "Invalid operation"
+ },
+ {
+  "cmd": "scoreboard players set Carl a 0",
+  "out": "Set [Aye] for 0 entities to 0"
+ },
+ {
+  "cmd": "scoreboard players operation Alice a /= Carl a",
+  "out": "Cannot divide by zero"
+ },
+ {
+  "cmd": "scoreboard players operation * a += Bob a",
+  "out": "Updated [Aye] for 3 entities"
+ },
+ {
+  "cmd": "scoreboard players get Alice a",
+  "out": "Alice has 0 [Aye]"
+ },
+ {
+  "cmd": "scoreboard players get Bob a",
+  "out": "Bob has 0 [Aye]"
+ },
+ {
+  "cmd": "scoreboard players reset Alice a",
+  "out": "Reset [Aye] for Alice"
+ },
+ {
+  "cmd": "scoreboard players reset Alice a",
+  "out": "Reset [Aye] for Alice"
+ },
+ {
+  "cmd": "scoreboard players reset Alice",
+  "out": "Reset all scores for Alice"
+ },
+ {
+  "cmd": "scoreboard players reset *",
+  "out": "Reset all scores for 2 entities"
+ },
+ {
+  "cmd": "scoreboard players list",
+  "out": "There are no tracked entities"
+ },
+ {
+  "cmd": "scoreboard players enable Alice a",
+  "out": "Enable only works on trigger-objectives"
+ },
+ {
+  "cmd": "scoreboard players enable Alice t",
+  "out": "Enabled trigger [t] for Alice"
+ },
+ {
+  "cmd": "scoreboard players enable Alice t",
+  "out": "Nothing changed. That trigger is already enabled"
+ },
+ {
+  "cmd": "scoreboard players display name Alice a {\"text\":\"X\"}",
+  "out": "Changed display name to X for Alice in [Aye]"
+ },
+ {
+  "cmd": "scoreboard players display name Alice a",
+  "out": "Cleared display name for Alice in [Aye]"
+ },
+ {
+  "cmd": "scoreboard players display numberformat Alice a blank",
+  "out": "Changed number format for Alice in [Aye]"
+ },
+ {
+  "cmd": "scoreboard players display numberformat Alice a",
+  "out": "Cleared number format for Alice in [Aye]"
+ },
+ {
+  "cmd": "scoreboard objectives remove a",
+  "out": "Removed objective [Aye]"
+ },
+ {
+  "cmd": "scoreboard objectives remove b",
+  "out": "Removed objective [Bee]"
+ },
+ {
+  "cmd": "scoreboard objectives remove h",
+  "out": "Removed objective [h]"
+ },
+ {
+  "cmd": "scoreboard objectives remove t",
+  "out": "Removed objective [t]"
+ },
+ {
+  "cmd": "scoreboard objectives list",
+  "out": "There are no objectives"
+ },
+ {
+  "cmd": "team list",
+  "out": "There are no teams"
+ },
+ {
+  "cmd": "team add red",
+  "out": "Created team [red]"
+ },
+ {
+  "cmd": "team add red",
+  "out": "A team already exists by that name"
+ },
+ {
+  "cmd": "team add blue {\"text\":\"Blue\"}",
+  "out": "Created team [Blue]"
+ },
+ {
+  "cmd": "team list",
+  "out": "There are 2 team(s): [Blue], [red]"
+ },
+ {
+  "cmd": "team list red",
+  "out": "There are no members on team [red]"
+ },
+ {
+  "cmd": "team list zzz",
+  "out": "Unknown team 'zzz'"
+ },
+ {
+  "cmd": "team join red Alice",
+  "out": "Added Alice to team [red]"
+ },
+ {
+  "cmd": "team join red Alice Bob",
+  "out": "Incorrect argument for command...red Alice Bob<--[HERE]"
+ },
+ {
+  "cmd": "team join blue Alice",
+  "out": "Added Alice to team [Blue]"
+ },
+ {
+  "cmd": "team list red",
+  "out": "There are no members on team [red]"
+ },
+ {
+  "cmd": "team list blue",
+  "out": "Team [Blue] has 1 member(s): Alice"
+ },
+ {
+  "cmd": "team join red",
+  "out": "An entity is required to run this command here"
+ },
+ {
+  "cmd": "team leave Alice",
+  "out": "Removed Alice from any team"
+ },
+ {
+  "cmd": "team leave Alice",
+  "out": "Removed 0 members from any team"
+ },
+ {
+  "cmd": "team leave Bob Carl",
+  "out": "Incorrect argument for command...leave Bob Carl<--[HERE]"
+ },
+ {
+  "cmd": "team modify red color red",
+  "out": "Updated the color for team [red] to red"
+ },
+ {
+  "cmd": "team modify red color red",
+  "out": "Nothing changed. That team already has that color"
+ },
+ {
+  "cmd": "team modify red color reset",
+  "out": "Cleared the color for team [red]"
+ },
+ {
+  "cmd": "team modify red color reset",
+  "out": "Nothing changed. That team already has that color"
+ },
+ {
+  "cmd": "team modify red color foo",
+  "out": "Unknown color 'foo'... color foo<--[HERE]"
+ },
+ {
+  "cmd": "team modify red displayName {\"text\":\"R\"}",
+  "out": "Updated the name of team [R]"
+ },
+ {
+  "cmd": "team modify red displayName {\"text\":\"R\"}",
+  "out": "Nothing changed. That team already has that name"
+ },
+ {
+  "cmd": "team modify red friendlyFire false",
+  "out": "Disabled friendly fire for team [R]"
+ },
+ {
+  "cmd": "team modify red friendlyFire false",
+  "out": "Nothing changed. Friendly fire is already disabled for that team"
+ },
+ {
+  "cmd": "team modify red friendlyFire true",
+  "out": "Enabled friendly fire for team [R]"
+ },
+ {
+  "cmd": "team modify red seeFriendlyInvisibles false",
+  "out": "Team [R] can no longer see invisible teammates"
+ },
+ {
+  "cmd": "team modify red seeFriendlyInvisibles true",
+  "out": "Team [R] can now see invisible teammates"
+ },
+ {
+  "cmd": "team modify red seeFriendlyInvisibles true",
+  "out": "Nothing changed. That team can already see invisible teammates"
+ },
+ {
+  "cmd": "team modify red nametagVisibility never",
+  "out": "Nametag visibility for team [R] is now \"Never\""
+ },
+ {
+  "cmd": "team modify red nametagVisibility never",
+  "out": "Nothing changed. Nametag visibility is already that value"
+ },
+ {
+  "cmd": "team modify red deathMessageVisibility hideForOwnTeam",
+  "out": "Death message visibility for team [R] is now \"Hide for own team\""
+ },
+ {
+  "cmd": "team modify red collisionRule pushOtherTeams",
+  "out": "Collision rule for team [R] is now \"Push other teams\""
+ },
+ {
+  "cmd": "team modify red collisionRule pushOtherTeams",
+  "out": "Nothing changed. Collision rule is already that value"
+ },
+ {
+  "cmd": "team modify red prefix {\"text\":\"[R]\"}",
+  "out": "Team prefix set to [R]"
+ },
+ {
+  "cmd": "team modify red suffix {\"text\":\"!\"}",
+  "out": "Team suffix set to !"
+ },
+ {
+  "cmd": "team modify zzz color red",
+  "out": "Unknown team 'zzz'"
+ },
+ {
+  "cmd": "team join red Alice",
+  "out": "Added Alice to team [R]"
+ },
+ {
+  "cmd": "team empty red",
+  "out": "Removed 1 member(s) from team [R]"
+ },
+ {
+  "cmd": "team empty red",
+  "out": "Nothing changed. That team is already empty"
+ },
+ {
+  "cmd": "team empty zzz",
+  "out": "Unknown team 'zzz'"
+ },
+ {
+  "cmd": "team remove red",
+  "out": "Removed team [R]"
+ },
+ {
+  "cmd": "team remove blue",
+  "out": "Removed team [Blue]"
+ },
+ {
+  "cmd": "team remove red",
+  "out": "Unknown team 'red'"
+ },
+ {
+  "cmd": "team list",
+  "out": "There are no teams"
+ },
+ {
+  "cmd": "tag @e[type=minecraft:arrow] add x",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "tag @e[type=minecraft:arrow] list",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "tag Alice add x",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "tag @a list",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "trigger a",
+  "out": "A player is required to run this command here"
+ },
+ {
+  "cmd": "trigger zzz",
+  "out": "A player is required to run this command here"
+ },
+ {
+  "cmd": "scoreboard objectives add e dummy",
+  "out": "Created new objective [e]"
+ },
+ {
+  "cmd": "scoreboard objectives add f dummy",
+  "out": "Created new objective [f]"
+ },
+ {
+  "cmd": "execute run scoreboard players set A e 3",
+  "out": "Set [e] for A to 3"
+ },
+ {
+  "cmd": "execute store result score B e run scoreboard players get A e",
+  "out": "A has 3 [e]"
+ },
+ {
+  "cmd": "scoreboard players get B e",
+  "out": "B has 3 [e]"
+ },
+ {
+  "cmd": "execute store success score C e run scoreboard players get A e",
+  "out": "A has 3 [e]"
+ },
+ {
+  "cmd": "execute store success score C e run scoreboard players get Nobody e",
+  "out": "Can't get value of e for Nobody; none is set"
+ },
+ {
+  "cmd": "scoreboard players get C e",
+  "out": "C has 0 [e]"
+ },
+ {
+  "cmd": "execute store result score D e run gamerule keep_inventory",
+  "out": "Game rule keep_inventory is currently set to false"
+ },
+ {
+  "cmd": "scoreboard players get D e",
+  "out": "D has 0 [e]"
+ },
+ {
+  "cmd": "execute store success score D f run gamerule keep_inventory false",
+  "out": "Game rule keep_inventory is already set to false"
+ },
+ {
+  "cmd": "scoreboard players get D f",
+  "out": "D has 0 [f]"
+ },
+ {
+  "cmd": "execute store result score D f run time set 9",
+  "out": "Set minecraft:overworld to 9 tick(s)"
+ },
+ {
+  "cmd": "scoreboard players get D f",
+  "out": "D has 9 [f]"
+ },
+ {
+  "cmd": "execute store result score G e run scoreboard players set H e 7",
+  "out": "Set [e] for H to 7"
+ },
+ {
+  "cmd": "scoreboard players get G e",
+  "out": "G has 7 [e]"
+ },
+ {
+  "cmd": "execute store result score G e run scoreboard players add * e 1",
+  "out": "Added 1 to [e] for 7 entities"
+ },
+ {
+  "cmd": "scoreboard players get G e",
+  "out": "G has 27 [e]"
+ },
+ {
+  "cmd": "execute if score A e = B e run say yes",
+  "out": ""
+ },
+ {
+  "cmd": "execute if score A e = B e",
+  "out": "Test passed"
+ },
+ {
+  "cmd": "execute unless score A e = B e",
+  "out": "Test failed"
+ },
+ {
+  "cmd": "execute if score A e matches 3",
+  "out": "Test failed"
+ },
+ {
+  "cmd": "execute if score A e matches 4..",
+  "out": "Test passed"
+ },
+ {
+  "cmd": "execute unless score A e matches 4..",
+  "out": "Test failed"
+ },
+ {
+  "cmd": "execute if score A e matches ..2",
+  "out": "Test failed"
+ },
+ {
+  "cmd": "execute if score Nobody e matches 0..",
+  "out": "Test failed"
+ },
+ {
+  "cmd": "execute if score A e < B e",
+  "out": "Test failed"
+ },
+ {
+  "cmd": "execute if score A e >= B e",
+  "out": "Test passed"
+ },
+ {
+  "cmd": "execute if score A zzz = B e",
+  "out": "Unknown scoreboard objective 'zzz'"
+ },
+ {
+  "cmd": "execute if entity @e[type=minecraft:arrow]",
+  "out": "Test failed"
+ },
+ {
+  "cmd": "execute unless entity @e[type=minecraft:arrow]",
+  "out": "Test passed"
+ },
+ {
+  "cmd": "execute if entity @e[type=minecraft:arrow] run say hi",
+  "out": ""
+ },
+ {
+  "cmd": "execute if dimension minecraft:overworld",
+  "out": "Test passed"
+ },
+ {
+  "cmd": "execute unless dimension minecraft:overworld",
+  "out": "Test failed"
+ },
+ {
+  "cmd": "execute if dimension foo",
+  "out": "Unknown dimension 'minecraft:foo'"
+ },
+ {
+  "cmd": "execute if loaded 0 0 0",
+  "out": "Test failed"
+ },
+ {
+  "cmd": "execute if block 0 -100 0 minecraft:stone",
+  "out": "That position is not loaded"
+ },
+ {
+  "cmd": "execute if block 0 0 0 foo",
+  "out": "Unknown block type 'minecraft:foo'...ock 0 0 0 foo<--[HERE]"
+ },
+ {
+  "cmd": "execute as @e[type=minecraft:arrow] run say hi",
+  "out": ""
+ },
+ {
+  "cmd": "execute as @e[type=minecraft:arrow] at @s run say hi",
+  "out": ""
+ },
+ {
+  "cmd": "execute positioned 1 2 3 run tp @e[type=minecraft:arrow] ~ ~ ~",
+  "out": "No entity was found"
+ },
+ {
+  "cmd": "execute positioned 1 2 3 run setworldspawn ~ ~ ~",
+  "out": "Set the world spawn point to 1, 2, 3 [0.0, 0.0] in minecraft:overworld"
+ },
+ {
+  "cmd": "execute align xyz positioned 1.5 2.5 3.5 run setworldspawn ~ ~ ~",
+  "out": "Set the world spawn point to 1, 2, 3 [0.0, 0.0] in minecraft:overworld"
+ },
+ {
+  "cmd": "execute align xyz positioned 1.5 2.5 3.5 run spawnpoint @a ~ ~ ~",
+  "out": "No player was found"
+ },
+ {
+  "cmd": "execute in minecraft:overworld run say x",
+  "out": ""
+ },
+ {
+  "cmd": "execute in foo run say x",
+  "out": "Unknown dimension 'minecraft:foo'"
+ },
+ {
+  "cmd": "execute anchored feet run say x",
+  "out": ""
+ },
+ {
+  "cmd": "execute anchored foo run say x",
+  "out": "Invalid entity anchor position foo... anchored foo run say x<--[HERE]"
+ },
+ {
+  "cmd": "execute rotated 1 2 run say x",
+  "out": ""
+ },
+ {
+  "cmd": "execute facing 1 2 3 run say x",
+  "out": ""
+ },
+ {
+  "cmd": "execute facing entity @e[type=minecraft:arrow] eyes run say x",
+  "out": ""
+ },
+ {
+  "cmd": "execute on owner run say x",
+  "out": ""
+ },
+ {
+  "cmd": "execute store result score A zzz run say x",
+  "out": "Unknown scoreboard objective 'zzz'"
+ },
+ {
+  "cmd": "execute store result score A e run",
+  "out": "Unknown or incomplete command. See below for error...re A e run<--[HERE]"
+ },
+ {
+  "cmd": "execute run execute run execute run say x",
+  "out": ""
+ },
+ {
+  "cmd": "scoreboard objectives remove e",
+  "out": "Removed objective [e]"
+ },
+ {
+  "cmd": "scoreboard objectives remove f",
+  "out": "Removed objective [f]"
+ },
+ {
+  "cmd": "scoreboard players reset *",
+  "out": "Reset all scores for 7 entities"
+ }
+]
