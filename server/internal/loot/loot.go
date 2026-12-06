@@ -65,6 +65,8 @@ type Context struct {
 	Tool      *Tool             // nil なら道具のパラメータなし(素手は空の Tool を渡す)
 	HasEntity bool              // 壊した主体(プレイヤー)がいるか(this_entity)
 	Explosion *float32          // 爆発の半径(爆発で壊れたとき)
+	// Entity は生き物が倒れたときのルートテーブル用(nil ならブロック用)
+	Entity *EntityCtx
 	// BlockAt は壊したブロックからの相対位置のブロック(location_check 用)
 	BlockAt func(dx, dy, dz int) (block string, props map[string]string)
 }
@@ -87,6 +89,11 @@ func Drops(ctx *Context) ([]Stack, error) {
 		return nil, nil
 	}
 	e := &eval{ctx: ctx}
+	return e.table(t), e.err
+}
+
+// table は 1 つのテーブルを評価する(プールごとに条件・修飾子・ロール)。
+func (e *eval) table(t map[string]any) []Stack {
 	var out []Stack
 	pools, _ := t["pools"].([]any)
 	tableFns := fnList(t["modifier"])
@@ -113,10 +120,10 @@ func Drops(ctx *Context) ([]Stack, error) {
 			e.addRandomItem(pm["entries"], sink)
 		}
 		if e.err != nil {
-			return nil, e.err
+			return nil
 		}
 	}
-	return out, e.err
+	return out
 }
 
 type eval struct {
@@ -198,6 +205,11 @@ func (e *eval) cond(c any) bool {
 	if !ok {
 		e.fail("条件の形が不明: %v", c)
 		return false
+	}
+	if e.ctx.Entity != nil {
+		if r, ok := e.condEntity(m); ok {
+			return r
+		}
 	}
 	switch typ(m) {
 	case "all_of":
@@ -412,6 +424,11 @@ func (e *eval) apply(f map[string]any, s Stack) Stack {
 	if c, ok := f["condition"]; ok && !e.cond(c) {
 		return s
 	}
+	if e.ctx.Entity != nil {
+		if r, ok := e.applyEntity(f, s); ok {
+			return r
+		}
+	}
 	switch typ(f) {
 	case "set_count":
 		base := 0
@@ -486,7 +503,8 @@ type leaf struct {
 	weight int
 	item   string
 	fns    []map[string]any
-	empty  bool // dynamic / empty(アイテムを出さない)
+	empty  bool   // dynamic / empty(アイテムを出さない)
+	sub    string // loot_table(別のテーブルを呼ぶ。乱数は呼び出し側のものを使う)
 }
 
 func (e *eval) addRandomItem(entries any, sink func(Stack)) {
@@ -517,6 +535,10 @@ func (e *eval) addRandomItem(entries any, sink func(Stack)) {
 	if pick.empty {
 		return
 	}
+	if pick.sub != "" {
+		e.runRef(pick.sub, pick.fns, sink)
+		return
+	}
 	sink(e.applyAll(pick.fns, Stack{Item: pick.item, Count: 1}))
 }
 
@@ -544,6 +566,9 @@ func (e *eval) expand(en map[string]any, out func(leaf)) bool {
 			}
 		}
 		return true
+	case "loot_table":
+		out(leaf{weight: max(entryWeight(en), 0), fns: fnList(en["modifier"]), sub: refName(en["value"])})
+		return true
 	case "item", "dynamic", "empty":
 		w := 1
 		if v, ok := en["weight"]; ok {
@@ -562,4 +587,11 @@ func (e *eval) expand(en map[string]any, out func(leaf)) bool {
 	}
 	e.fail("未対応のエントリ: %s", typ(en))
 	return false
+}
+
+func entryWeight(en map[string]any) int {
+	if v, ok := en["weight"]; ok {
+		return int(num(v))
+	}
+	return 1
 }

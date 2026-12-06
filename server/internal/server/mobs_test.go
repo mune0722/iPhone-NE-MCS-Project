@@ -62,3 +62,39 @@ func TestPlayerAttack(t *testing.T) {
 		t.Fatal("無敵時間中に増えた", m.Health)
 	}
 }
+
+// 豚をプレイヤーが殺すと、豚肉(1〜3)と経験値オーブが出る。子どもは何も落とさない。
+func TestMobDrops(t *testing.T) {
+	s := New(Config{Port: 0, Seed: 1, ViewDistance: 8}, nil, 32)
+	p := &Player{s: s, sv: newSurvival(), eid: 1, name: "T", out: make(chan []byte, 10000), closed: make(chan struct{}), chunks: map[[2]int]bool{{0, 0}: true}}
+	p.joined = true
+	p.x, p.y, p.z = 0.5, 200, 0.5
+	s.players[1] = p
+	s.level.Get(0, 0, 0)
+	p.inv[36] = stack{id: itemID("diamond_sword"), n: 1}
+	m := s.summonMob("minecraft:pig", 0.5, 200, 2.5)
+	m.Age = 0
+	for i := 0; i < 20; i++ {
+		s.tickAttackState(p)
+	}
+	s.handleAttack(p, m.ID)
+	m.DamageCooldown = 0
+	s.handleAttack(p, m.ID) // 強さが戻っていないので 1.4 ほど。体力 3 を削りきるまで繰り返す
+	for i := 0; i < 40 && !m.Dead; i++ {
+		s.tickAttackState(p)
+		m.DamageCooldown = 0
+		s.handleAttack(p, m.ID)
+	}
+	if !m.Dead || len(s.items) == 0 {
+		t.Fatal("死なない・落とさない", m.Dead, len(s.items))
+	}
+	var pork bool
+	for _, it := range s.items {
+		if it.Stack.Item == "minecraft:porkchop" && it.Stack.Count >= 1 && it.Stack.Count <= 3 {
+			pork = true
+		}
+	}
+	if !pork || len(s.orbs) == 0 {
+		t.Fatal("豚肉・経験値なし", pork, len(s.orbs))
+	}
+}
