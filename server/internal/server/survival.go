@@ -180,6 +180,7 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 		sv.lastHurt = amount
 		sv.invulnerable = 20
 	}
+	amount = s.damageAfterArmor(p, damageType, amount) // LivingEntity.getDamageAfterArmorAbsorb
 	sv.health = max(sv.health-amount, 0)
 	p.addExhaustion(dt.exhaustion) // Player.actuallyHurt
 	ev := proto.NewPacket(pDamageEvent)
@@ -202,6 +203,7 @@ var damageTypes = map[string]struct {
 	bypass     bool // #bypasses_invulnerability(クリエイティブでも効く)
 	fire       bool // #is_fire
 }{
+	// 防具を貫通するもの(#bypasses_armor)は bypassesArmor を見る
 	"minecraft:fall":         {0, "death.fell.accident.generic", false, false}, // fall_variants(はしご・ツタなどの言い分けは未対応)
 	"minecraft:starve":       {0, "death.attack.starve", false, false},
 	"minecraft:drown":        {0, "death.attack.drown", false, false},

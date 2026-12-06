@@ -61,3 +61,21 @@ func TestToolWear(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestArmor(t *testing.T) {
+	s := New(Config{Port: 0, Seed: 1}, nil, 32)
+	p := &Player{s: s, sv: newSurvival(), eid: 1, name: "T", out: make(chan []byte, 10000), closed: make(chan struct{})}
+	for slot, n := range map[int]string{5: "diamond_helmet", 6: "diamond_chestplate", 7: "diamond_leggings", 8: "diamond_boots"} {
+		p.inv[slot] = stack{id: itemID(n), n: 1}
+	}
+	// 防具 20・強靭 8 で溶岩 4 → 4 × (1 − 19/25) = 0.96
+	if got := s.damageAfterArmor(p, "minecraft:lava", 4); got != 4*(1-float32(19)/25) {
+		t.Fatal(got)
+	}
+	if p.inv[6].dmg != 1 {
+		t.Fatal("防具が傷まない", p.inv[6].dmg)
+	}
+	if got := s.damageAfterArmor(p, "minecraft:fall", 4); got != 4 {
+		t.Fatal("落下は防具を貫通する", got)
+	}
+}

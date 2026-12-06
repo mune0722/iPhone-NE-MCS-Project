@@ -18,13 +18,16 @@ import (
 var itemsGz []byte
 
 type info struct {
-	Max  int32   `json:"max"`
-	Slot string  `json:"slot"`
-	Dmg  int32   `json:"dmg"`
-	DPB  int32   `json:"dpb"`  // minecraft:tool の damage_per_block(道具でなければ 0)
-	Food []any   `json:"food"` // [nutrition, saturation, can_always_eat]
-	Use  float64 `json:"use"`  // consume_seconds(consumable がなければ 0)
-	Rem  string  `json:"rem"`  // use_remainder
+	Max    int32   `json:"max"`
+	Slot   string  `json:"slot"`
+	Dmg    int32   `json:"dmg"`
+	DPB    int32   `json:"dpb"`    // minecraft:tool の damage_per_block(道具でなければ 0)
+	Armor  float64 `json:"armor"`  // attribute_modifiers の minecraft:armor(add_value の合計)
+	Tough  float64 `json:"tough"`  // minecraft:armor_toughness
+	Resist string  `json:"resist"` // minecraft:damage_resistant の types(#minecraft:is_fire など)
+	Food   []any   `json:"food"`   // [nutrition, saturation, can_always_eat]
+	Use    float64 `json:"use"`    // consume_seconds(consumable がなければ 0)
+	Rem    string  `json:"rem"`    // use_remainder
 	// Fuel は minecraft:cooking_fuel をブロック(かまど・燻製器・溶鉱炉)ごとに解決した [燃焼時間, 速度倍率]。
 	Fuel map[string][2]float64 `json:"fuel"`
 }
@@ -145,3 +148,9 @@ func MaxDamage(id int32) int32 { return byName[names[id]].Dmg }
 
 // DamagePerBlock は minecraft:tool の damage_per_block(道具でなければ 0)。
 func DamagePerBlock(id int32) int32 { return byName[names[id]].DPB }
+
+// Armor は防具の armor と armor_toughness(add_value)。
+func Armor(id int32) (armor, toughness float64) { e := byName[names[id]]; return e.Armor, e.Tough }
+
+// DamageResistant は minecraft:damage_resistant の types(なければ "")。
+func DamageResistant(id int32) string { return byName[names[id]].Resist }

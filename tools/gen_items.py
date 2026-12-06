@@ -44,6 +44,12 @@ for f in sorted(os.listdir(comp)):
         e['slot'] = c['minecraft:equippable']['slot']
     if 'minecraft:max_damage' in c:
         e['dmg'] = c['minecraft:max_damage']
+    for m in c.get('minecraft:attribute_modifiers', []):
+        if m.get('operation') == 'add_value' and m['type'] in ('minecraft:armor', 'minecraft:armor_toughness'):
+            k = 'armor' if m['type'] == 'minecraft:armor' else 'tough'
+            e[k] = e.get(k, 0) + m['amount']
+    if 'minecraft:damage_resistant' in c:
+        e['resist'] = c['minecraft:damage_resistant']['types']
     if 'minecraft:tool' in c:
         e['dpb'] = c['minecraft:tool'].get('damage_per_block', 1)
     if 'minecraft:food' in c:

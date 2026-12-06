@@ -47,3 +47,51 @@ func (s *Server) mineBlock(p *Player, old uint16) {
 		p.sendInventory()
 	}
 }
+
+// bypassesArmor は #minecraft:bypasses_armor。
+var bypassesArmor = map[string]bool{
+	"minecraft:on_fire": true, "minecraft:in_wall": true, "minecraft:cramming": true, "minecraft:drown": true,
+	"minecraft:fly_into_wall": true, "minecraft:generic": true, "minecraft:wither": true, "minecraft:dragon_breath": true,
+	"minecraft:starve": true, "minecraft:fall": true, "minecraft:ender_pearl": true, "minecraft:freeze": true,
+	"minecraft:stalagmite": true, "minecraft:magic": true, "minecraft:indirect_magic": true, "minecraft:out_of_world": true,
+	"minecraft:generic_kill": true, "minecraft:sonic_boom": true, "minecraft:outside_border": true,
+}
+
+// 防具のスロット(足・脚・胴・頭の順。Player.hurtArmor が渡す順)
+var armorSlots = []int{8, 7, 6, 5}
+
+// damageAfterArmor は getDamageAfterArmorAbsorb:防具を傷め(doHurtEquipment)、CombatRules.getDamageAfterAbsorb で減らす。
+// 防具の効き目を変えるエンチャント(modifyArmorEffectiveness)は未対応。
+func (s *Server) damageAfterArmor(p *Player, damageType string, amount float32) float32 {
+	if bypassesArmor[damageType] {
+		return amount
+	}
+	// doHurtEquipment
+	if amount > 0 {
+		n := int32(max(amount/4, 1))
+		for _, slot := range armorSlots {
+			st := p.inv[slot]
+			if st.empty() || item.EquipSlot(st.id) == "" {
+				continue
+			}
+			if r := item.DamageResistant(st.id); r == "#minecraft:is_fire" && damageTypes[damageType].fire { // canBeHurtBy
+				continue
+			}
+			s.hurtAndBreak(p, slot, n)
+		}
+		p.sendInventory()
+	}
+	var armor, tough float64
+	for _, slot := range armorSlots {
+		if st := p.inv[slot]; !st.empty() {
+			a, t := item.Armor(st.id)
+			armor += a
+			tough += t
+		}
+	}
+	armorValue := float32(int32(min(armor, 30))) // getArmorValue: (int) floor、属性の上限 30
+	t := float32(min(tough, 20))
+	f := 2 + t/4
+	f1 := min(max(armorValue-amount/f, armorValue*0.2), 20)
+	return amount * (1 - f1/25)
+}
