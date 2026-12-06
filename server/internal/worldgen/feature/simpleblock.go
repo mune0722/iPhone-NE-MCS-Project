@@ -96,7 +96,7 @@ func parseStateProvider(v any) stateProvider {
 var tallPlants = map[string]bool{
 	"minecraft:tall_grass": true, "minecraft:large_fern": true, "minecraft:sunflower": true,
 	"minecraft:lilac": true, "minecraft:rose_bush": true, "minecraft:peony": true,
-	"minecraft:tall_seagrass": true,
+	"minecraft:tall_seagrass": true, "minecraft:small_dripleaf": true,
 }
 
 type simpleBlock struct {
@@ -144,6 +144,17 @@ func (sb *simpleBlock) Place(reg *Region, r Random, pos Pos) bool {
 		upper, ok2 := blockstate.With(int32(s), "half", "upper")
 		if !ok1 || !ok2 {
 			panic("feature: DoublePlantBlock の half")
+		}
+		// DoublePlantBlock.copyWaterloggedFrom: waterlogged を持つ状態はその位置が水かどうかで決める
+		if _, has := st.Props["waterlogged"]; has {
+			wl := func(y int32) string {
+				if FluidTag("water")[FluidName(reg.State(pos.X, y, pos.Z))] {
+					return "true"
+				}
+				return "false"
+			}
+			lower, _ = blockstate.With(lower, "waterlogged", wl(pos.Y))
+			upper, _ = blockstate.With(upper, "waterlogged", wl(pos.Y+1))
 		}
 		reg.SetBlock(pos.X, pos.Y, pos.Z, uint16(lower))
 		reg.SetBlock(pos.X, pos.Y+1, pos.Z, uint16(upper))
