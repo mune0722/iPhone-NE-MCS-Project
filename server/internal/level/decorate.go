@@ -5,7 +5,17 @@ import (
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/feature"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/gen"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/structure"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/terrain"
 )
+
+// structWorld は構造物の開始位置の判定に使う世界(高さとバイオームを生成器から引く)。
+type structWorld struct{ g *gen.Generator }
+
+func (w structWorld) BaseHeight(x, z int32, hm terrain.Heightmap) int32 {
+	return w.g.BaseHeight(x, z, hm)
+}
+func (w structWorld) NoiseBiome(qx, qy, qz int32) string { return w.g.SampleBiome(qx, qy, qz) }
 
 // decorator は地物の段階(ChunkStatus.FEATURES)。
 // チャンク C の地物は C を中心とする 3×3 に書き込むので、C が完成するのは C の周り 3×3 すべての装飾が終わったとき。
@@ -16,10 +26,14 @@ type decorator struct {
 	w         *feature.World
 	decorated map[[2]int32]bool
 	finished  map[[2]int32]bool
+	// structs は構造物(STRUCTURE_STARTS・REFERENCES)。地物の各段階の先頭で構造物を置く。
+	structs *structure.Manager
 }
 
 func newDecorator(seed int64) *decorator {
-	return &decorator{w: feature.NewWorld(gen.New(seed).FeatureSource()), decorated: map[[2]int32]bool{}, finished: map[[2]int32]bool{}}
+	sg := gen.New(seed)
+	return &decorator{w: feature.NewWorld(gen.New(seed).FeatureSource()), decorated: map[[2]int32]bool{}, finished: map[[2]int32]bool{},
+		structs: structure.NewManager(seed, structWorld{sg}, sg.SampleBiome)}
 }
 
 // finish は地物まで終えたチャンクのブロック状態を返す(呼んだワーカーの生成器で足りない彫りを作る)。
@@ -51,7 +65,7 @@ func (d *decorator) finish(g *gen.Generator, cx, cz int32) ([]uint16, map[[3]int
 		for dz := int32(-1); dz <= 1; dz++ {
 			k := [2]int32{cx + dx, cz + dz}
 			if !d.decorated[k] {
-				d.w.Decorate(k[0], k[1], feature.Options{})
+				d.w.Decorate(k[0], k[1], feature.Options{StepHook: d.structs.StepHook()})
 				d.decorated[k] = true
 			}
 		}

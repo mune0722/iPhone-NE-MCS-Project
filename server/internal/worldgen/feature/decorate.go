@@ -100,9 +100,13 @@ func (w *World) Decorate(cx, cz int32, opt Options) (skipped []string) {
 	pl := &placer{reg: reg}
 	origin := Pos{originX, MinY, originZ}
 	seen := map[string]bool{}
-	for s := range steps {
+	// GenerationStep.Decoration は 11 段階(地物の段階が少なくても構造物の段階は回す)
+	for s := 0; s < max(len(steps), 11); s++ {
 		if opt.StepHook != nil {
 			opt.StepHook(reg, rnd, decSeed, s)
+		}
+		if s >= len(steps) {
+			continue
 		}
 		var idxs []int32
 		have := map[int32]bool{}

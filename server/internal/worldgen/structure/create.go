@@ -3,7 +3,7 @@ package structure
 import "github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
 
 // Supported は構造物の生成(findGenerationPoint)を実装済みか。
-func (s *Structure) Supported() bool { return s.Jigsaw != nil }
+func (s *Structure) Supported() bool { return s.Jigsaw != nil && s.Jigsaw.StartJigsaw == "" }
 
 // CreateStarts は ChunkGenerator.createStructures(STRUCTURE_STARTS の段階)。新しいチャンク (cx, cz) に作られる
 // StructureStart を、構造物名 → Start で返す。StructureSet はレジストリ順(名前の昇順)に見る。
@@ -11,7 +11,7 @@ func (s *Structure) Supported() bool { return s.Jigsaw != nil }
 func (s *State) CreateStarts(w World, cx, cz int32) map[string]*Start {
 	out := map[string]*Start{}
 	for _, set := range Sets() {
-		if !s.IsStructureChunk(set, cx, cz) {
+		if !setSupported(set) || !s.IsStructureChunk(set, cx, cz) {
 			continue
 		}
 		// 同じ組に有効な開始が既にあれば何もしない(新しいチャンクなので、この呼び出しの中で作ったものだけが対象)
@@ -67,4 +67,14 @@ func (s *State) tryGenerate(w World, name string, cx, cz int32, out map[string]*
 	}
 	out[name] = start
 	return true
+}
+
+// setSupported は組の中に実装済みの構造物が 1 つでもあるか(なければ何も作れないので判定を省く)。
+func setSupported(set *Set) bool {
+	for _, e := range set.Structs {
+		if st, err := GetStructure(e.Structure); err == nil && st.Supported() {
+			return true
+		}
+	}
+	return false
 }
