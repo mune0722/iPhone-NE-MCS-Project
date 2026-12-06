@@ -4,10 +4,12 @@ import (
 	"math"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
 )
 
 // このファイルは ai.util の RandomPos・DefaultRandomPos・LandRandomPos・GoalUtils(26.3 の javap で読んで合わせた)。
-// Math.sin / Math.cos は Java と Go で最後の 1 ulp が違うことがある。
+// Math.sin / Math.cos は fdlibm 相当の rng.StrictSin / StrictCos で置き換えた(HotSpot の intrinsic と 1ulp 違う可能性は残る。要確認)。
+// 要確認: walkTargetValue は Animal のもの(PathfinderMob 既定は 0)。非 Animal のモブには別途。
 
 // Lighting は World が実装すると明るさが分かる(LevelReader.getMaxLocalRawBrightness)。
 type Lighting interface {
@@ -102,8 +104,8 @@ func (m *Mob) generateRandomDirectionWithinRadians(minH, maxH float64, vRange, y
 	e := d + float64(float32(2.0*m.nextFloat())-1.0)*maxAngle
 	t := math.Sqrt(m.R.NextDouble())
 	f := (minH + t*(maxH-minH)) * float64(float32(1.4142135623730951))
-	g := -f * math.Sin(e)
-	h := f * math.Cos(e)
+	g := -f * rng.StrictSin(e)
+	h := f * rng.StrictCos(e)
 	if math.Abs(g) > maxH || math.Abs(h) > maxH {
 		return Pos3{}, false
 	}

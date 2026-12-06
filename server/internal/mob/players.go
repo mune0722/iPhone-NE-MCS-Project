@@ -10,7 +10,8 @@ type PlayerInfo struct {
 	Creative   bool
 	Visibility float64 // LivingEntity.getVisibilityPercent(動物には、しゃがみ・透明・防具の割合だけが効く)
 	// Holding は主手・副手のアイテム名(空なら ""。TemptGoal・繁殖・毛刈りが見る)。
-	Main, Off string
+	Main, Off  string
+	XRot, YRot float32
 }
 
 // PlayerSource は World が実装すると、モブがプレイヤーを探せる(ServerLevel.players)。参加順。
@@ -31,6 +32,8 @@ type TargetingConditions struct {
 	CheckLineOfSight  bool
 	TestInvisible     bool
 	NotRidingSelector bool // EntitySelector.notRiding(mob)(今は乗り物がないので常に通る)
+	// Selector は TargetingConditions.selector(canBeSeenByAnyone の次に見る)。
+	Selector func(PlayerInfo) bool
 }
 
 // ForNonCombat は TargetingConditions.forNonCombat(range -1、視線あり、透明テストあり)。
@@ -41,6 +44,9 @@ func ForNonCombat() *TargetingConditions {
 // TestPlayer は TargetingConditions.test(level, mob, player)。
 func (c *TargetingConditions) TestPlayer(m *Mob, p PlayerInfo) bool {
 	if p.Spectator || !p.Alive { // canBeSeenByAnyone
+		return false
+	}
+	if c.Selector != nil && !c.Selector(p) {
 		return false
 	}
 	if c.Range > 0 {
@@ -80,4 +86,34 @@ func (m *Mob) NearestPlayer(c *TargetingConditions, x, y, z float64) (PlayerInfo
 		}
 	}
 	return out, found
+}
+
+// TestMob は TargetingConditions.test(level, mob, 相手のモブ)(非戦闘。透明・視線は動物では常に通る)。
+func (c *TargetingConditions) TestMob(m, o *Mob) bool {
+	if m == o || !o.IsAlive() {
+		return false
+	}
+	if c.Range > 0 {
+		e := c.Range
+		if e < 2.0 {
+			e = 2.0
+		}
+		if m.DistanceToSqr(o.X, o.Y, o.Z) > e*e {
+			return false
+		}
+	}
+	if c.CheckLineOfSight && !m.Sensing.HasLineOfSight(o.ID, o.X, o.EyeY(), o.Z) {
+		return false
+	}
+	return true
+}
+
+// playerByID は今の位置のプレイヤー。
+func (m *Mob) playerByID(id int32) (PlayerInfo, bool) {
+	for _, p := range m.players() {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return PlayerInfo{}, false
 }

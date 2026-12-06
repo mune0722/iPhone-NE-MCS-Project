@@ -91,6 +91,7 @@ func (m *Mob) Tick() {
 	if m.Removed {
 		return
 	}
+	m.checkDespawn() // ServerLevel の entity ループは tick の前に checkDespawn を呼ぶ
 	m.TickCount++
 	// Entity.baseTick
 	m.OldX, m.OldY, m.OldZ = m.X, m.Y, m.Z
@@ -102,6 +103,7 @@ func (m *Mob) Tick() {
 	m.baseTickLiving()
 	if !m.Removed {
 		m.AiStep(m.serverAiStep)
+		m.animalAiStep()
 	}
 	m.Body.ClientTick()
 	m.OldYaw = wrapBack(m.OldYaw, m.Yaw)
@@ -174,3 +176,20 @@ func (m *Mob) nextInt(n int) int { return int(m.R.NextIntN(int32(n))) }
 
 // wasteTime はテスト用。
 func (m *Mob) horizontalDistance(x, z float64) float64 { return math.Hypot(m.X-x, m.Z-z) }
+
+// checkDespawn は Mob.checkDespawn(動物は removeWhenFarAway が偽なので消えない。近くに人がいれば noActionTime を 0 に戻す)。
+// 近さは CREATURE の noDespawnDistance 32(2 乗 1024)。
+func (m *Mob) checkDespawn() {
+	best := -1.0
+	for _, p := range m.players() {
+		if p.Spectator {
+			continue
+		}
+		if d := m.DistanceToSqr(p.X, p.Y, p.Z); best < 0 || d < best {
+			best = d
+		}
+	}
+	if best >= 0 && best < 32*32 {
+		m.NoActionTime = 0
+	}
+}

@@ -1449,6 +1449,12 @@ var tagData = map[string]map[string]map[string]bool{
 		"suppresses_bounce": {
 			"honey_block": true,
 		},
+		"edible_for_sheep": {
+			"fern":            true,
+			"short_dry_grass": true,
+			"short_grass":     true,
+			"tall_dry_grass":  true,
+		},
 	},
 	"item": {
 		"sheep_food": {

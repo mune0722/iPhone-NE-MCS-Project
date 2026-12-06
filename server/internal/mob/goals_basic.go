@@ -1,6 +1,8 @@
 package mob
 
-import "math"
+import (
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
+)
 
 // adjustedTickDelay は Goal.adjustedTickDelay(毎 tick 動かない Goal は 1 tick おきなので、待ち時間を半分に切り上げる)。
 func adjustedTickDelay(g Goal, n int) int {
@@ -65,8 +67,8 @@ func (g *RandomLookAroundGoal) CanContinueToUse() bool        { return g.lookTim
 func (g *RandomLookAroundGoal) RequiresUpdateEveryTick() bool { return true }
 func (g *RandomLookAroundGoal) Start() {
 	d := 6.283185307179586 * g.m.R.NextDouble()
-	g.relX = math.Cos(d)
-	g.relZ = math.Sin(d)
+	g.relX = rng.StrictCos(d)
+	g.relZ = rng.StrictSin(d)
 	g.lookTime = 20 + g.m.nextInt(20)
 }
 func (g *RandomLookAroundGoal) Tick() {

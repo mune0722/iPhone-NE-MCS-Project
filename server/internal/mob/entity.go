@@ -110,14 +110,15 @@ type Mob struct {
 	PathfindingMalus map[PathType]float32
 
 	// Animal
-	Age            int // AgeableMob.age(負は子ども)
-	ForcedAge      int
-	ForcedAgeTimer int
-	AgeLocked      bool
-	LoveTime       int
-	LoveCause      int32 // 繁殖させたプレイヤーの実体番号
-	PanicRunning   bool
-	Kind           any // *Sheep, *Chicken, *Pig, *Cow
+	Age                  int // AgeableMob.age(負は子ども)
+	ForcedAge            int
+	ForcedAgeTimer       int
+	AgeLocked            bool
+	LoveTime             int
+	AgeLockParticleTimer int
+	LoveCause            int32 // 繁殖させたプレイヤーの実体番号
+	PanicRunning         bool
+	Kind                 any // *Sheep, *Chicken, *Pig, *Cow
 }
 
 // Restriction は Mob.restrictTo(行動範囲の制限)。

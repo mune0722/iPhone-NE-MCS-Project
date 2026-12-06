@@ -17,6 +17,7 @@ func TestNavigationWalk(t *testing.T) {
 		w.extra[[3]int{8, 64, z}] = stone
 	}
 	m := newPig(w)
+	m.Goals = newGoalSelector() // 経路だけを試す(散歩などの Goal を外す)
 	m.SetPos(0.5, 64, 0.5)
 	m.OnGround = true
 	m.Nav.SetCanFloat(true)
