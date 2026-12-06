@@ -1,5 +1,7 @@
 package mob
 
+import "strings"
+
 // 同期するエンティティデータの番号(26.3 の各クラスの EntityDataAccessor)と serializer 番号。
 const (
 	DataFlags     = 0  // byte
@@ -48,4 +50,23 @@ func (m *Mob) FinalizeSpawn(lr interface {
 		f &^= 2
 	}
 	m.Data.Set(DataMobFlags, SerByte, f)
+}
+
+// Weapon は武器としての部品(tools/gen_weapons.py が作る)。
+type Weapon struct {
+	Damage, Speed   float64 // mainhand の attack_damage・attack_speed(ADD_VALUE の合計)
+	HasMods         bool
+	IsWeapon        bool // minecraft:weapon を持つ
+	PerAttack       int32
+	DisableBlocking float64
+	Sword           bool
+	Piercing        bool
+	MinCharge       float32
+	DamageType      string
+}
+
+// WeaponOf はアイテム名(minecraft: 付き)の武器の部品。
+func WeaponOf(item string) (Weapon, bool) {
+	w, ok := weaponData[strings.TrimPrefix(item, "minecraft:")]
+	return w, ok
 }

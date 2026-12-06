@@ -24,6 +24,7 @@ var (
 // mobHost は動物(モブ)の置き場。tick ループの中だけで触る。
 type mobHost struct {
 	ents map[int32]*mobEntry
+	atk  map[int32]*attackState // プレイヤーごとの攻撃の状態(実体番号)
 }
 
 // mobEntry は 1 匹と、その追跡の状態(ServerEntity)。
@@ -155,8 +156,10 @@ func (s *Server) mobRange(m *mob.Mob) float64 {
 
 // tickMobs は追跡(ServerEntity.sendChanges)のあと、モブを 1 tick 進める(ChunkMap.tick は entity の tick より先)。
 func (s *Server) tickMobs() {
-	if len(s.mh.ents) == 0 {
-		return
+	for _, p := range s.players {
+		if p.joined {
+			s.tickAttackState(p)
+		}
 	}
 	for id, e := range s.mh.ents {
 		m := e.m

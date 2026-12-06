@@ -35,3 +35,30 @@ func TestMobTracking(t *testing.T) {
 		t.Fatal("見えなくならない")
 	}
 }
+
+// ダイヤの剣で満タンの強さで殴ると 7 ダメージ(攻撃力 1 + 6)、耐久は 1 減り、ノックバックで動く。弱いと 0.2 + s²×0.8 に減る。
+func TestPlayerAttack(t *testing.T) {
+	s := New(Config{Port: 0, Seed: 1, ViewDistance: 8}, nil, 32)
+	p := &Player{s: s, sv: newSurvival(), eid: 1, name: "T", out: make(chan []byte, 10000), closed: make(chan struct{}), chunks: map[[2]int]bool{{0, 0}: true}}
+	p.joined = true
+	p.x, p.y, p.z = 0.5, 200, 0.5
+	s.players[1] = p
+	s.level.Get(0, 0, 0)
+	p.inv[36] = stack{id: itemID("diamond_sword"), n: 1}
+	m := s.summonMob("minecraft:pig", 0.5, 200, 2.5)
+	for i := 0; i < 20; i++ {
+		s.tickAttackState(p)
+	}
+	s.handleAttack(p, m.ID)
+	if m.Health != 3 || p.inv[36].dmg != 1 {
+		t.Fatal(m.Health, p.inv[36].dmg)
+	}
+	if m.VX == 0 && m.VZ == 0 {
+		t.Fatal("ノックバックなし")
+	}
+	// すぐ殴り直すと強さは 0.5/12.5 → ダメージは 7×(0.2+0.04²×0.8)=1.4 より小さい(無敵時間中は最大値との差だけ)
+	s.handleAttack(p, m.ID)
+	if m.Health != 3 {
+		t.Fatal("無敵時間中に増えた", m.Health)
+	}
+}

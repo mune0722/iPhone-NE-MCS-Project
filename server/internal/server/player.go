@@ -323,6 +323,9 @@ func (p *Player) readLoop() {
 			button := int(int8(r.U8()))
 			kind := int(r.VarInt())
 			s.enqueue(func() { p.handleClick(cid, slot, button, kind) })
+		case pAttack:
+			eid := r.VarInt()
+			s.enqueue(func() { s.handleAttack(p, eid) })
 		case pUseItem:
 			hand := r.VarInt()
 			seq := r.VarInt()

@@ -79,8 +79,7 @@ func (m *Mob) Hurt(src DamageSource, amount float32) bool {
 	if hurt {
 		m.S.DamageEvent(m, src)
 		if !src.is("no_impact") {
-			m.NeedsSync = true // markHurt: velocityChanged
-			m.SyncVelocity = true
+			m.SyncVelocity = true // markHurt(26.3 は syncVelocity だけ)
 		}
 		if !src.is("no_knockback") {
 			m.dealDefaultKnockback(src)
@@ -122,8 +121,7 @@ func (m *Mob) Knockback(strength float64, dx, dz float64) {
 	if strength <= 0 {
 		return
 	}
-	m.NeedsSync = true
-	m.SyncVelocity = true
+	m.NeedsSync = true // 26.3 の knockback は needsSync だけ
 	for dx*dx+dz*dz < 9.999999747378752e-6 {
 		dx = (m.R.NextDouble() - m.R.NextDouble()) * 0.01
 		dz = (m.R.NextDouble() - m.R.NextDouble()) * 0.01
