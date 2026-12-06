@@ -1,8 +1,6 @@
 package feature
 
 import (
-	"strings"
-
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/data"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
@@ -77,6 +75,9 @@ func parseStateProvider(v any) stateProvider {
 			}
 			return w
 		}
+		if p := parseNoiseProvider(typeOf(t), t); p != nil {
+			return p
+		}
 		panic(ErrUnsupported{"state provider " + typeOf(t)})
 	}
 	panic(ErrUnsupported{"state provider の形"})
@@ -85,48 +86,7 @@ func parseStateProvider(v any) stateProvider {
 var tallPlants = map[string]bool{
 	"minecraft:tall_grass": true, "minecraft:large_fern": true, "minecraft:sunflower": true,
 	"minecraft:lilac": true, "minecraft:rose_bush": true, "minecraft:peony": true,
-}
-
-// survivable は simple_block が置く状態の canSurvive を正確に判定できるか(できない種類は未対応にする)。
-func survivable(s uint16) bool {
-	st := &blockstate.States[s]
-	if plantSupportTag(st.Block) != "" || st.FullCollision || st.Block == "minecraft:melon" || st.Block == "minecraft:pumpkin" {
-		return true
-	}
-	return false
-}
-
-// plantSupportTag は BushBlock 系の「下に置けるブロックのタグ」(バニラの supports_* タグ)。
-func plantSupportTag(block string) string {
-	n := strings.TrimPrefix(block, "minecraft:")
-	switch {
-	case n == "short_grass" || n == "fern" || n == "tall_grass" || n == "large_fern":
-		return "supports_vegetation"
-	case n == "dead_bush":
-		return "supports_dry_vegetation"
-	case tallPlants[block]:
-		return "supports_vegetation"
-	}
-	if bt, ok := tagData.Block["small_flowers"]; ok {
-		for _, v := range bt {
-			if v == block {
-				return "supports_vegetation"
-			}
-		}
-	}
-	return ""
-}
-
-func canSurvive(reg *Region, s uint16, p Pos) bool {
-	st := &blockstate.States[s]
-	if t := plantSupportTag(st.Block); t != "" {
-		if st.Props["half"] == "upper" {
-			below := reg.State(p.X, p.Y-1, p.Z)
-			return blockstate.States[below].Block == st.Block && blockstate.States[below].Props["half"] == "lower"
-		}
-		return BlockTag(t)[reg.State(p.X, p.Y-1, p.Z)]
-	}
-	return true
+	"minecraft:tall_seagrass": true,
 }
 
 type simpleBlock struct {

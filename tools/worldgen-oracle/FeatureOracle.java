@@ -112,6 +112,9 @@ public class FeatureOracle {
     @Override public RegistryAccess registryAccess() { return ra; }
     @Override public ServerLevel getLevel() { return sl; }
     @Override public int getSeaLevel() { return sea; }
+    // 地物の段階ではまだ光が計算されていない(ブロックの明るさは 0 として扱う)
+    @Override public int getBrightness(LightLayer layer, BlockPos pos) { return 0; }
+    @Override public int getRawBrightness(BlockPos pos, int skyDarken) { return 0; }
   }
 
   public static void main(String[] a) throws Exception {

@@ -1,6 +1,8 @@
 package feature
 
 import (
+	"strings"
+
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 )
 
@@ -126,6 +128,13 @@ func ParseBlockPredicate(v any) BlockPredicate {
 		return predFunc(func(r *Region, p Pos) bool {
 			return blockstate.States[r.State(p.X+off.X, p.Y+off.Y, p.Z+off.Z)].Sturdy[d] == '1'
 		})
+	case "would_survive":
+		off := parseOffset(m)
+		s := ParseState(m["state"])
+		if !survivable(s) && !strings.HasSuffix(blockstate.States[s].Block, "_sapling") {
+			panic(ErrUnsupported{"would_survive " + blockstate.States[s].Block})
+		}
+		return predFunc(func(r *Region, p Pos) bool { return canSurvive(r, s, p.Add(off.X, off.Y, off.Z)) })
 	case "inside_world_bounds":
 		off := parseOffset(m)
 		return predFunc(func(r *Region, p Pos) bool { return !isOutside(p.Y + off.Y) })
