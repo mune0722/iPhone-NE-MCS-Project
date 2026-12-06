@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
 
@@ -726,7 +727,20 @@ func parseResource(r *Reader, reg string) (any, *SyntaxError) {
 	if err != nil {
 		return nil, err
 	}
+	// ResourceArgument.parse は読んだその場で登録簿を引く(なければ「Can't find element」を位置つきで)
+	if registryKnown(reg) && !registryHas(reg, id) {
+		return nil, r.Err("argument.resource.not_found", id, reg)
+	}
 	return &ResourceArg{ID: id, Reg: reg}, nil
+}
+
+// registryKnown はこのサーバーが中身を持っている登録簿か。
+func registryKnown(reg string) bool {
+	if _, ok := vanilla.Registries[reg]; ok {
+		return true
+	}
+	_, ok := registry.Entries[reg]
+	return ok
 }
 
 func parseResourceOrTag(r *Reader, reg string) (any, *SyntaxError) {

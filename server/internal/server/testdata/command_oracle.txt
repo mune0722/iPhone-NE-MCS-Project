@@ -1,0 +1,82 @@
+{"cmd": "time set day", "out": "Set minecraft:overworld to time marker minecraft:day"}
+{"cmd": "time set 2000", "out": "Set minecraft:overworld to 2000 tick(s)"}
+{"cmd": "time set noon", "out": "Set minecraft:overworld to time marker minecraft:noon"}
+{"cmd": "time add 100", "out": "Set minecraft:overworld to 6100 tick(s)"}
+{"cmd": "time query daytime", "out": "Can't find element 'minecraft:daytime' of type 'minecraft:timeline'...ry daytime<--[HERE]"}
+{"cmd": "time set abc", "out": "Time marker minecraft:abc does not exist for clock minecraft:overworld"}
+{"cmd": "time", "out": "Unknown or incomplete command. See below for errortime<--[HERE]"}
+{"cmd": "gamerule keep_inventory true", "out": "Game rule keep_inventory is now set to true"}
+{"cmd": "gamerule keep_inventory", "out": "Game rule keep_inventory is currently set to true"}
+{"cmd": "gamerule keep_inventory false", "out": "Game rule keep_inventory is now set to false"}
+{"cmd": "gamerule random_tick_speed 5", "out": "Game rule random_tick_speed is now set to 5"}
+{"cmd": "gamerule random_tick_speed", "out": "Game rule random_tick_speed is currently set to 5"}
+{"cmd": "gamerule random_tick_speed -1", "out": "Integer must not be less than 0: found -1...ick_speed -1<--[HERE]"}
+{"cmd": "gamerule nosuchrule", "out": "Incorrect argument for commandgamerule nosuchrule<--[HERE]"}
+{"cmd": "gamerule players_sleeping_percentage 50", "out": "Game rule players_sleeping_percentage is now set to 50"}
+{"cmd": "weather clear", "out": "Set the weather to clear"}
+{"cmd": "weather rain 100", "out": "Set the weather to rain"}
+{"cmd": "weather thunder 1d", "out": "Set the weather to rain and thunder"}
+{"cmd": "weather snow", "out": "Incorrect argument for commandweather snow<--[HERE]"}
+{"cmd": "difficulty", "out": "The difficulty is Easy"}
+{"cmd": "difficulty easy", "out": "The difficulty did not change; it is already set to Easy"}
+{"cmd": "difficulty peaceful", "out": "The difficulty has been set to Peaceful"}
+{"cmd": "difficulty normal", "out": "The difficulty has been set to Normal"}
+{"cmd": "difficulty hard", "out": "The difficulty has been set to Hard"}
+{"cmd": "difficulty extreme", "out": "Incorrect argument for command...ifficulty extreme<--[HERE]"}
+{"cmd": "defaultgamemode creative", "out": "The default game mode is now Creative Mode"}
+{"cmd": "defaultgamemode survival", "out": "The default game mode is now Survival Mode"}
+{"cmd": "defaultgamemode foo", "out": "Unknown game mode: foo...memode foo<--[HERE]"}
+{"cmd": "say hello world", "out": ""}
+{"cmd": "me waves", "out": ""}
+{"cmd": "list", "out": "There are 0 of a max of 20 players online: "}
+{"cmd": "list uuids", "out": "There are 0 of a max of 20 players online: "}
+{"cmd": "foo bar", "out": "Unknown or incomplete command. See below for errorfoo bar<--[HERE]"}
+{"cmd": "kill @e[type=item]", "out": "No entity was found"}
+{"cmd": "kill @e[type=minecraft:pig]", "out": "No entity was found"}
+{"cmd": "kill @a", "out": "No entity was found"}
+{"cmd": "kill Steve", "out": "No entity was found"}
+{"cmd": "effect give @a speed 10 1", "out": "No entity was found"}
+{"cmd": "effect give @a nosuch", "out": "Can't find element 'minecraft:nosuch' of type 'minecraft:mob_effect'... @a nosuch<--[HERE]"}
+{"cmd": "effect clear @a", "out": "No entity was found"}
+{"cmd": "xp add @a 5", "out": "No player was found"}
+{"cmd": "xp query @p points", "out": "No player was found"}
+{"cmd": "xp set @a -1", "out": "Integer must not be less than 0: found -1xp set @a -1<--[HERE]"}
+{"cmd": "tp @a 0 0", "out": "Incorrect argument for commandtp @a 0 0<--[HERE]"}
+{"cmd": "tp 0 100 0", "out": "An entity is required to run this command here"}
+{"cmd": "tp @e[type=item] 0 100 0", "out": "No entity was found"}
+{"cmd": "give @a stone 64", "out": "No player was found"}
+{"cmd": "give @a nosuchitem", "out": "Unknown item 'minecraft:nosuchitem'give @a nosuchitem<--[HERE]"}
+{"cmd": "give @a stone 0", "out": "Integer must not be less than 1: found 0... @a stone 0<--[HERE]"}
+{"cmd": "clear @a", "out": "No player was found"}
+{"cmd": "setblock 0 300 0 stone", "out": "That position is not loaded"}
+{"cmd": "setblock 0 300 0 nosuchblock", "out": "Unknown block type 'minecraft:nosuchblock'...k 0 300 0 nosuchblock<--[HERE]"}
+{"cmd": "setblock 0 400 0 stone", "out": "That position is not loaded"}
+{"cmd": "fill 0 300 0 1 300 1 dirt", "out": "That position is not loaded"}
+{"cmd": "fill 0 300 0 100 300 100 dirt", "out": "That position is not loaded"}
+{"cmd": "fill 0 300 0 1 300 1 dirt replace stone", "out": "That position is not loaded"}
+{"cmd": "setworldspawn 10 80 10", "out": "Set the world spawn point to 10, 80, 10 [0.0, 0.0] in minecraft:overworld"}
+{"cmd": "spawnpoint @a 0 80 0", "out": "No player was found"}
+{"cmd": "op Steve", "out": "Made Steve a server operator"}
+{"cmd": "deop Steve", "out": "Made Steve no longer a server operator"}
+{"cmd": "ban Steve", "out": "Banned Steve: Banned by an operator."}
+{"cmd": "pardon Steve", "out": "Unbanned Steve"}
+{"cmd": "ban-ip 1.2.3.4", "out": "Banned IP 1.2.3.4: Banned by an operator."}
+{"cmd": "pardon-ip 1.2.3.4", "out": "Unbanned IP 1.2.3.4"}
+{"cmd": "banlist", "out": "There are no bans"}
+{"cmd": "whitelist list", "out": "There are no whitelisted players"}
+{"cmd": "whitelist add Steve", "out": "Added Steve to the whitelist"}
+{"cmd": "whitelist remove Steve", "out": "Removed Steve from the whitelist"}
+{"cmd": "whitelist on", "out": "Whitelist is now turned on"}
+{"cmd": "whitelist off", "out": "Whitelist is now turned off"}
+{"cmd": "kick @a", "out": "No player was found"}
+{"cmd": "msg @a hi", "out": "No player was found"}
+{"cmd": "tellraw @a {\"text\":\"hi\"}", "out": "No player was found"}
+{"cmd": "tellraw @a \"hi\"", "out": "No player was found"}
+{"cmd": "title @a title {\"text\":\"hi\"}", "out": "No player was found"}
+{"cmd": "title @a times 1 2 3", "out": "No player was found"}
+{"cmd": "seed", "out": "Seed: [12345]"}
+{"cmd": "gamemode creative @a", "out": "No player was found"}
+{"cmd": "gamemode nosuch", "out": "Unknown game mode: nosuch...ode nosuch<--[HERE]"}
+{"cmd": "teammsg hi", "out": "An entity is required to run this command here"}
+{"cmd": "save-off", "out": "Automatic saving is now disabled"}
+{"cmd": "save-on", "out": "Automatic saving is now enabled"}

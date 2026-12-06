@@ -343,6 +343,10 @@ func parseTimeArg(r *Reader, min int32) (any, *SyntaxError) {
 }
 
 // javaFloat は Float.toString。
+// JavaFloat / JavaDouble は Java の Float.toString / Double.toString と同じ書き方。
+func JavaFloat(f float32) string  { return javaFloat(f) }
+func JavaDouble(f float64) string { return javaFmt(f, 64) }
+
 func javaFloat(f float32) string {
 	return javaFmt(float64(f), 32)
 }

@@ -1,0 +1,82 @@
+time set day
+time set 2000
+time set noon
+time add 100
+time query daytime
+time set abc
+time
+gamerule keep_inventory true
+gamerule keep_inventory
+gamerule keep_inventory false
+gamerule random_tick_speed 5
+gamerule random_tick_speed
+gamerule random_tick_speed -1
+gamerule nosuchrule
+gamerule players_sleeping_percentage 50
+weather clear
+weather rain 100
+weather thunder 1d
+weather snow
+difficulty
+difficulty easy
+difficulty peaceful
+difficulty normal
+difficulty hard
+difficulty extreme
+defaultgamemode creative
+defaultgamemode survival
+defaultgamemode foo
+say hello world
+me waves
+list
+list uuids
+foo bar
+kill @e[type=item]
+kill @e[type=minecraft:pig]
+kill @a
+kill Steve
+effect give @a speed 10 1
+effect give @a nosuch
+effect clear @a
+xp add @a 5
+xp query @p points
+xp set @a -1
+tp @a 0 0
+tp 0 100 0
+tp @e[type=item] 0 100 0
+give @a stone 64
+give @a nosuchitem
+give @a stone 0
+clear @a
+setblock 0 300 0 stone
+setblock 0 300 0 nosuchblock
+setblock 0 400 0 stone
+fill 0 300 0 1 300 1 dirt
+fill 0 300 0 100 300 100 dirt
+fill 0 300 0 1 300 1 dirt replace stone
+setworldspawn 10 80 10
+spawnpoint @a 0 80 0
+op Steve
+deop Steve
+ban Steve
+pardon Steve
+ban-ip 1.2.3.4
+pardon-ip 1.2.3.4
+banlist
+whitelist list
+whitelist add Steve
+whitelist remove Steve
+whitelist on
+whitelist off
+kick @a
+msg @a hi
+tellraw @a {"text":"hi"}
+tellraw @a "hi"
+title @a title {"text":"hi"}
+title @a times 1 2 3
+seed
+gamemode creative @a
+gamemode nosuch
+teammsg hi
+save-off
+save-on

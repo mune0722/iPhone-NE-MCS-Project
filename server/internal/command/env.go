@@ -117,7 +117,15 @@ func Encode(m Msg) []byte {
 
 // --- 引数の取り出し ---
 
-func (c *Ctx) Int(n string) int        { return int(c.args[n].(int32)) }
+func (c *Ctx) Int(n string) int {
+	switch v := c.args[n].(type) {
+	case int32:
+		return int(v)
+	case int:
+		return v
+	}
+	panic("整数の引数ではない: " + n)
+}
 func (c *Ctx) Int32(n string) int32    { return c.args[n].(int32) }
 func (c *Ctx) Long(n string) int64     { return c.args[n].(int64) }
 func (c *Ctx) Float(n string) float32  { return c.args[n].(float32) }

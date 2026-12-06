@@ -15,8 +15,12 @@ func plain(m any) string {
 	switch v := m.(type) {
 	case string:
 		return v
-	case int, int32, int64, float32, float64:
+	case int, int32, int64:
 		return fmt.Sprint(v)
+	case float32: // Java の String.valueOf(float)(0 は "0.0")
+		return command.JavaFloat(v)
+	case float64:
+		return command.JavaDouble(v)
 	case map[string]any:
 		var b strings.Builder
 		if t, ok := v["text"].(string); ok {
