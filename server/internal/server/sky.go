@@ -15,7 +15,13 @@ var skyLightKeys = []skyKey{{133, 1.0}, {11867, 1.0}, {13670, 0.26666668}, {2233
 const skyPeriod = 24000
 
 // mthLerp は Mth.lerp(float, float, float)。FMA にならないよう丸めを挟む。
-func mthLerp(t, a, b float32) float32 { return a + float32(t*float32(b-a)) }
+func mthLerp(t, a, b float32) float32 { return a + mul32(t, b-a) }
+
+// mul32 は丸めた積。float32 同士の積に float32() を付けても arm64 では積和(FMA)にまとめられてしまうため、
+// 関数を分けて必ず一度丸める(バニラの Java は積と和を別々に丸める)。
+//
+//go:noinline
+func mul32(a, b float32) float32 { return a * b }
 
 // skyKeyframeValue は KeyframeTrackSampler.sample(周期あり・線形)。
 func skyKeyframeValue(total int64) float32 {
@@ -52,7 +58,7 @@ func skyKeyframeValue(total int64) float32 {
 
 // skyLightLevel は SKY_LIGHT_LEVEL の値(時計の ticks と雨・雷の強さから)。
 func skyLightLevel(clockTicks int64, rain, thunder float32) float32 {
-	v := float32(15) * skyKeyframeValue(clockTicks)
+	v := mul32(15, skyKeyframeValue(clockTicks)) // 積を丸めてから足す(arm64 の FMA 対策)
 	thunderL := thunder
 	rainOnly := rain - thunderL
 	if rainOnly > 0 { // WeatherAttributes.RAIN: ALPHA_BLEND(4.0, 0.3125)
