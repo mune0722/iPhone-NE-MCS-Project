@@ -250,3 +250,10 @@ func (b *Bot) Use(x, y, z, face int, cx, cy, cz float32, wait time.Duration) []U
 	defer b.mu.Unlock()
 	return append([]Update(nil), b.updates...)
 }
+
+// Collect は、いままでに集めたブロック変化を返す。
+func (b *Bot) Collect() []Update {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]Update(nil), b.updates...)
+}

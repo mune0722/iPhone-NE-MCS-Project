@@ -47,18 +47,15 @@ func (cx *ctx) canSurvive(s uint16, pos [3]int) bool {
 	below := w.at(rel(pos, Down))
 	above := w.at(rel(pos, Up))
 	_ = above
+	if ok, handled := cx.canSurviveClass(s, pos); handled {
+		return ok
+	}
 	switch {
 	case torchNames[name]:
 		return supportsCenter(below, Up)
 	case strings.HasSuffix(name, "wall_torch"):
 		f := dirOf(prop(s, "facing"))
 		return sturdy(w.at(rel(pos, Opposite(f))), f)
-	case strings.HasSuffix(name, "lantern"):
-		d := Down
-		if prop(s, "hanging") == "true" {
-			d = Up
-		}
-		return supportsCenter(w.at(rel(pos, d)), Opposite(d))
 	case strings.HasSuffix(name, "hanging_sign") && !strings.Contains(name, "wall"):
 		return supportsCenter(above, Down)
 	case strings.HasSuffix(name, "wall_hanging_sign"):
@@ -125,32 +122,7 @@ func (cx *ctx) canSurvive(s uint16, pos [3]int) bool {
 		f := dirOf(prop(s, "facing"))
 		return st(w.at(rel(pos, Opposite(f)))).Solid
 	}
-	if t := plantSupport(name); t != "" {
-		if strings.HasSuffix(name, "_door") {
-			return true
-		}
-		if hasProp(s, "half") && prop(s, "half") == "upper" {
-			return sameBlock(below, s) && prop(below, "half") == "lower"
-		}
-		return tags[t][bname(below)]
-	}
 	return true
-}
-
-func plantSupport(name string) string {
-	switch {
-	case name == "short_grass" || name == "fern" || name == "tall_grass" || name == "large_fern" ||
-		tag("small_flowers", name) || tag("saplings", name) || tag("flowers", name) && !tag("small_flowers", name):
-		return "supports_vegetation"
-	case name == "dead_bush" || name == "bush" || name == "firefly_bush" || name == "cactus_flower" && false:
-		return "supports_dry_vegetation"
-	case tag("crops", name):
-		return "supports_crops"
-	}
-	if _, ok := tags["supports_"+name]; ok {
-		return "supports_" + name
-	}
-	return ""
 }
 
 // updateShape は、隣(direction の向き)が変わったときの、このブロックの状態。

@@ -12,6 +12,8 @@ type ctx struct {
 	hdir           int    // プレイヤーが向いている水平の向き
 	looks          [6]int // 向きに近い順(クリックした面の反対を先頭に)
 	clicked        [3]int
+	fluidTicks     [][3]int
+	blockTicks     []Tick
 }
 
 func (cx *ctx) cursorY() float64 { return float64(cx.c.Y) + cx.c.CY - float64(cx.pos[1]) } // pos.y からの高さ
@@ -65,11 +67,35 @@ func atoi(s string) int {
 	return n
 }
 
+// Tick は、そのブロック自身のティックの予約。
+type Tick struct {
+	X, Y, Z int
+	Delay   int // 何 tick 後か
+}
+
+// Result は設置や破壊で起こる変化と、予約するティック。
+type Result struct {
+	Changes    []Change
+	FluidTicks [][3]int // 水のティックを予約する場所(水を含むブロック)
+	BlockTicks []Tick   // ブロックのティックを予約する場所
+}
+
 // Place は click の結果起こる変化を返す。置けなければ nil。
-func Place(w World, c Click) []Change {
+func Place(w World, c Click) []Change { return PlaceResult(w, c).Changes }
+
+// PlaceResult は Place に、予約するティックも付けたもの。
+func PlaceResult(w World, c Click) Result {
+	var none Result
 	blocks := itemBlocks[c.Item]
 	if len(blocks) == 0 {
-		return nil
+		return none
+	}
+	if c.NoGameMaster {
+		for _, b := range blocks {
+			if isA(b, "CommandBlock") || isA(b, "StructureBlock") || isA(b, "JigsawBlock") || isA(b, "TestBlock") || isA(b, "TestInstanceBlock") {
+				return none
+			}
+		}
 	}
 	cx := &ctx{w: newOverlay(w), c: c, item: c.Item, clicked: [3]int{c.X, c.Y, c.Z}}
 	cx.hdir = HFacing(c.Yaw)
@@ -93,43 +119,67 @@ func Place(w World, c Click) []Change {
 	}
 	old := cx.w.at(cx.pos)
 	if !cx.replaceClicked && !cx.canBeReplaced(old) {
-		return nil
+		return none
 	}
 	s, ok := cx.stateFor(blocks)
 	if !ok {
-		return nil
+		return none
 	}
 	if hasProp(s, "waterlogged") && prop(s, "type") != "double" {
 		s = with(s, "waterlogged", boolStr(isWaterSource(old)))
 	}
 	if !cx.canSurvive(s, cx.pos) {
-		return nil
+		return none
 	}
 	cx.w.set(cx.pos[0], cx.pos[1], cx.pos[2], s)
 	cx.placeExtra(s)
 	cx.updateNeighbours(cx.pos, 0)
-	var out []Change
-	for _, k := range cx.w.log {
-		out = append(out, Change{k[0], k[1], k[2], cx.w.m[k]})
-	}
-	return out
+	return cx.result()
 }
 
-// updateNeighbours は、pos の状態が変わったので、まわりの updateShape を呼ぶ。
+// updateNeighbours は、pos の状態が変わったので、まわりの updateShape を呼ぶ(Level.updateNeighbourShapes)。
+// 形が変わったブロックは、さらにそのまわりに知らせる。壊れた(空気や水になった)ときも同じ。
 func (cx *ctx) updateNeighbours(pos [3]int, depth int) {
-	if depth > 16 {
+	if depth > 64 {
 		return
 	}
 	for _, d := range [6]int{West, East, North, South, Down, Up} {
 		np := rel(pos, d)
 		n := cx.w.at(np)
 		changed := cx.w.at(pos)
-		ns := cx.updateShape(n, Opposite(d), changed, np, pos)
-		if ns != n {
-			cx.w.set(np[0], np[1], np[2], ns)
-			if !isAir(ns) {
-				cx.updateNeighbours(np, depth+1)
-			}
+		r := cx.shape(n, Opposite(d), changed, np, pos)
+		if r.FluidTick {
+			cx.fluidTicks = append(cx.fluidTicks, np)
+		}
+		if r.BlockTick > 0 {
+			cx.blockTicks = append(cx.blockTicks, Tick{X: np[0], Y: np[1], Z: np[2], Delay: r.BlockTick})
+		}
+		if r.State != n {
+			cx.w.set(np[0], np[1], np[2], r.State)
+			cx.updateNeighbours(np, depth+1)
 		}
 	}
+}
+
+func (cx *ctx) result() Result {
+	var out []Change
+	for _, k := range cx.w.log {
+		out = append(out, Change{k[0], k[1], k[2], cx.w.m[k]})
+	}
+	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks}
+}
+
+// Settle は、pos のブロックが(プレイヤーの破壊・コマンド・流体などで)変わったあとの、まわりの形の更新。
+// w は変わったあとの世界。バニラの Level.updateNeighbourShapes と同じ順で、連鎖して、変わるところの最終の状態を返す。
+func Settle(w World, pos [3]int) Result {
+	cx := &ctx{w: newOverlay(w)}
+	cx.updateNeighbours(pos, 0)
+	return cx.result()
+}
+
+// UpdateShape は Block.updateShape 1回分:pos にあるブロックの、dir の向きの隣が変わったときの結果。
+func UpdateShape(w World, pos [3]int, dir int) ShapeResult {
+	cx := &ctx{w: newOverlay(w)}
+	np := rel(pos, dir)
+	return cx.shape(cx.w.at(pos), dir, cx.w.at(np), pos, np)
 }

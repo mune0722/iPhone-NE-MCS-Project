@@ -20,7 +20,9 @@ type Click struct {
 	CX, CY, CZ float64 // ブロック内のカーソル位置(0〜1)
 	Yaw, Pitch float32
 	Sneak      bool
-	PX, PY, PZ float64 // プレイヤーの足元(いまは使わない向きの判定用)
+	// NoGameMaster は、プレイヤーが op ではない(コマンドブロックなどを置けない)。
+	NoGameMaster bool
+	PX, PY, PZ   float64 // プレイヤーの足元(いまは使わない向きの判定用)
 }
 
 // Change は1か所の変化。

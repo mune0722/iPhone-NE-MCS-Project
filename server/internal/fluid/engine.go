@@ -4,6 +4,7 @@ import (
 	"container/heap"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
 )
 
 // World は液体が読み書きするワールド。Set は更新の通知をしない生の書き込み。
@@ -76,6 +77,8 @@ type Engine struct {
 
 	// OnSet は、ブロックが置き換わるたびに呼ばれる(クライアントへの送信などに使う)。
 	OnSet func(x, y, z int, old, new uint16)
+	// OnBlockTick は、形の更新でブロック自身のティックの予約が要るとき(葉の距離・サトウキビの崩れなど)に呼ばれる。
+	OnBlockTick func(x, y, z, delay int)
 	// MaxPerTick は 1 tick に処理する液体ティックの上限(バニラは 65536)。
 	MaxPerTick int
 
@@ -295,11 +298,12 @@ func (m *multiUpdate) runNext(e *Engine) bool {
 
 type shapeUpdate struct {
 	x, y, z int    // 受け取る側
+	dir     int    // 受け取る側から見た、変わったブロックの向き
 	nid     uint16 // 変わったブロック(の新しい状態)
 }
 
 func (s *shapeUpdate) runNext(e *Engine) bool {
-	e.updateShapeAt(s.x, s.y, s.z, s.nid)
+	e.updateShapeAt(s.x, s.y, s.z, s.dir, s.nid)
 	return false
 }
 
@@ -337,7 +341,7 @@ func (e *Engine) updateNeighborsAt(x, y, z int) {
 
 func (e *Engine) updateShapes(x, y, z int, id uint16) {
 	for _, d := range shapeOrder {
-		e.addAndRun(&shapeUpdate{x + off[d][0], y + off[d][1], z + off[d][2], id})
+		e.addAndRun(&shapeUpdate{x + off[d][0], y + off[d][1], z + off[d][2], d ^ 1, id})
 	}
 }
 
@@ -356,9 +360,10 @@ func (e *Engine) neighborChanged(x, y, z int) {
 	}
 }
 
-// updateShapeAt は、(x,y,z) のブロックが、隣(変わったブロック nid)から受ける形の更新。
-// 液体ブロックは、自分か相手が水源なら液体ティックを予約する。水を含むブロック(水張り)も水のティックを予約する。
-func (e *Engine) updateShapeAt(x, y, z int, nid uint16) {
+// updateShapeAt は、(x,y,z) のブロックが、dir の向きの隣(変わったブロック nid)から受ける形の更新(Block.updateShape)。
+// 液体ブロックは、自分か相手が水源なら液体ティックを予約する。それ以外は placement の updateShape に任せる
+// (つながり・支えを失って壊れる・水張りの液体ティックの予約など)。形が変われば置き換え、さらにそのまわりに知らせる。
+func (e *Engine) updateShapeAt(x, y, z, dir int, nid uint16) {
 	if !inRange(y) {
 		return
 	}
@@ -370,8 +375,15 @@ func (e *Engine) updateShapeAt(x, y, z int, nid uint16) {
 		}
 		return
 	}
-	if f.Kind == Water && f.Source { // 水を含む普通のブロック(水張りのハーフブロックなど)
+	r := placement.UpdateShape(e.W, [3]int{x, y, z}, dir)
+	if r.FluidTick {
 		e.schedule(x, y, z, mkType(Water, true), e.tickDelay(Water))
+	}
+	if r.BlockTick > 0 && e.OnBlockTick != nil {
+		e.OnBlockTick(x, y, z, r.BlockTick)
+	}
+	if r.State != id {
+		e.setBlock(x, y, z, r.State, flagNeighbors|flagClients)
 	}
 }
 

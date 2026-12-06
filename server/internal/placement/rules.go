@@ -12,6 +12,9 @@ var facingRules = map[string]string{
 	"*_fence_gate": "hz", "*_stairs": "hz", "*_door": "hz", "*_bed": "hz",
 	"amethyst_cluster": "face", "large_amethyst_bud": "face", "medium_amethyst_bud": "face", "small_amethyst_bud": "face",
 	"barrel": "looko", "*shulker_box": "face",
+	"campfire": "hz", "soul_campfire": "hz", "calibrated_sculk_sensor": "hz", "decorated_pot": "hz",
+	"dispenser": "looko", "dropper": "looko", "piston": "looko", "sticky_piston": "looko", "observer": "look",
+	"end_rod": "face", "*lightning_rod": "face",
 }
 
 func dirByRule(cx *ctx, rule string) int {
@@ -140,6 +143,9 @@ func (cx *ctx) blockState(name string) (uint16, bool) {
 		}
 		s = withDir(s, "facing", cx.hdir)
 		return with(s, "part", "foot"), true
+	}
+	if t, ok, handled := cx.classState(name, s); handled {
+		return t, ok
 	}
 	switch {
 	case isWallMount(name) && (strings.HasSuffix(name, "_sign") || strings.HasSuffix(name, "torch") || strings.HasSuffix(name, "banner") || strings.HasSuffix(name, "_head") || strings.HasSuffix(name, "_skull") || strings.HasSuffix(name, "hanging_sign")):
