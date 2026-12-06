@@ -1,6 +1,8 @@
 package feature
 
 import (
+	"strings"
+
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/data"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
@@ -64,6 +66,8 @@ func parseStateProvider(v any) stateProvider {
 			return rb
 		case "randomized_int":
 			return randomizedIntState{parseStateProvider(t["source"]), t["property"].(string), ParseIntProvider(t["values"])}
+		case "random_block":
+			return parseRandomBlock(t["blocks"])
 		case "rotated":
 			rp := rotatedState{inner: parseStateProvider(t["state"]), dir: -1}
 			if d, ok := t["direction"]; ok {
@@ -235,4 +239,41 @@ func (p rotatedState) state(reg *Region, r Random, pos Pos) (uint16, bool) {
 		}
 	}
 	return s, ok
+}
+
+// randomBlockState は RandomBlockProvider(HolderSet の中から 1 つのブロックを選ぶ)。
+type randomBlockState struct{ blocks []uint16 }
+
+func parseRandomBlock(v any) stateProvider {
+	var names []string
+	switch t := v.(type) {
+	case string:
+		if strings.HasPrefix(t, "#") {
+			names = BlockTagList(t)
+		} else {
+			names = []string{t}
+		}
+	case []any:
+		for _, e := range t {
+			names = append(names, e.(string))
+		}
+	default:
+		panic(ErrUnsupported{"random_block の blocks"})
+	}
+	p := randomBlockState{}
+	for _, n := range names {
+		b, ok := blockstate.Blocks[n]
+		if !ok {
+			panic(ErrUnsupported{"random_block のブロック " + n})
+		}
+		p.blocks = append(p.blocks, uint16(b.Default))
+	}
+	return p
+}
+
+func (p randomBlockState) state(_ *Region, r Random, _ Pos) (uint16, bool) {
+	if len(p.blocks) == 0 {
+		return 0, false
+	}
+	return p.blocks[r.NextIntN(int32(len(p.blocks)))], true
 }

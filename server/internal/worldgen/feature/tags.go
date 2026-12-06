@@ -80,3 +80,14 @@ func FluidTag(name string) map[string]bool {
 	}
 	return m
 }
+
+// BlockTagList はブロックタグの要素(名前、タグ JSON の並びのまま。HolderSet.getRandomElement の対象)。
+func BlockTagList(name string) []string {
+	name = strings.TrimPrefix(strings.TrimPrefix(name, "#"), "minecraft:")
+	tagsOnce.Do(loadTags)
+	vals, ok := tagData.Block[name]
+	if !ok {
+		panic("feature: 未知のブロックタグ " + name)
+	}
+	return vals
+}
