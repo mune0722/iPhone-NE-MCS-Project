@@ -3,14 +3,35 @@ package placement
 // トリップワイヤーフックとトリップワイヤー(TripWireHookBlock・TripWireBlock)。
 
 // scheduleBlockTick は Level.scheduleTick(pos, block, delay)。
-func (cx *ctx) scheduleBlockTick(pos [3]int, delay int) {
-	cx.blockTicks = append(cx.blockTicks, Tick{X: pos[0], Y: pos[1], Z: pos[2], Delay: delay})
+func (cx *ctx) scheduleBlockTick(pos [3]int, delay int) { cx.scheduleTick(pos, delay, 0) }
+
+// scheduleTick は Level.scheduleTick(pos, block, delay, priority)。block は pos にいまあるブロック。
+func (cx *ctx) scheduleTick(pos [3]int, delay, priority int) {
+	cx.blockTicks = append(cx.blockTicks, Tick{X: pos[0], Y: pos[1], Z: pos[2], Delay: delay, Priority: priority, Block: bname(cx.w.at(pos))})
+}
+
+// hasScheduledTick は LevelTickAccess.hasScheduledTick(pos, block):この操作の中で予約したもの(と、World が教えてくれる、前から予約済みのもの)。
+func (cx *ctx) hasScheduledTick(pos [3]int, block string) bool {
+	for _, t := range cx.blockTicks {
+		if t.X == pos[0] && t.Y == pos[1] && t.Z == pos[2] && t.Block == block {
+			return true
+		}
+	}
+	if tw, ok := cx.w.base.(TickWorld); ok {
+		return tw.HasBlockTick(pos[0], pos[1], pos[2], block)
+	}
+	return false
+}
+
+// TickWorld は、予約済みのブロックティックを教えられる World(任意)。
+type TickWorld interface {
+	HasBlockTick(x, y, z int, block string) bool
 }
 
 // tripwireNotifyNeighbors は TripWireHookBlock.notifyNeighbors。
 func (cx *ctx) tripwireNotifyNeighbors(pos [3]int, dir int) {
-	cx.updateNeighborsAt(pos)
-	cx.updateNeighborsAt(rel(pos, Opposite(dir)))
+	cx.updateNeighborsAt(pos, "tripwire_hook")
+	cx.updateNeighborsAt(rel(pos, Opposite(dir)), "tripwire_hook")
 }
 
 // hookCalculateState は TripWireHookBlock.calculateState。wireState は i5 の位置に使う状態(無ければ 0・has=false)。

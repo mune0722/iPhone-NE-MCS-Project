@@ -36,7 +36,8 @@ type nupd struct {
 	nstate uint16 // nkShape: 積んだときの、変わったブロックの状態
 	flags  int
 	rec    int
-	skip   int // nkMulti: 飛ばす向き(-1 なら無し)
+	skip   int    // nkMulti: 飛ばす向き(-1 なら無し)
+	block  string // 変わったブロック(neighborChanged に渡る sourceBlock)
 	idx    int
 }
 
@@ -79,7 +80,7 @@ func (cx *ctx) runNext(u *nupd) bool {
 		cx.executeShapeUpdate(u)
 		return false
 	case nkSimple:
-		cx.neighborChanged(u.pos, u.from)
+		cx.neighborChanged(u.pos, u.from, u.block)
 		return false
 	default:
 		if u.idx >= len(updateOrder) {
@@ -88,25 +89,25 @@ func (cx *ctx) runNext(u *nupd) bool {
 		d := updateOrder[u.idx]
 		u.idx++
 		if d != u.skip {
-			cx.neighborChanged(rel(u.pos, d), u.pos)
+			cx.neighborChanged(rel(u.pos, d), u.pos, u.block)
 		}
 		return u.idx < len(updateOrder)
 	}
 }
 
 // updateNeighborsAt は Level.updateNeighborsAt(pos, block):6方向に neighborChanged。
-func (cx *ctx) updateNeighborsAt(pos [3]int) {
-	cx.addAndRun(&nupd{kind: nkMulti, pos: pos, skip: -1})
+func (cx *ctx) updateNeighborsAt(pos [3]int, block string) {
+	cx.addAndRun(&nupd{kind: nkMulti, pos: pos, skip: -1, block: block})
 }
 
 // updateNeighborsAtExceptFromFacing は、skip の向きを除く。
-func (cx *ctx) updateNeighborsAtExceptFromFacing(pos [3]int, skip int) {
-	cx.addAndRun(&nupd{kind: nkMulti, pos: pos, skip: skip})
+func (cx *ctx) updateNeighborsAtExceptFromFacing(pos [3]int, block string, skip int) {
+	cx.addAndRun(&nupd{kind: nkMulti, pos: pos, skip: skip, block: block})
 }
 
 // neighborChangedAt は Level.neighborChanged(pos, block):1か所。
-func (cx *ctx) neighborChangedAt(pos, from [3]int) {
-	cx.addAndRun(&nupd{kind: nkSimple, pos: pos, from: from})
+func (cx *ctx) neighborChangedAt(pos, from [3]int, block string) {
+	cx.addAndRun(&nupd{kind: nkSimple, pos: pos, from: from, block: block})
 }
 
 // updateNeighbourShapes は BlockState.updateNeighbourShapes:6方向に updateShape を積む。
@@ -129,7 +130,7 @@ func (cx *ctx) executeShapeUpdate(u *nupd) {
 		cx.fluidTicks = append(cx.fluidTicks, u.pos)
 	}
 	if r.BlockTick > 0 {
-		cx.blockTicks = append(cx.blockTicks, Tick{X: u.pos[0], Y: u.pos[1], Z: u.pos[2], Delay: r.BlockTick})
+		cx.blockTicks = append(cx.blockTicks, Tick{X: u.pos[0], Y: u.pos[1], Z: u.pos[2], Delay: r.BlockTick, Block: bname(s)})
 	}
 	if r.State == s {
 		return
@@ -161,7 +162,7 @@ func (cx *ctx) setBlock(pos [3]int, s uint16, flags, rec int) bool {
 
 func (cx *ctx) markAndNotify(pos [3]int, old, s uint16, flags, rec int) {
 	if flags&flagUpdateNeighbors != 0 {
-		cx.updateNeighborsAt(pos)
+		cx.updateNeighborsAt(pos, bname(old))
 	}
 	if flags&flagKnownShape == 0 && rec > 0 {
 		i := flags &^ (flagUpdateClients | flagSuppressDrops)

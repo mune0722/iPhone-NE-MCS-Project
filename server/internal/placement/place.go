@@ -14,6 +14,7 @@ type ctx struct {
 	clicked        [3]int
 	fluidTicks     [][3]int
 	nstack, nadded []*nupd
+	wireNoSignal   bool // RedstoneWireBlock.shouldSignal の否定(粉が信号を出さない間)
 	ncount         int
 	blockTicks     []Tick
 }
@@ -72,8 +73,10 @@ func atoi(s string) int {
 
 // Tick は、そのブロック自身のティックの予約。
 type Tick struct {
-	X, Y, Z int
-	Delay   int // 何 tick 後か
+	X, Y, Z  int
+	Delay    int    // 何 tick 後か
+	Priority int    // TickPriority(-3 EXTREMELY_HIGH 〜 3 EXTREMELY_LOW。0 が NORMAL)
+	Block    string // 予約したブロック
 }
 
 // Result は設置や破壊で起こる変化と、予約するティック。

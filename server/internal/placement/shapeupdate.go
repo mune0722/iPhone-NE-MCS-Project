@@ -89,6 +89,12 @@ func (cx *ctx) shape(s uint16, dir int, n uint16, pos, npos [3]int) ShapeResult 
 		if axisOf(dir) == axisOf(clockwise(dirOf(prop(s, "facing")))) && !cx.canSurvive(s, pos) {
 			return broken()
 		}
+	case isA(name, "ObserverBlock"):
+		// ObserverBlock.updateShape:正面の隣が変わったら、2 tick 後に信号を出す
+		if dirOf(prop(s, "facing")) == dir && !isPoweredProp(s) && !cx.hasScheduledTick(pos, name) {
+			r.BlockTick = 2
+		}
+		return r
 	case name == "tripwire":
 		// TripWireBlock.updateShape:横の隣とのつながりだけ決め直す
 		if isHorizontal(dir) {

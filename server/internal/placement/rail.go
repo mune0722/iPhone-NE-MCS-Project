@@ -265,7 +265,7 @@ func (cx *ctx) railOnPlace(pos [3]int, s, old uint16, moved bool) {
 func (cx *ctx) railUpdateState(s uint16, pos [3]int, moved bool) uint16 {
 	s = cx.railUpdateDir(pos, s, true)
 	if isStraightRail(s) {
-		cx.neighborChangedAt(pos, pos)
+		cx.neighborChangedAt(pos, pos, bname(s))
 	}
 	return s
 }
@@ -316,9 +316,9 @@ func (cx *ctx) railUpdate4(s uint16, pos [3]int) {
 		should := cx.hasNeighborSignal(pos) || cx.findPoweredRailSignal(pos, s, true, 0) || cx.findPoweredRailSignal(pos, s, false, 0)
 		if should != powered {
 			cx.setBlockAndUpdate(pos, with(s, "powered", boolStr(should)))
-			cx.updateNeighborsAt(rel(pos, Down))
+			cx.updateNeighborsAt(rel(pos, Down), bname(s))
 			if isSlopeShape(railShape(s)) {
-				cx.updateNeighborsAt(rel(pos, Up))
+				cx.updateNeighborsAt(rel(pos, Up), bname(s))
 			}
 		}
 	case isA(name, "RailBlock"):
@@ -416,12 +416,10 @@ func (cx *ctx) railRemoved(pos [3]int, old uint16, moved bool) {
 		return
 	}
 	if isSlopeShape(railShape(old)) {
-		cx.updateNeighborsAt(rel(pos, Up))
+		cx.updateNeighborsAt(rel(pos, Up), bname(old))
 	}
 	if isStraightRail(old) {
-		cx.updateNeighborsAt(pos)
-		cx.updateNeighborsAt(rel(pos, Down))
+		cx.updateNeighborsAt(pos, bname(old))
+		cx.updateNeighborsAt(rel(pos, Down), bname(old))
 	}
 }
-
-func (cx *ctx) hasNeighborSignal(pos [3]int) bool { return false }

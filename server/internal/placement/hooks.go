@@ -12,6 +12,18 @@ func (cx *ctx) onPlace(pos [3]int, s, old uint16, moved bool) {
 		if bname(old) != name {
 			cx.tripwireUpdateSource(pos, s)
 		}
+	case name == "redstone_wire":
+		cx.wireOnPlace(pos, s, old)
+	case isA(name, "RedstoneTorchBlock"):
+		cx.torchNotifyNeighbors(pos, s)
+	case isA(name, "DiodeBlock"):
+		cx.diodeUpdateNeighborsInFront(pos, s)
+	case isA(name, "ObserverBlock"):
+		if bname(old) != name && isPoweredProp(s) && !cx.hasScheduledTick(pos, name) {
+			t := with(s, "powered", "false")
+			cx.setBlock(pos, t, 18, maxRecursion)
+			cx.observerUpdateNeighborsInFront(pos, t)
+		}
 	}
 }
 
@@ -29,19 +41,65 @@ func (cx *ctx) affectNeighborsAfterRemoval(pos [3]int, old uint16, moved bool) {
 		if !moved {
 			cx.hookOnRemoved(pos, old)
 		}
+	case name == "redstone_wire":
+		if !moved {
+			cx.wireRemoved(pos, old)
+		}
+	case isA(name, "RedstoneTorchBlock"):
+		if !moved {
+			cx.torchNotifyNeighbors(pos, old)
+		}
+	case isA(name, "DiodeBlock"):
+		if !moved {
+			cx.diodeUpdateNeighborsInFront(pos, old)
+		}
+	case isA(name, "ObserverBlock"):
+		if !moved && isPoweredProp(old) && cx.hasScheduledTick(pos, name) {
+			cx.observerUpdateNeighborsInFront(pos, with(old, "powered", "false"))
+		}
+	case isA(name, "LeverBlock"), isA(name, "ButtonBlock"):
+		if !moved && isPoweredProp(old) {
+			cx.leverUpdateNeighbours(pos, old)
+		}
+	case isA(name, "BasePressurePlateBlock"):
+		if !moved && cx.ownSignal(old, pos) > 0 {
+			cx.updateNeighborsAt(pos, name)
+			cx.updateNeighborsAt(rel(pos, Down), name)
+		}
 	}
 }
 
-// neighborChanged は state.handleNeighborChanged(level, pos, block, orientation, false)。from は変わった場所。
-func (cx *ctx) neighborChanged(pos, from [3]int) {
+// neighborChanged は state.handleNeighborChanged(level, pos, block, orientation, false)。block は変わったブロックの名前。
+func (cx *ctx) neighborChanged(pos, from [3]int, block string) {
 	s := cx.w.at(pos)
 	name := bname(s)
 	switch {
 	case isA(name, "BaseRailBlock"):
 		cx.railNeighborChanged(pos, s)
+	case name == "redstone_wire":
+		cx.wireNeighborChanged(pos, s)
+	case isA(name, "RedstoneTorchBlock"):
+		cx.torchNeighborChanged(pos, s)
+	case isA(name, "DiodeBlock"):
+		cx.diodeNeighborChanged(pos, s)
+	case isA(name, "RedstoneLampBlock"):
+		cx.lampNeighborChanged(pos, s)
+	case isA(name, "DoorBlock"):
+		cx.doorNeighborChanged(pos, s, block)
+	case isA(name, "TrapDoorBlock"):
+		cx.trapdoorNeighborChanged(pos, s)
+	case isA(name, "FenceGateBlock"):
+		cx.gateNeighborChanged(pos, s)
+	case isA(name, "NoteBlock"):
+		cx.noteNeighborChanged(pos, s)
+	case isA(name, "DispenserBlock"):
+		cx.dispenserNeighborChanged(pos, s)
 	}
 }
 
 // updateIndirectNeighbourShapes は BlockState.updateIndirectNeighbourShapes。
 func (cx *ctx) updateIndirectNeighbourShapes(s uint16, pos [3]int, flags, rec int) {
+	if bname(s) == "redstone_wire" {
+		cx.wireIndirectShapes(s, pos, flags, rec)
+	}
 }
