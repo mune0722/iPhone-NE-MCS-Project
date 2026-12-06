@@ -58,10 +58,7 @@ func (cx *ctx) diodeOutput(s uint16, pos [3]int) int {
 	if isA(bname(s), "RepeaterBlock") {
 		return 15
 	}
-	if cw, ok := cx.w.base.(ComparatorWorld); ok {
-		return cw.ComparatorOutput(pos[0], pos[1], pos[2])
-	}
-	return 0
+	return cx.cmpOutput(pos)
 }
 
 // ComparatorWorld は、コンパレーターのブロックエンティティの出力を教えられる World(任意)。
@@ -428,11 +425,13 @@ func (cx *ctx) diodeInput(s uint16, pos [3]int) int {
 	d := dirOf(prop(s, "facing"))
 	p := rel(pos, d)
 	i := cx.getSignal(p, d)
-	if i >= 15 {
-		return i
+	if i < 15 {
+		i = max(i, wireSignalOf(cx.w.at(p)))
 	}
-	n := cx.w.at(p)
-	return max(i, wireSignalOf(n))
+	if isA(bname(s), "ComparatorBlock") {
+		return cx.comparatorInput(s, pos, i)
+	}
+	return i
 }
 
 func (cx *ctx) diodeAlternate(s uint16, pos [3]int) int {
@@ -449,7 +448,12 @@ func (cx *ctx) diodeIsLocked(s uint16, pos [3]int) bool {
 	return false
 }
 
-func (cx *ctx) diodeShouldTurnOn(s uint16, pos [3]int) bool { return cx.diodeInput(s, pos) > 0 }
+func (cx *ctx) diodeShouldTurnOn(s uint16, pos [3]int) bool {
+	if isA(bname(s), "ComparatorBlock") {
+		return cx.comparatorShouldTurnOn(s, pos)
+	}
+	return cx.diodeInput(s, pos) > 0
+}
 
 func (cx *ctx) diodeShouldPrioritize(s uint16, pos [3]int) bool {
 	f := dirOf(prop(s, "facing"))
@@ -465,6 +469,10 @@ func (cx *ctx) diodeUpdateNeighborsInFront(pos [3]int, s uint16) {
 }
 
 func (cx *ctx) diodeCheckTickOnNeighbor(pos [3]int, s uint16) {
+	if isA(bname(s), "ComparatorBlock") {
+		cx.comparatorCheckTickOnNeighbor(pos, s)
+		return
+	}
 	if cx.diodeIsLocked(s, pos) {
 		return
 	}

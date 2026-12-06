@@ -47,6 +47,8 @@ func (cx *ctx) blockTick(pos [3]int, s uint16) {
 		cx.torchTick(pos, s)
 	case isA(name, "RepeaterBlock"):
 		cx.diodeTick(pos, s)
+	case isA(name, "ComparatorBlock"):
+		cx.comparatorRefresh(pos, s)
 	case isA(name, "ObserverBlock"):
 		cx.observerTick(pos, s)
 	case isA(name, "RedstoneLampBlock"):

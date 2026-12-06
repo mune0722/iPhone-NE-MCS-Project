@@ -56,12 +56,13 @@ type Engine struct {
 	Blocks  *ticks.Queue[string] // 予約されたブロックティック(LevelTicks<Block>)。キーはブロック名
 	Counter *ticks.Counter
 	Level   placement.LevelState // トーチの履歴など、レベルごとの状態
+	cmp     map[[3]int]int       // コンパレーターのブロックエンティティの出力
 }
 
 // New はエンジンを作る。
 func New(w World) *Engine {
 	c := &ticks.Counter{}
-	return &Engine{W: w, Rules: DefaultRules(), MaxPerTick: 65536, Counter: c, Ticks: ticks.New[ftype](c), Blocks: ticks.New[string](c)}
+	return &Engine{W: w, Rules: DefaultRules(), MaxPerTick: 65536, cmp: map[[3]int]int{}, Counter: c, Ticks: ticks.New[ftype](c), Blocks: ticks.New[string](c)}
 }
 
 // Pending は予約されている液体ティックの数。
@@ -195,6 +196,23 @@ func (v view) WillTickThisTick(x, y, z int, block string) bool {
 	return v.e.Blocks.WillTickThisTick(x, y, z, block)
 }
 
+// ComparatorOutput は ComparatorBlockEntity.outputSignal。
+func (v view) ComparatorOutput(x, y, z int) int { return v.e.cmp[[3]int{x, y, z}] }
+
+// AnalogOutput・ItemFrameAnalog:ブロックエンティティやエンティティの中身から決まるアナログ出力(World が実装していればそちらへ)。
+func (v view) AnalogOutput(x, y, z int, block string) int {
+	if bw, ok := v.e.W.(placement.BlockEntityWorld); ok {
+		return bw.AnalogOutput(x, y, z, block)
+	}
+	return 0
+}
+func (v view) ItemFrameAnalog(x, y, z, dir int) (int, bool) {
+	if bw, ok := v.e.W.(placement.BlockEntityWorld); ok {
+		return bw.ItemFrameAnalog(x, y, z, dir)
+	}
+	return 0, false
+}
+
 // PlateSignal・ArrowOnButton:エンティティの問い合わせ(World が EntityWorld を実装していればそちらへ)。
 func (v view) PlateSignal(x, y, z int, block string) int {
 	if ew, ok := v.e.W.(placement.EntityWorld); ok {
@@ -211,6 +229,13 @@ func (v view) ArrowOnButton(x, y, z int) bool {
 
 // View は placement に渡すワールド(予約済みのブロックティックも教える)。
 func (e *Engine) View() placement.World { return view{e} }
+
+// UpdateNeighbourForOutputSignal は、容器の中身が変わったときなどに、隣のコンパレーターに知らせる。
+func (e *Engine) UpdateNeighbourForOutputSignal(x, y, z int) {
+	o := e.ops()
+	o.UpdateNeighbourForOutputSignal([3]int{x, y, z})
+	e.apply(o.Result())
+}
 
 // Use は pos のブロックを(アイテムなしで)使う。使えるブロックなら true で、結果を反映する。
 func (e *Engine) Use(x, y, z, playerDir int) bool {
@@ -236,10 +261,18 @@ func (e *Engine) apply(r placement.Result) bool {
 			continue
 		}
 		e.W.Set(c.X, c.Y, c.Z, c.State)
+		if bn := placement.BlockName(old); bn == "comparator" && placement.BlockName(c.State) != bn {
+			delete(e.cmp, [3]int{c.X, c.Y, c.Z}) // ブロックエンティティも消える
+		}
 		e.Stats.Changes++
 		changed = true
 		if e.OnSet != nil {
 			e.OnSet(c.X, c.Y, c.Z, old, c.State)
+		}
+	}
+	for _, c := range r.Comparators {
+		if placement.BlockName(e.W.Get(c.Pos[0], c.Pos[1], c.Pos[2])) == "comparator" {
+			e.cmp[c.Pos] = c.Value
 		}
 	}
 	for _, p := range r.FluidTicks { // 水を含むブロックの水(水源)

@@ -21,6 +21,8 @@ type ctx struct {
 	broken         []Broken
 	falling        [][3]int
 	liquidTicks    []FluidTick
+	cmp            map[[3]int]int // コンパレーターの出力(ブロックエンティティ)の、この操作での更新
+	cmpLog         [][3]int
 }
 
 func (cx *ctx) cursorY() float64 { return float64(cx.c.Y) + cx.c.CY - float64(cx.pos[1]) } // pos.y からの高さ
@@ -94,6 +96,8 @@ type Result struct {
 	Falling [][3]int
 	// LiquidTicks は液体ブロック自身の液体ティックの予約(種類は予約した時点のもの。待ち時間は液体の側が次元で決める)。
 	LiquidTicks []FluidTick
+	// Comparators はコンパレーターのブロックエンティティの出力の更新(変わった順)。
+	Comparators []CmpOutput
 }
 
 // Place は click の結果起こる変化を返す。置けなければ nil。
@@ -159,7 +163,7 @@ func (cx *ctx) result() Result {
 	for _, k := range cx.w.log {
 		out = append(out, Change{k[0], k[1], k[2], cx.w.m[k]})
 	}
-	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks, Broken: cx.broken, Falling: cx.falling, LiquidTicks: cx.liquidTicks}
+	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks, Broken: cx.broken, Falling: cx.falling, LiquidTicks: cx.liquidTicks, Comparators: cx.cmpResult()}
 }
 
 // Settle は、pos のブロックが(プレイヤーの破壊・コマンド・流体などで)変わったあとの、まわりの形の更新。
@@ -181,4 +185,12 @@ func UpdateShape(w World, pos [3]int, dir int) ShapeResult {
 	cx := &ctx{w: newOverlay(w)}
 	np := rel(pos, dir)
 	return cx.shape(cx.w.at(pos), dir, cx.w.at(np), pos, np)
+}
+
+func (cx *ctx) cmpResult() []CmpOutput {
+	var out []CmpOutput
+	for _, k := range cx.cmpLog {
+		out = append(out, CmpOutput{k, cx.cmp[k]})
+	}
+	return out
 }

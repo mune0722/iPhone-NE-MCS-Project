@@ -25,6 +25,14 @@ func (o *Ops) Use(pos [3]int, playerDir int) bool {
 		cx.leverUpdateNeighbours(pos, t)
 		cx.scheduleTick(pos, buttonStay(name), 0)
 		return true
+	case isA(name, "ComparatorBlock"):
+		// ComparatorBlock.useWithoutItem(mayBuild は呼び出し側で確かめる)
+		t := with(s, "mode", map[string]string{"compare": "subtract", "subtract": "compare"}[prop(s, "mode")])
+		cx.setBlock(pos, t, flagUpdateClients, maxRecursion)
+		if bname(cx.w.at(pos)) == "comparator" {
+			cx.comparatorRefresh(pos, t)
+		}
+		return true
 	case isA(name, "DoorBlock"):
 		if !canOpenByHand(name) {
 			return false

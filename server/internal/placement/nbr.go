@@ -170,6 +170,9 @@ func (cx *ctx) setBlock(pos [3]int, s uint16, flags, rec int) bool {
 func (cx *ctx) markAndNotify(pos [3]int, old, s uint16, flags, rec int) {
 	if flags&flagUpdateNeighbors != 0 {
 		cx.updateNeighborsAt(pos, bname(old))
+		if hasAnalogOutputSignal(s) {
+			cx.updateNeighbourForOutputSignal(pos, bname(s))
+		}
 	}
 	if flags&flagKnownShape == 0 && rec > 0 {
 		i := flags &^ (flagUpdateNeighbors | flagSuppressDrops) // flags & -34

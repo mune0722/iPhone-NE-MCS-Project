@@ -108,3 +108,6 @@ var itemBlocks = func() map[string][]string {
 	}
 	return m
 }()
+
+// BlockName はブロックの名前(minecraft: なし)。
+func BlockName(s uint16) string { return bname(s) }

@@ -54,6 +54,9 @@ func (cx *ctx) hookCalculateState(pos [3]int, s uint16, b3, b4 bool, i5 int, wir
 		p[1] += Offsets[facing][1] * i
 		p[2] += Offsets[facing][2] * i
 		cur := cx.w.at(p)
+		if isA(bname(cur), "DiodeBlock") && cx.diodeShouldTurnOn(cur, pos) {
+			cx.scheduleTick(pos, 1, 0) // DiodeBlock.setPlacedBy
+		}
 		if bname(cur) == "tripwire_hook" {
 			if dirOf(prop(cur, "facing")) == Opposite(facing) {
 				dist = i

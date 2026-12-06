@@ -40,3 +40,9 @@ func (o *Ops) Tick(pos [3]int, block string) {
 
 // Result はここまでの操作の結果。
 func (o *Ops) Result() Result { return o.cx.result() }
+
+// UpdateNeighbourForOutputSignal は Level.updateNeighbourForOutputSignal(pos, そこのブロック):
+// 容器の中身が変わったときなど、隣のコンパレーターに知らせる。
+func (o *Ops) UpdateNeighbourForOutputSignal(pos [3]int) {
+	o.cx.updateNeighbourForOutputSignal(pos, bname(o.cx.w.at(pos)))
+}
