@@ -247,6 +247,11 @@ func ParseAnchor(v any) VerticalAnchor {
 		n := asInt(a)
 		return func() int32 { return genDepth - 1 + genMinY - n }
 	}
+	if a, ok := m["relative_to_sea_level"]; ok {
+		// WorldGenerationContext.getSeaLevel(いまはオーバーワールドの 63 だけ)
+		n := asInt(a)
+		return func() int32 { return SeaLevel + n }
+	}
 	panic("feature: 未対応の VerticalAnchor")
 }
 

@@ -135,6 +135,9 @@ func ParseBlockPredicate(v any) BlockPredicate {
 			panic(ErrUnsupported{"would_survive " + blockstate.States[s].Block})
 		}
 		return predFunc(func(r *Region, p Pos) bool { return canSurvive(r, s, p.Add(off.X, off.Y, off.Z)) })
+	case "height_range":
+		lo, hi := ParseAnchor(m["min_inclusive"]), ParseAnchor(m["max_inclusive"])
+		return predFunc(func(_ *Region, p Pos) bool { return p.Y >= lo() && p.Y <= hi() })
 	case "inside_world_bounds":
 		off := parseOffset(m)
 		return predFunc(func(r *Region, p Pos) bool { return !isOutside(p.Y + off.Y) })
