@@ -13,6 +13,8 @@ type ctx struct {
 	looks          [6]int // 向きに近い順(クリックした面の反対を先頭に)
 	clicked        [3]int
 	fluidTicks     [][3]int
+	nstack, nadded []*nupd
+	ncount         int
 	blockTicks     []Tick
 }
 
@@ -134,32 +136,8 @@ func PlaceResult(w World, c Click) Result {
 	}
 	cx.w.set(cx.pos[0], cx.pos[1], cx.pos[2], s)
 	cx.placeExtra(s)
-	cx.updateNeighbours(cx.pos, 0)
+	cx.settle(cx.pos, old, s, flagUpdateNeighbors|flagUpdateClients|8)
 	return cx.result()
-}
-
-// updateNeighbours は、pos の状態が変わったので、まわりの updateShape を呼ぶ(Level.updateNeighbourShapes)。
-// 形が変わったブロックは、さらにそのまわりに知らせる。壊れた(空気や水になった)ときも同じ。
-func (cx *ctx) updateNeighbours(pos [3]int, depth int) {
-	if depth > 64 {
-		return
-	}
-	for _, d := range [6]int{West, East, North, South, Down, Up} {
-		np := rel(pos, d)
-		n := cx.w.at(np)
-		changed := cx.w.at(pos)
-		r := cx.shape(n, Opposite(d), changed, np, pos)
-		if r.FluidTick {
-			cx.fluidTicks = append(cx.fluidTicks, np)
-		}
-		if r.BlockTick > 0 {
-			cx.blockTicks = append(cx.blockTicks, Tick{X: np[0], Y: np[1], Z: np[2], Delay: r.BlockTick})
-		}
-		if r.State != n {
-			cx.w.set(np[0], np[1], np[2], r.State)
-			cx.updateNeighbours(np, depth+1)
-		}
-	}
 }
 
 func (cx *ctx) result() Result {
@@ -173,8 +151,14 @@ func (cx *ctx) result() Result {
 // Settle は、pos のブロックが(プレイヤーの破壊・コマンド・流体などで)変わったあとの、まわりの形の更新。
 // w は変わったあとの世界。バニラの Level.updateNeighbourShapes と同じ順で、連鎖して、変わるところの最終の状態を返す。
 func Settle(w World, pos [3]int) Result {
+	return SettleFrom(w, pos, w.Get(pos[0], pos[1], pos[2]))
+}
+
+// SettleFrom は、pos のブロックが old から変わったあと(w は変わったあとの世界)の通知を出す。
+// 古いブロックの後始末(affectNeighborsAfterRemoval)・新しいブロックの onPlace・隣への neighborChanged と updateShape まで。
+func SettleFrom(w World, pos [3]int, old uint16) Result {
 	cx := &ctx{w: newOverlay(w)}
-	cx.updateNeighbours(pos, 0)
+	cx.settle(pos, old, cx.w.at(pos), flagUpdateNeighbors|flagUpdateClients)
 	return cx.result()
 }
 
