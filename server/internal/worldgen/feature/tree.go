@@ -412,7 +412,3 @@ type rootPlacer interface {
 	trunkOrigin(origin Pos, r Random) Pos
 	placeRoots(c *treeCtx, origin, trunkOrigin Pos) bool
 }
-
-func parseRootPlacer(m map[string]any) rootPlacer {
-	panic(ErrUnsupported{"root_placer " + typeOf(m)})
-}
