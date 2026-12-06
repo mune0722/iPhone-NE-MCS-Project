@@ -101,7 +101,7 @@ func TestHandlersMatchTree(t *testing.T) {
 }
 
 // まだ実行を作っていないコマンド(解析は木どおり)。作ったら外す。
-var unimplementedHeads = []string{"function", "help ", "locate biome", "random", "playsound", "worldborder", "forceload", "reload",
+var unimplementedHeads = []string{"locate biome", "playsound", "worldborder", "forceload",
 	"summon", "damage", "enchant", "attribute", "clone", "spreadplayers", "stopsound", "particle"}
 
 func unimplementedCmd(c string) bool {

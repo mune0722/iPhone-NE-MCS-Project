@@ -146,6 +146,8 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.sb = command.NewScoreboard()
 	s.access = newAccess(filepath.Dir(cfg.OpsFile))
 	s.hookRules()
+	s.loadScoreboard()
+	s.loadSpawn()
 	s.lootSeq = loot.NewSequences(cfg.Seed)
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
 	if main == nil {
@@ -198,7 +200,7 @@ func (s *Server) Stop() {
 	if err := s.world.save(s.cfg.WorldDir); err != nil {
 		s.Logs.Err("時計・天気の保存に失敗: %v", err)
 	}
-	s.saveRules()
+	s.saveWorldExtras()
 	if n, err := s.level.SaveAll(); err != nil {
 		s.Logs.Err("ワールドの保存に失敗: %v", err)
 	} else {

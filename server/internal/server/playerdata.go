@@ -99,6 +99,13 @@ func (s *Server) savePlayer(p *Player) error {
 	if p.respawn != nil {
 		data["respawn"] = p.respawn.nbt()
 	}
+	if tags := s.tagList(p.uuid); len(tags) > 0 {
+		l := []any{}
+		for _, t := range tags {
+			l = append(l, t)
+		}
+		data["Tags"] = l
+	}
 	if p.sleepPos != nil {
 		data["sleeping_pos"] = []int32{int32(p.sleepPos[0]), int32(p.sleepPos[1]), int32(p.sleepPos[2])}
 	}
@@ -204,6 +211,11 @@ func (s *Server) loadPlayer(p *Player) bool {
 			if v, ok := eq[name]; ok {
 				p.inv[slot] = nbtStack(v)
 			}
+		}
+	}
+	for _, t := range listOf(d["Tags"]) {
+		if n, ok := t.(string); ok {
+			s.addTag(p.uuid, n)
 		}
 	}
 	p.respawn = respawnFromNBT(d["respawn"])

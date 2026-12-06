@@ -184,7 +184,7 @@ func (c cmdAdmin) SaveAll(flush bool) bool {
 		s.Logs.Err("時計・天気の保存に失敗: %v", err)
 		return false
 	}
-	s.saveRules()
+	s.saveWorldExtras()
 	if _, err := s.level.SaveAll(); err != nil {
 		s.Logs.Err("ワールドの保存に失敗: %v", err)
 		return false
