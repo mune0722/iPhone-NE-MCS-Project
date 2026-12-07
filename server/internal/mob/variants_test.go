@@ -46,3 +46,26 @@ func TestVariantsAndSounds(t *testing.T) {
 		t.Fatal("変種の選び方")
 	}
 }
+
+// 歩くと 1 ブロックぶん(0.6 倍の距離で 1)ごとに足音(音量 0.15)が鳴る。
+func TestStepSound(t *testing.T) {
+	w := &testWorld{flatWorld: newFlat()}
+	m := New(Pig, w, 1, 1)
+	rec := &soundRec{}
+	m.S = rec
+	m.SetPos(0.5, 64, 0.5)
+	m.OnGround = true
+	for i := 0; i < 20; i++ {
+		m.MoveSelf(Vec3{0.2, -0.0784, 0})
+	}
+	n := 0
+	for _, s := range rec.names {
+		if s == "minecraft:entity.pig.step" {
+			n++
+		}
+	}
+	// 移動 4 ブロック × 0.6 = 2.4 → nextStep 1 と 2 を越えて 2 回
+	if n != 2 {
+		t.Fatal(n, rec.names)
+	}
+}

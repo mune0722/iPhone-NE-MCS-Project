@@ -122,6 +122,8 @@ type Mob struct {
 	Variant              string // 豚・牛の変種(鶏は ChickenData)
 	SoundVariant         string // 豚・牛・鶏の音の変種
 	AmbientSoundTime     int
+	MoveDist, FlyDist    float32
+	NextStep             float32
 }
 
 // Restriction は Mob.restrictTo(行動範囲の制限)。

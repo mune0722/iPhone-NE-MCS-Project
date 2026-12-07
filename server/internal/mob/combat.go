@@ -87,11 +87,11 @@ func (m *Mob) Hurt(src DamageSource, amount float32) bool {
 	}
 	if m.IsDeadOrDying() {
 		if hurt {
-			m.S.Sound(m, m.deathSound(), 1, m.soundPitch())
+			m.playSound(m.deathSound(), 1, m.soundPitch())
 		}
 		m.Die(src)
 	} else if hurt {
-		m.S.Sound(m, m.hurtSound(), 1, m.soundPitch())
+		m.playSound(m.hurtSound(), 1, m.soundPitch())
 	}
 	m.LastDamageSource = src.Type
 	m.LastDamageStamp = m.W.GameTime()
@@ -164,7 +164,7 @@ func (m *Mob) causeFall(dist float64, mult float32) {
 		if d > 4 {
 			name = "minecraft:entity.generic.big_fall"
 		}
-		m.S.Sound(m, name, 1, 1)
+		m.playSound(name, 1, 1)
 		m.Hurt(DamageSource{Type: "minecraft:fall"}, float32(d))
 	}
 }

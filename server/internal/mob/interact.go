@@ -172,7 +172,7 @@ func (m *Mob) chickenAiStep() {
 			if m.S != nil {
 				a := m.nextFloat()
 				b := m.nextFloat()
-				m.S.Sound(m, "minecraft:entity.chicken.egg", 1, (a-b)*0.2+1.0)
+				m.playSound("minecraft:entity.chicken.egg", 1, (a-b)*0.2+1.0)
 			}
 			c.EggTime = m.nextInt(6000) + 6000
 		}

@@ -114,6 +114,37 @@ func (k mobSink) Sound(m *mob.Mob, name string, volume, pitch float32) {
 	k.s.broadcastJoined(pk.Frame())
 }
 
+// SoundAt は mob.PosSound(Entity.playSound: Level.playSound(null, x, y, z, ...) の ClientboundSoundPacket。音源は NEUTRAL)。
+func (k mobSink) SoundAt(m *mob.Mob, name string, volume, pitch float32) {
+	id, ok := vanilla.Registries["minecraft:sound_event"][name]
+	if !ok {
+		return
+	}
+	pk := proto.NewPacket(pSound)
+	pk.VarInt(id + 1)
+	pk.VarInt(6)
+	pk.I32(int32(floorF(m.X * 8)))
+	pk.I32(int32(floorF(m.Y * 8)))
+	pk.I32(int32(floorF(m.Z * 8)))
+	pk.F32(volume)
+	pk.F32(pitch)
+	pk.I64(mrand.Int64())
+	b := pk.Frame()
+	r := float64(16)
+	if volume > 1 {
+		r = float64(16 * volume)
+	}
+	for _, p := range k.s.players { // PlayerList.broadcast: 音の届く距離(音量 1 以下は 16 ブロック)
+		if !p.joined {
+			continue
+		}
+		dx, dy, dz := p.x-m.X, p.y-m.Y, p.z-m.Z
+		if dx*dx+dy*dy+dz*dz < r*r {
+			p.send(b)
+		}
+	}
+}
+
 func (k mobSink) Died(m *mob.Mob, src mob.DamageSource) { k.s.mobDied(m, src) }
 
 // Summon は /summon:動物を 1 匹出す(Mob.finalizeSpawn まで)。NBT の指定はまだ使わない。

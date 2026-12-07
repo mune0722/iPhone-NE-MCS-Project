@@ -188,6 +188,7 @@ func (m *Mob) MoveSelf(mv Vec3) {
 	if math.Abs(mv.Y) > 0 && m.VerticalCollision || m.HorizontalCollision {
 		m.restitute(xdiff, zdiff, col)
 	}
+	m.applyMovementEmission(col, x, y, z)
 	sf := float64(m.blockSpeedFactor())
 	m.VX, m.VZ = m.VX*sf, m.VZ*sf
 }

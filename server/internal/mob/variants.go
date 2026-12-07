@@ -1,5 +1,7 @@
 package mob
 
+import "math"
+
 // 豚・牛・鶏の変種と音の変種(26.3 の Pig / Cow / Chicken)。
 // 同期データの番号(AgeableMob の 16・17 のあと、クラス内の定義順)と serializer 番号は javap で読んだ値。
 // 変種は holderRegistry(レジストリ番号の VarInt)で送る。
@@ -139,10 +141,58 @@ func (m *Mob) voicePitch() float32 {
 
 // makeSound は Entity.makeSound(音量 1、ピッチは getVoicePitch)。
 func (m *Mob) makeSound(name string) {
+	if name == "" {
+		return
+	}
+	m.playSound(name, 1, m.voicePitch())
+}
+
+// PosSound は Sink が実装すると、位置で鳴らす音(Entity.playSound → Level.playSound(null, x, y, z, ...) の ClientboundSoundPacket)を送れる。
+type PosSound interface {
+	SoundAt(m *Mob, name string, volume, pitch float32)
+}
+
+// playSound は Entity.playSound(自分の位置から鳴らす)。実装のない Sink は entity の音で代用する。
+func (m *Mob) playSound(name string, volume, pitch float32) {
 	if m.S == nil || name == "" {
 		return
 	}
-	m.S.Sound(m, name, 1, m.voicePitch())
+	if ps, ok := m.S.(PosSound); ok {
+		ps.SoundAt(m, name, volume, pitch)
+		return
+	}
+	m.S.Sound(m, name, volume, pitch)
+}
+
+// stepSoundName は playStepSound の音(羊は固定、豚・牛・鶏は音の変種)。音量は 0.15、ピッチ 1。
+func (m *Mob) stepSoundName() string {
+	if m.T == Sheep {
+		return "minecraft:entity.sheep.step"
+	}
+	s, _ := m.sounds()
+	return s.Step
+}
+
+// applyMovementEmission は Entity.applyMovementEmissionAndPlaySound(歩いた距離から足音を鳴らす)。
+// mv は衝突後の移動量、(x, y, z) は getOnPosLegacy のブロック。
+// 要確認: 水中の泳ぐ音(waterSwimSound)・登れるブロック・振動イベントは未実装。
+func (m *Mob) applyMovementEmission(mv Vec3, x, y, z int) {
+	f := float32(mv.Length() * 0.6000000238418579)
+	f1 := float32(math.Sqrt(mv.X*mv.X+mv.Z*mv.Z) * 0.6000000238418579)
+	s := st(m.W, x, y, z)
+	climbable := isClimbable(s.Block)
+	if climbable {
+		m.MoveDist += f
+	} else {
+		m.MoveDist += f1
+	}
+	m.FlyDist += f
+	if m.MoveDist > m.NextStep && !s.Air {
+		if m.OnGround || climbable {
+			m.playSound(m.stepSoundName(), 0.15, 1)
+			m.NextStep = float32(int(m.MoveDist)) + 1
+		}
+	}
 }
 
 func (m *Mob) ambientSoundName() string {

@@ -38,6 +38,7 @@ func New(t *Type, w World, id int32, seed int64) *Mob {
 	m.Targets = newGoalSelector()
 	m.Nav = newNavigation(m)
 	m.Difficulty = 2
+	m.NextStep = 1 // Entity のコンストラクタの nextStep() = (int)moveDist + 1
 	for i := 0; i < 16; i++ {
 		m.UUID[i] = byte(m.R.NextInt())
 	}
