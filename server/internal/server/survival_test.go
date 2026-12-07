@@ -115,3 +115,47 @@ func TestDrownAndLava(t *testing.T) {
 		t.Fatal(p.sv.health, p.sv.fireTicks)
 	}
 }
+
+// 走りながら潜ると泳ぎになり(フラグ 4・Pose SWIMMING)、走るのをやめると戻る。エリトラは地面を離れると滑空でき、10 tick ごとに耐久が減る。
+func TestSwimmingAndFallFlying(t *testing.T) {
+	s := New(Config{Port: 0, Seed: 1}, nil, 32)
+	p := &Player{s: s, gamemode: 0, sv: newSurvival(), eid: 1, name: "T", out: make(chan []byte, 10000), closed: make(chan struct{})}
+	water, _ := blockstate.ID("minecraft:water", map[string]string{"level": "0"})
+	for y := 300; y < 304; y++ {
+		s.level.Set(0, y, 0, uint16(water))
+	}
+	p.x, p.y, p.z = 0.5, 300, 0.5
+	p.sv.sprinting = true
+	s.tickEnvironment(p)
+	if !p.sv.swimming || poseOf(p) != 3 {
+		t.Fatal("泳ぎにならない")
+	}
+	p.sv.sprinting = false
+	s.tickEnvironment(p)
+	if p.sv.swimming || poseOf(p) != 0 {
+		t.Fatal("泳ぎが続く")
+	}
+	// エリトラ
+	p.x, p.y, p.z = 20.5, 310, 20.5
+	p.sv.air = 300
+	p.inv[6] = stack{id: item.ID("minecraft:elytra"), n: 1}
+	p.onGround = true
+	if s.tryToStartFallFlying(p) {
+		t.Fatal("地面で滑空できた")
+	}
+	p.onGround = false
+	if !s.tryToStartFallFlying(p) || poseOf(p) != 1 {
+		t.Fatal("滑空できない")
+	}
+	for i := 0; i < 20; i++ {
+		s.updateFallFlying(p)
+	}
+	if p.inv[6].dmg != 1 { // 20 tick で 2 回目の 10 tick ごと(偶数回)に 1 回
+		t.Fatal(p.inv[6].dmg)
+	}
+	p.inv[6] = stack{}
+	s.updateFallFlying(p)
+	if p.sv.fallFlying {
+		t.Fatal("エリトラなしで滑空が続く")
+	}
+}

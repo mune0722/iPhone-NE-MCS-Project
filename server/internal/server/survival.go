@@ -4,6 +4,7 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
 	"math"
+	mrand "math/rand/v2"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
@@ -40,6 +41,10 @@ type survival struct {
 	lastHurt       float32 // lastHurt
 	dead           bool
 	sprinting      bool
+	swimming       bool  // Entity.isSwimming(共有フラグ 4)
+	fallFlying     bool  // 共有フラグ 7
+	fallFlyTicks   int   // LivingEntity.fallFlyTicks
+	lastPose       int32 // 最後に送った Pose(DATA_POSE)
 	lastFood       int32
 	lastSaturation float32
 	lastHealth     float32
@@ -613,7 +618,106 @@ func (s *Server) tickEnvironment(p *Player) {
 	} else if sv.air < maxAir {
 		sv.air = min(sv.air+4, maxAir) // increaseAirSupply
 	}
+	s.updateSwimming(p)
+	s.updateFallFlying(p)
 	s.sendSelfData(p)
+}
+
+// poseOf は Player.getDesiredPose(Pose の序数:STANDING 0・FALL_FLYING 1・SLEEPING 2・SWIMMING 3・CROUCHING 5)。
+// 入る隙間があるかの確認(updatePlayerPose の canPlayerFitWithinBlocksAndEntitiesWhen)は未対応。
+func poseOf(p *Player) int32 {
+	switch {
+	case p.sleeping():
+		return 2
+	case p.sv.swimming && p.gamemode != 3:
+		return 3
+	case p.sv.fallFlying:
+		return 1
+	case p.sneak:
+		return 5 // 飛行中でないとき(abilities.flying は未追跡)
+	}
+	return 0
+}
+
+// updateSwimming は Entity.updateSwimming:泳いでいる間は走りかつ水の中、泳ぎ始めは水に潜って足元が水のとき。
+func (s *Server) updateSwimming(p *Player) {
+	sv := &p.sv
+	if p.gamemode == 3 { // Player.isSwimming は観戦者では偽
+		sv.swimming = false
+		return
+	}
+	inWater := s.inFluid(p, false)
+	if sv.swimming {
+		sv.swimming = sv.sprinting && inWater
+		return
+	}
+	under := s.eyeInWater(p) && inWater // isUnderWater
+	if sv.sprinting && under {
+		h, ok := s.fluidHeight(int(math.Floor(p.x)), int(math.Floor(p.y)), int(math.Floor(p.z)), false)
+		sv.swimming = ok && h > 0
+	}
+}
+
+// canGlideUsing は LivingEntity.canGlideUsing(glider を持ち、その装備欄にあり、次のダメージで壊れない)。glider を持つのはエリトラだけ。
+func canGlideUsing(st stack, slot int) bool {
+	if st.empty() || item.Name(st.id) != "minecraft:elytra" || slot != 6 {
+		return false
+	}
+	max := item.MaxDamage(st.id)
+	return !(max > 0 && st.dmg >= max-1) // nextDamageWillBreak
+}
+
+// canGlide は LivingEntity.canGlide。
+func (s *Server) canGlide(p *Player) bool {
+	if p.onGround || p.hasEffect("minecraft:levitation") {
+		return false
+	}
+	for slot := 0; slot < len(p.inv); slot++ {
+		if canGlideUsing(p.inv[slot], slot) {
+			return true
+		}
+	}
+	return false
+}
+
+// tryToStartFallFlying は Player.tryToStartFallFlying(player_command の START_FALL_FLYING)。
+func (s *Server) tryToStartFallFlying(p *Player) bool {
+	if !p.sv.fallFlying && s.canGlide(p) && !s.inFluid(p, false) && !s.inFluid(p, true) {
+		p.sv.fallFlying = true
+		return true
+	}
+	return false
+}
+
+// updateFallFlying は LivingEntity.updateFallFlying(滑空できなければやめる。10 tick ごと、2 回に 1 回、
+// 滑空できる装備からランダムに 1 つ耐久を 1 減らす)と、tick の終わりの fallFlyTicks の数え直し。
+func (s *Server) updateFallFlying(p *Player) {
+	sv := &p.sv
+	if sv.fallFlying {
+		if !s.canGlide(p) {
+			sv.fallFlying = false
+		} else if i := sv.fallFlyTicks + 1; i%10 == 0 {
+			if (i/10)%2 == 0 {
+				var slots []int
+				for slot := 0; slot < len(p.inv); slot++ {
+					if canGlideUsing(p.inv[slot], slot) {
+						slots = append(slots, slot)
+					}
+				}
+				if len(slots) > 0 {
+					slot := slots[mrand.IntN(len(slots))]
+					s.hurtAndBreak(p, slot, 1)
+					p.sendInventory()
+				}
+			}
+			// gameEvent(ELYTRA_GLIDE)
+		}
+	}
+	if sv.fallFlying {
+		sv.fallFlyTicks++
+	} else {
+		sv.fallFlyTicks = 0
+	}
 }
 
 // sendSelfData は息と共有フラグ(燃えている・しゃがみ・走り)が変わったら set_entity_data を送る。
@@ -629,12 +733,19 @@ func (s *Server) sendSelfData(p *Player) {
 	if sv.sprinting {
 		flags |= 0x08
 	}
+	if sv.swimming {
+		flags |= 0x10
+	}
 	if p.hasEffect("minecraft:invisibility") {
 		flags |= 0x20
 	}
 	if p.hasEffect("minecraft:glowing") {
 		flags |= 0x40
 	}
+	if sv.fallFlying {
+		flags |= -128 // FLAG_FALL_FLYING(7) = 0x80
+	}
+	pose := poseOf(p)
 	if sv.absorption != sv.lastAbsorption { // Player.DATA_PLAYER_ABSORPTION_ID(17、FLOAT)
 		sv.lastAbsorption = sv.absorption
 		a := proto.NewPacket(pEntityData)
@@ -645,7 +756,7 @@ func (s *Server) sendSelfData(p *Player) {
 		a.U8(0xff)
 		s.broadcastJoined(a.Frame())
 	}
-	if flags == sv.lastFlags && sv.air == sv.lastAir {
+	if flags == sv.lastFlags && sv.air == sv.lastAir && pose == sv.lastPose {
 		return
 	}
 	pk := proto.NewPacket(pEntityData)
@@ -661,13 +772,18 @@ func (s *Server) sendSelfData(p *Player) {
 		pk.VarInt(1) // INT
 		pk.VarInt(sv.air)
 	}
+	if pose != sv.lastPose {
+		pk.U8(6)      // Entity.DATA_POSE
+		pk.VarInt(20) // POSE
+		pk.VarInt(pose)
+	}
 	pk.U8(0xff)
-	if flags != sv.lastFlags {
-		s.broadcastJoined(pk.Frame()) // 燃えている見た目は他の人にも
+	if flags != sv.lastFlags || pose != sv.lastPose {
+		s.broadcastJoined(pk.Frame()) // 燃えている・しゃがみ・泳ぎの見た目は他の人にも
 	} else {
 		p.send(pk.Frame())
 	}
-	sv.lastFlags, sv.lastAir = flags, sv.air
+	sv.lastFlags, sv.lastAir, sv.lastPose = flags, sv.air, pose
 }
 
 // peekBlock は読み込み済みのチャンクだけ見る(tick の中で生成を待たない。未読み込みは空気)。

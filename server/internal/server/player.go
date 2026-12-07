@@ -415,6 +415,12 @@ func (p *Player) readLoop() {
 				s.enqueue(func() { p.sv.sprinting = true })
 			case 2:
 				s.enqueue(func() { p.sv.sprinting = false })
+			case 6: // START_FALL_FLYING
+				s.enqueue(func() {
+					if !s.tryToStartFallFlying(p) {
+						p.sv.fallFlying = false // stopFallFlying
+					}
+				})
 			}
 		case pContainerClose:
 			cid := r.VarInt()

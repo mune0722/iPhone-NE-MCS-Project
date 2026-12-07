@@ -20,9 +20,18 @@ func (s *Server) hurtAndBreak(p *Player, slot int, amount int32) bool {
 	// 壊れた: 1 つ減らし、壊れる音と演出(entityEventForEquipmentBreak: 主手 47、もう片方の手 48)
 	ev := proto.NewPacket(pEntityEvent)
 	ev.I32(p.eid)
-	if slot == 45 {
+	switch slot { // entityEventForEquipmentBreak
+	case 45:
 		ev.I8(48)
-	} else {
+	case 5:
+		ev.I8(49)
+	case 6:
+		ev.I8(50)
+	case 7:
+		ev.I8(51)
+	case 8:
+		ev.I8(52)
+	default:
 		ev.I8(47)
 	}
 	s.broadcastJoined(ev.Frame())
