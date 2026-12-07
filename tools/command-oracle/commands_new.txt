@@ -57,3 +57,10 @@ transfer example.com 25566 @a
 transfer example.com 25566 @e[type=minecraft:marker]
 transfer example.com 0
 transfer example.com 65536 @a
+schedule function test:f 1t
+schedule function #test:t 1s append
+schedule function test:f 10 replace
+schedule function test:f 0t
+schedule clear test:f
+schedule clear f
+function test:f with storage test:s
