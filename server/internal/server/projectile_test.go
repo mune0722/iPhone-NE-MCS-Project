@@ -348,3 +348,34 @@ func TestPvPAttackAndAxeDisablesShield(t *testing.T) {
 		t.Fatalf("盾が無効になっていない: use=%d", b.sv.useSlot)
 	}
 }
+
+func TestStonecutterMenu(t *testing.T) {
+	s, p := projTestServer()
+	p.inv[9] = stack{id: item.ID("minecraft:stone"), n: 5}
+	s.openStonecutter(p, 0, 199, 0)
+	m := p.cur()
+	if m.x == nil || p.nslots() != 38 {
+		t.Fatal("石切り台が開かない")
+	}
+	// ホットバーでなくメインの 9 → スロット 2 + 0
+	p.handleClick(m.id, 2, 0, clickQuickMove)
+	if p.inv[9].n != 0 || m.x.slots[0].n != 5 {
+		t.Fatalf("材料が入らない: %v %v", p.inv[9], m.x.slots[0])
+	}
+	if len(stonecutFor(item.ID("minecraft:stone"))) < 5 {
+		t.Fatal("石のレシピが少ない")
+	}
+	s.containerButton(p, m.id, 1)
+	if m.x.slots[1].empty() {
+		t.Fatal("結果が出ない")
+	}
+	res := m.x.slots[1]
+	p.handleClick(m.id, 1, 0, clickPickup)
+	if p.carried.id != res.id || m.x.slots[0].n != 4 {
+		t.Fatalf("結果を取れない: %v 材料 %v", p.carried, m.x.slots[0])
+	}
+	p.closeMenu(true)
+	if m.x.slots[0].n != 0 {
+		t.Fatal("閉じたとき材料が戻らない")
+	}
+}

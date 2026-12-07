@@ -41,6 +41,7 @@ type menu struct {
 	result  stack    // 作業台の結果
 	stateID int32
 	conts   []*container // チェストなど(2 つ続きなら 2 つ、上半分が先)
+	x       *xmenu       // 金床・砥石・石切り台などの自前のスロットを持つ画面(xmenu.go)
 
 	fsent   [3]stack // かまどの画面: 最後に送った中身
 	fdata   [4]int32 // 同、ContainerData
@@ -69,6 +70,9 @@ func (m *menu) csize() int {
 }
 
 func (p *Player) nslots() int {
+	if x := p.cur().x; x != nil {
+		return len(x.slots) + 36
+	}
 	if m := p.cur(); len(m.conts) > 0 {
 		return m.csize() + 36
 	}
@@ -78,6 +82,20 @@ func (p *Player) nslots() int {
 // slotRef はメニューのスロット番号の中身(なければ nil)。
 func (p *Player) slotRef(i int) *stack {
 	m := p.cur()
+	if x := m.x; x != nil {
+		n := len(x.slots)
+		switch {
+		case i < 0:
+			return nil
+		case i < n:
+			return &x.slots[i]
+		case i < n+27:
+			return &p.inv[i-n+9]
+		case i < n+36:
+			return &p.inv[i-n-27+36]
+		}
+		return nil
+	}
 	if len(m.conts) > 0 {
 		n := m.csize()
 		switch {
@@ -116,9 +134,36 @@ func (p *Player) slotRef(i int) *stack {
 	return nil
 }
 
-func (p *Player) isResult(i int) bool { return i == 0 && len(p.cur().conts) == 0 }
+func (p *Player) isResult(i int) bool {
+	if x := p.cur().x; x != nil {
+		return x.results[i]
+	}
+	return i == 0 && len(p.cur().conts) == 0
+}
+
+// takeResultAt は結果スロット i から取ったとき(ResultSlot.onTake / Slot.onTake)。
+func (p *Player) takeResultAt(i int) {
+	if x := p.cur().x; x != nil {
+		if x.onTake != nil {
+			x.onTake(p, i)
+		}
+		return
+	}
+	p.onTakeResult()
+}
+
+// mayPickup は Slot.mayPickup。
+func (p *Player) mayPickup(i int) bool {
+	if x := p.cur().x; x != nil && x.mayPickup != nil {
+		return x.mayPickup(p, i)
+	}
+	return true
+}
 
 func (p *Player) isGrid(i int) bool {
+	if p.cur().x != nil {
+		return false
+	}
 	if len(p.cur().conts) > 0 {
 		return false
 	}
@@ -134,6 +179,12 @@ func (p *Player) mayPlace(i int, st stack) bool {
 	if p.isResult(i) {
 		return false
 	}
+	if x := p.cur().x; x != nil {
+		if i < len(x.slots) && x.mayPlaceIn != nil {
+			return x.mayPlaceIn(p, i, st)
+		}
+		return true
+	}
 	if m := p.cur(); !m.table && len(m.conts) == 0 {
 		if want, ok := armorSlot[i]; ok {
 			return item.EquipSlot(st.id) == want
@@ -147,6 +198,9 @@ func (p *Player) mayPlace(i int, st stack) bool {
 
 func (p *Player) slotMax(i int, st stack) int32 {
 	m := item.MaxStack(st.id)
+	if x := p.cur().x; x != nil && i < len(x.slots) && x.slotLimit != nil {
+		m = min(m, x.slotLimit(i, st))
+	}
 	if mn := p.cur(); !mn.table && len(mn.conts) == 0 {
 		if _, ok := armorSlot[i]; ok {
 			return 1
@@ -255,13 +309,16 @@ func (p *Player) tryRemove(i int, n, decrement int32) (stack, bool) {
 	if cur.empty() {
 		return stack{}, false
 	}
+	if !p.mayPickup(i) {
+		return stack{}, false
+	}
 	if !p.allowModification(i) && decrement < cur.n {
 		return stack{}, false
 	}
 	if p.isResult(i) {
 		out := *cur
 		*cur = stack{}
-		p.onTakeResult()
+		p.takeResultAt(i)
 		return out, true
 	}
 	n = min(n, decrement)
@@ -336,10 +393,15 @@ func (p *Player) quickMove(i int) stack {
 	if src == nil || src.empty() {
 		return stack{}
 	}
+	if !p.mayPickup(i) {
+		return stack{}
+	}
 	st := *src
 	orig := st
 	ok := true
-	if p.furnaceMenu() != nil {
+	if x := p.cur().x; x != nil {
+		ok = x.quick(p, &st, i)
+	} else if p.furnaceMenu() != nil {
 		ok = p.furnaceQuickMove(&st, i)
 	} else if m := p.cur(); len(m.conts) > 0 {
 		// ChestMenu.quickMoveStack
@@ -391,7 +453,7 @@ func (p *Player) quickMove(i int) stack {
 	if p.isResult(i) {
 		// 結果スロット: 移した分だけ作ったことになる(材料を減らす)
 		*src = stack{}
-		p.onTakeResult()
+		p.takeResultAt(i)
 		if !st.empty() {
 			p.s.dropFromPlayer(p, st, false)
 		}
@@ -570,9 +632,12 @@ func (p *Player) doClick(slot int, button int, kind int) {
 				*p.slotRef(slot) = stack{}
 				p.takeFurnaceResult()
 			} else if p.isResult(slot) {
+				if !p.mayPickup(slot) {
+					return
+				}
 				*hb = cur
 				*p.slotRef(slot) = stack{}
-				p.onTakeResult()
+				p.takeResultAt(slot)
 			} else {
 				*hb = cur
 				*p.slotRef(slot) = stack{}
@@ -709,7 +774,9 @@ func (p *Player) handleClick(containerID int32, slot, button, kind int) {
 	if f != nil && f.items()[furnaceSlotInput] != old0 {
 		f.itemChanged(furnaceSlotInput, old0) // 材料が変わったら焼き時間をやり直す(setItem)
 	}
-	if len(m.conts) > 0 {
+	if m.x != nil {
+		m.x.slotsChanged(p)
+	} else if len(m.conts) > 0 {
 		p.s.containerChanged(p)
 	} else {
 		p.updateResult()
@@ -734,6 +801,9 @@ func (p *Player) sendMenu() {
 	if f := p.furnaceMenu(); f != nil {
 		copy(m.fsent[:], f.items())
 		p.sendFurnaceData()
+	}
+	if m.x != nil {
+		p.sendXData()
 	}
 }
 
@@ -779,7 +849,10 @@ func (p *Player) closeMenu(fromClient bool) {
 	if len(m.conts) > 0 {
 		p.s.closeContainers(p, m)
 	}
-	if m.table || len(m.conts) > 0 {
+	if m.x != nil && m.x.removed != nil {
+		m.x.removed(p)
+	}
+	if m.table || len(m.conts) > 0 || m.x != nil {
 		p.menu = &menu{}
 	}
 	p.updateResult()

@@ -129,6 +129,7 @@ func (s *Server) join(p *Player) {
 		}
 	}
 	p.send(s.world.difficultyPacket())
+	p.send(updateRecipesPacket())
 	p.send(s.border.initPacket(s.world.gameTime))
 	for _, b := range s.world.joinPackets() {
 		p.send(b)
@@ -468,6 +469,9 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 		switch stateName(cur0) {
 		case "crafting_table":
 			p.openCraftingTable()
+			return
+		case "stonecutter":
+			s.openStonecutter(p, x, y, z)
 			return
 		}
 		if _, ok := furnaceKinds[blockstate.BlockEntityType(cur0)]; ok {

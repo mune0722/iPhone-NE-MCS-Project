@@ -417,6 +417,13 @@ func (p *Player) readLoop() {
 			button := int(int8(r.U8()))
 			kind := int(r.VarInt())
 			s.enqueue(func() { p.handleClick(cid, slot, button, kind) })
+		case pContainerButton:
+			cid := r.VarInt()
+			id := int(r.VarInt())
+			s.enqueue(func() { s.containerButton(p, cid, id) })
+		case pRenameItem:
+			name := r.String()
+			s.enqueue(func() { s.renameItem(p, name) })
 		case pInteract:
 			eid := r.VarInt()
 			hand := int(r.VarInt())
