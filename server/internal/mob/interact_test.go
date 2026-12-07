@@ -69,3 +69,18 @@ func TestChickenEgg(t *testing.T) {
 		t.Fatalf("卵を産まない: %v", w.items)
 	}
 }
+
+// 羊の子の色は親の色を混ぜる(赤+黄=橙、白+黒=灰)。レシピがなければどちらかの親の色。
+func TestSheepMixedColor(t *testing.T) {
+	w := &testWorld{flatWorld: newFlat()}
+	a := New(Sheep, w, 1, 1)
+	a.S = nullSink{}
+	for _, c := range []struct{ x, y, want string }{{"red", "yellow", "orange"}, {"black", "white", "gray"}, {"white", "red", "pink"}} {
+		if g := a.mixedColor(c.x, c.y); g != c.want {
+			t.Fatal(c, g)
+		}
+	}
+	if g := a.mixedColor("lime", "lime"); g != "lime" {
+		t.Fatal(g)
+	}
+}

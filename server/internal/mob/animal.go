@@ -222,8 +222,38 @@ func (m *Mob) SpawnChildFromBreeding(o *Mob) {
 	m.finalizeSpawnChildFromBreeding(o, child)
 }
 
-// breedOffspring は getBreedOffspring の種類ごとの味付け(羊の色など。要確認: 羊の色の混ぜ方は未実装)。
-func (m *Mob) breedOffspring(child, o *Mob) {}
+// breedOffspring は getBreedOffspring の種類ごとの味付け(羊の色の混色)。
+func (m *Mob) breedOffspring(child, o *Mob) {
+	// Sheep.getBreedOffspring: 親の色を DyeColor.getMixedColor で混ぜる(要確認: 乱数はレベルの乱数)
+	if a, ok := m.Kind.(*SheepData); ok {
+		if b, ok := o.Kind.(*SheepData); ok {
+			if c, ok := child.Kind.(*SheepData); ok {
+				c.Color = m.mixedColor(a.Color, b.Color)
+			}
+		}
+	}
+}
+
+// dyeMix は 2 個の染料で作れる染料(レシピの成果物。順序によらない)。
+var dyeMix = map[[2]string]string{
+	{"blue", "green"}: "cyan", {"black", "white"}: "gray", {"blue", "white"}: "light_blue", {"gray", "white"}: "light_gray",
+	{"green", "white"}: "lime", {"pink", "purple"}: "magenta", {"red", "yellow"}: "orange", {"red", "white"}: "pink", {"blue", "red"}: "purple",
+}
+
+// mixedColor は DyeColor.getMixedColor(レシピがあればその色、なければ乱数でどちらかの親の色)。
+func (m *Mob) mixedColor(a, b string) string {
+	k := [2]string{a, b}
+	if a > b {
+		k = [2]string{b, a}
+	}
+	if c, ok := dyeMix[k]; ok {
+		return c
+	}
+	if m.R.NextBoolean() {
+		return a // 要確認: true がどちらの親かは javap の分岐の読み
+	}
+	return b
+}
 
 // finalizeSpawnChildFromBreeding は Animal.finalizeSpawnChildFromBreeding。
 // 実績・統計(愛を与えたプレイヤー)は未実装。

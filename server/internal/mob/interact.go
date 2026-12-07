@@ -63,7 +63,33 @@ func (m *Mob) MobInteract(p Interactor, hand int) bool {
 			return true
 		}
 	}
-	return m.animalInteract(p, hand, held)
+	if m.animalInteract(p, hand, held) {
+		return true
+	}
+	return m.ageLockInteract(p, hand, held)
+}
+
+// ageLockInteract は AgeableMob.mobInteract の金のタンポポ(子どもの年齢固定の切り替え)。
+func (m *Mob) ageLockInteract(p Interactor, hand int, held string) bool {
+	if held != "minecraft:golden_dandelion" || !m.IsBaby() || m.AgeLockParticleTimer != 0 {
+		return false
+	}
+	// CANNOT_BE_AGE_LOCKED(ゾンビウマ等)は対象の動物にいない
+	m.AgeLocked = !m.AgeLocked
+	m.SetAge(-24000)
+	m.AgeLockParticleTimer = 40
+	p.UsePlayerItem(hand)
+	if m.AgeLocked {
+		m.Persistent = true
+	}
+	if m.S != nil {
+		snd := "minecraft:item.golden_dandelion.unuse"
+		if m.AgeLocked {
+			snd = "minecraft:item.golden_dandelion.use"
+		}
+		m.S.Sound(m, snd, 1, 1)
+	}
+	return true
 }
 
 // animalInteract は Animal.mobInteract。
