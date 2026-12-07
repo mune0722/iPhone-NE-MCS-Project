@@ -161,7 +161,10 @@ func (p *Player) systemMsg(msg, color string) {
 	p.send(pk.Frame())
 }
 
-func (p *Player) teleport() {
+func (p *Player) teleport() { p.teleportRel(0) }
+
+// teleportRel は ClientboundPlayerPositionPacket(relatives は Relative のビット)。向きを相対(0)にすると今の向きのまま。
+func (p *Player) teleportRel(rel uint32) {
 	p.tpID++
 	pk := proto.NewPacket(proto.PPosition)
 	pk.VarInt(p.tpID)
@@ -171,9 +174,14 @@ func (p *Player) teleport() {
 	pk.F64(0)
 	pk.F64(0)
 	pk.F64(0)
-	pk.F32(p.yaw)
-	pk.F32(p.pitch)
-	pk.U32(0)
+	if rel&24 != 0 { // Y_ROT | X_ROT: 向きは差(0)
+		pk.F32(0)
+		pk.F32(0)
+	} else {
+		pk.F32(p.yaw)
+		pk.F32(p.pitch)
+	}
+	pk.U32(rel)
 	p.send(pk.Frame())
 }
 

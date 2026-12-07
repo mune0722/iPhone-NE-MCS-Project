@@ -7,6 +7,9 @@ const (
 	KindArrow = iota
 	KindSpectralArrow
 	KindTrident
+	KindSnowball // ここから下は投げるもの(ThrowableItemProjectile)
+	KindEgg
+	KindPearl
 )
 
 // 回収の可否(AbstractArrow.Pickup の順番)。

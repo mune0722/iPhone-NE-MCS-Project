@@ -103,6 +103,10 @@ func (s *Server) isRainingAt(x, y, z int) bool {
 
 func (s *Server) tickArrow(a *entity.Arrow) {
 	a.TickCount++ // ServerLevel.tickNonPassenger
+	if a.Kind >= entity.KindSnowball {
+		s.tickThrown(a)
+		return
+	}
 	trident := a.Kind == entity.KindTrident
 	if trident {
 		s.tickTridentHead(a)
@@ -419,6 +423,12 @@ func (s *Server) arrowDmgSrc(a *entity.Arrow, t projTarget) *dmgSrc {
 			src.causeTr = "entity.minecraft.spectral_arrow"
 		case entity.KindTrident:
 			src.causeTr = "entity.minecraft.trident"
+		case entity.KindSnowball:
+			src.causeTr = "entity.minecraft.snowball"
+		case entity.KindEgg:
+			src.causeTr = "entity.minecraft.egg"
+		case entity.KindPearl:
+			src.causeTr = "entity.minecraft.ender_pearl"
 		}
 	}
 	return src

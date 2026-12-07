@@ -326,6 +326,8 @@ var damageTypes = map[string]struct {
 	"minecraft:falling_block":  {0.1, "death.attack.fallingBlock", false, false},
 	"minecraft:arrow":          {0.1, "death.attack.arrow", false, false},
 	"minecraft:trident":        {0.1, "death.attack.trident", false, false},
+	"minecraft:thrown":         {0.1, "death.attack.thrown", false, false},
+	"minecraft:ender_pearl":    {0, "death.fell.accident.generic", false, false}, // fall_variants
 }
 
 // die は ServerPlayer.die:死亡画面を出し、持ち物をばらまき、全員に死亡メッセージを出す。
@@ -510,6 +512,10 @@ func (s *Server) useItem(p *Player, hand int32) {
 		return
 	}
 	if p.onCooldown(itemNames[st.id]) { // ServerPlayerGameMode.useItem: クールダウン中は使えない
+		return
+	}
+	if throwableKind(itemNames[st.id]) >= 0 { // 雪玉・卵・エンダーパール
+		s.useThrowable(p, slot, st)
 		return
 	}
 	if chargeItem(itemNames[st.id]) { // 弓・弩・三叉槍・盾

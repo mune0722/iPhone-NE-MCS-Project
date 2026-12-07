@@ -276,3 +276,39 @@ func TestShieldBlocksArrowAndTotem(t *testing.T) {
 		t.Fatal("トーテムの効果がない")
 	}
 }
+
+func TestSnowballAndPearl(t *testing.T) {
+	s, p := projTestServer()
+	p.yaw, p.pitch = -90, 0
+	p.inv[36] = stack{id: item.ID("minecraft:snowball"), n: 2}
+	s.useItem(p, 0)
+	if p.inv[36].n != 1 || len(s.arrows) != 1 {
+		t.Fatalf("雪玉が投げられていない: %d %d", p.inv[36].n, len(s.arrows))
+	}
+	for i := 0; i < 40 && len(s.arrows) > 0; i++ {
+		s.tickArrows()
+	}
+	if len(s.arrows) != 0 {
+		t.Fatal("雪玉が壁に当たって消えていない")
+	}
+	// エンダーパール: 壁の手前へ運ばれ 5 ダメージ
+	p.inv[36] = stack{id: item.ID("minecraft:ender_pearl"), n: 1}
+	p.sv.fallDistance = 3
+	hp := p.sv.health
+	s.useItem(p, 0)
+	for i := 0; i < 60 && len(s.arrows) > 0; i++ {
+		s.tickArrows()
+	}
+	if len(s.arrows) != 0 {
+		t.Fatal("パールが消えていない")
+	}
+	if p.x < 8 || p.x > 12 {
+		t.Fatalf("テレポートしていない: x=%v", p.x)
+	}
+	if p.sv.health != hp-5 {
+		t.Fatalf("5 ダメージのはず: %v -> %v", hp, p.sv.health)
+	}
+	if p.inv[36].n != 0 {
+		t.Fatal("パールが減っていない")
+	}
+}

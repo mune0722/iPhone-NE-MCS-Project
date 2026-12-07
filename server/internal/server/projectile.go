@@ -20,6 +20,9 @@ var (
 	arrowEntityType   = vanilla.Registries["minecraft:entity_type"]["minecraft:arrow"]
 	spectralEntityTyp = vanilla.Registries["minecraft:entity_type"]["minecraft:spectral_arrow"]
 	tridentEntityType = vanilla.Registries["minecraft:entity_type"]["minecraft:trident"]
+	snowballEntityTyp = vanilla.Registries["minecraft:entity_type"]["minecraft:snowball"]
+	eggEntityType     = vanilla.Registries["minecraft:entity_type"]["minecraft:egg"]
+	pearlEntityType   = vanilla.Registries["minecraft:entity_type"]["minecraft:ender_pearl"]
 	pGameEvent        = vanilla.Packet("play", "clientbound", "game_event")
 )
 
@@ -293,6 +296,12 @@ func (s *Server) arrowType(a *entity.Arrow) int32 {
 		return spectralEntityTyp
 	case entity.KindTrident:
 		return tridentEntityType
+	case entity.KindSnowball:
+		return snowballEntityTyp
+	case entity.KindEgg:
+		return eggEntityType
+	case entity.KindPearl:
+		return pearlEntityType
 	}
 	return arrowEntityType
 }
@@ -330,6 +339,13 @@ func arrowDataPacket(a *entity.Arrow, full bool) []byte {
 			n++
 		}
 		a.SentFire = a.Fire > 0
+	}
+	if a.Kind >= entity.KindSnowball { // 投げるものは既定の見た目(アイテムの種類どおり)なので同期データは炎だけ
+		if n == 0 {
+			return nil
+		}
+		pk.U8(0xff)
+		return pk.Frame()
 	}
 	var af int8
 	if a.Crit {
@@ -426,6 +442,10 @@ func (s *Server) syncArrow(a *entity.Arrow) {
 }
 
 func arrowBox(a *entity.Arrow) mob.AABB {
-	h := entity.ProjSize / 2
-	return mob.AABB{MinX: a.X - h, MinY: a.Y, MinZ: a.Z - h, MaxX: a.X + h, MaxY: a.Y + entity.ProjSize, MaxZ: a.Z + h}
+	sz := entity.ProjSize
+	if a.Kind >= entity.KindSnowball {
+		sz = 0.25 // 雪玉・卵・エンダーパールの大きさ
+	}
+	h := sz / 2
+	return mob.AABB{MinX: a.X - h, MinY: a.Y, MinZ: a.Z - h, MaxX: a.X + h, MaxY: a.Y + sz, MaxZ: a.Z + h}
 }
