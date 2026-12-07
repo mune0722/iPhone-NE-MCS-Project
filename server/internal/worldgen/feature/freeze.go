@@ -179,3 +179,22 @@ func (freezeTopLayer) Place(reg *Region, r Random, origin Pos) bool {
 	}
 	return true
 }
+
+// 降水の種類(Biome.getPrecipitationAt)。
+const (
+	PrecipNone = iota
+	PrecipRain
+	PrecipSnow
+)
+
+// PrecipitationAt は Biome.getPrecipitationAt(pos, seaLevel):降水のないバイオームは NONE、寒ければ SNOW、そうでなければ RAIN。
+func PrecipitationAt(biome string, x, y, z int) int {
+	c := climateOf(biome)
+	if !c.hasPrecip {
+		return PrecipNone
+	}
+	if !c.warmEnoughToRain(int32(x), int32(y), int32(z), SeaLevel) {
+		return PrecipSnow
+	}
+	return PrecipRain
+}

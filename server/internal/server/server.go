@@ -13,6 +13,7 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/loot"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/feature"
 	"math/rand"
 	"net"
 	"path/filepath"
@@ -179,9 +180,17 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 		}
 		return false
 	}
-	s.fl.RainingAt = func(x, y, z int) bool { // Level.isRainingAt(近似:雨が降っていて、空の光が 15 の場所)
-		sky, _ := s.level.LightAt(x, y, z)
-		return s.world.rainLevel > 0.2 && sky >= 15
+	s.fl.RainingAt = func(x, y, z int) bool { // Level.isRainingAt:雨が降っていて、空が見え、高さマップより上で、そのバイオームの降水が雨
+		if s.world.rainLevel <= 0.2 {
+			return false
+		}
+		if sky, _ := s.level.LightAt(x, y, z); sky < 15 { // canSeeSky
+			return false
+		}
+		if s.level.MotionBlockingY(x, z) > y {
+			return false
+		}
+		return feature.PrecipitationAt(s.level.BiomeNameAt(x, y, z), x, y, z) == feature.PrecipRain
 	}
 	s.fl.OnBlockEvent = s.sendBlockEvent
 	s.fl.OnFalling = s.spawnFalling

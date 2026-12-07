@@ -356,3 +356,14 @@ func (c *Column) writeBlockEntities(p *proto.W) {
 		p.U8(0) // 空のタグは Optional.empty → END(OPTIONAL_COMPOUND_TAG)
 	}
 }
+
+// MotionBlockingY は Heightmap.Types.MOTION_BLOCKING の値(いちばん上の「動きを止める/液体のある」ブロックの y + 1。無ければ MinY)。
+func (c *Column) MotionBlockingY(x, z int) int {
+	for y := MinY + Height - 1; y >= MinY; y-- {
+		s := &blockstate.States[c.Get(x&15, y, z&15)]
+		if !s.Air && (s.Fluid != nil || len(s.Collision) > 0) {
+			return y + 1
+		}
+	}
+	return MinY
+}

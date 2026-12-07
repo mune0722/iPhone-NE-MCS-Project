@@ -386,3 +386,36 @@ func (l *Level) LightAt(x, y, z int) (sky, block int) {
 	a, b := sec.Light(x&15, y&15, z&15)
 	return int(a), int(b)
 }
+
+var (
+	biomeNamesOnce sync.Once
+	biomeNames     map[uint16]string
+)
+
+// BiomeNameAt は (x,y,z) のバイオーム名(読み込まれていなければ ""。生成後の 4×4×4 の番号から引く)。
+func (l *Level) BiomeNameAt(x, y, z int) string {
+	c := l.Peek(x>>4, z>>4)
+	if c == nil || y < chunk.MinY || y >= chunk.MinY+chunk.Height {
+		return ""
+	}
+	b := c.Biomes[(y-chunk.MinY)>>4]
+	if b == nil {
+		return ""
+	}
+	biomeNamesOnce.Do(func() {
+		biomeNames = map[uint16]string{}
+		for n, id := range registry.Entries["minecraft:worldgen/biome"] {
+			biomeNames[uint16(id)] = n
+		}
+	})
+	return biomeNames[b[((y&15)>>2)<<4|((z&15)>>2)<<2|((x&15)>>2)]]
+}
+
+// MotionBlockingY は (x,z) の MOTION_BLOCKING の高さ(読み込まれていなければ MinY)。
+func (l *Level) MotionBlockingY(x, z int) int {
+	c := l.Peek(x>>4, z>>4)
+	if c == nil {
+		return chunk.MinY
+	}
+	return c.MotionBlockingY(x, z)
+}
