@@ -311,3 +311,20 @@ func TestDispenserTick(t *testing.T) {
 		t.Fatalf("n=%d", n)
 	}
 }
+
+// stage 1 の苗木はランダム tick で木の生成を求める(stage 0 なら先に stage 1 になる)。
+func TestSaplingAdvance(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	got := 0
+	e.OnGrowTree = func(x, y, z int, s uint16) { got++ }
+	w.Set(0, 0, 0, bs(t, "grass_block", map[string]string{"snowy": "false"}))
+	w.Set(0, 1, 0, bs(t, "oak_sapling", map[string]string{"stage": "0"}))
+	run(e, 600)
+	if got == 0 && prop(w.Get(0, 1, 0), "stage") != "1" {
+		t.Fatalf("stage=%s got=%d", prop(w.Get(0, 1, 0), "stage"), got)
+	}
+	if got == 0 {
+		t.Fatalf("木の生成を求めていない")
+	}
+}

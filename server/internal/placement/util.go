@@ -111,3 +111,6 @@ var itemBlocks = func() map[string][]string {
 
 // BlockName はブロックの名前(minecraft: なし)。
 func BlockName(s uint16) string { return bname(s) }
+
+// BlockInTag は state のブロックがタグ(名前空間なし)に入っているか。
+func BlockInTag(tagName string, s uint16) bool { return tags[tagName][bname(s)] }

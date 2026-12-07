@@ -66,7 +66,9 @@ type Engine struct {
 	// OnLevelEvent は Level.levelEvent(type, pos, data)(クライアントへ送る音や粒子)。
 	OnLevelEvent func(typ int32, x, y, z int, data int32)
 	// OnDispense は DispenserBlock.dispenseFrom(ディスペンサー・ドロッパー)。
-	OnDispense      func(x, y, z int)
+	OnDispense func(x, y, z int)
+	// OnGrowTree は SaplingBlock.advanceTree の TreeGrower.growTree(木を置く。失敗したら苗木のまま)。
+	OnGrowTree      func(x, y, z int, state uint16)
 	RandomTickSpeed int
 	RandomChunks    func() [][2]int
 	randValue       int32 // Level.randValue(getBlockRandomPos の LCG)
@@ -459,6 +461,11 @@ func (e *Engine) apply(r placement.Result) bool {
 	for _, p := range r.PrimedTnt {
 		if e.OnPrimeTnt != nil {
 			e.OnPrimeTnt(p[0], p[1], p[2])
+		}
+	}
+	for _, g := range r.TreeGrows {
+		if e.OnGrowTree != nil {
+			e.OnGrowTree(g.Pos[0], g.Pos[1], g.Pos[2], g.State)
 		}
 	}
 	for _, p := range r.Dispenses {

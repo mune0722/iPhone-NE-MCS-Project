@@ -195,6 +195,7 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.fl.OnBlockEvent = s.sendBlockEvent
 	s.fl.OnFalling = s.spawnFalling
 	s.fl.OnDispense = s.dispenseFrom
+	s.fl.OnGrowTree = s.growTree
 	s.fl.OnLevelEvent = func(typ int32, x, y, z int, data int32) { mobWorld{s}.LevelEvent(typ, x, y, z, data) }
 	s.fl.OnMoving = s.sendMovingPiston
 	s.fl.OnBroken = func(x, y, z int, old uint16) {

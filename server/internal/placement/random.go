@@ -135,6 +135,20 @@ func (cx *ctx) randomTick(pos [3]int, s uint16) {
 		cx.vineRandomTick(pos, s)
 	case isA(name, "ChorusFlowerBlock"):
 		cx.chorusRandomTick(pos, s)
+	case isA(name, "MangrovePropaguleBlock"):
+		// MangrovePropaguleBlock.randomTick:植わっていれば 1/7 で成長、ぶら下がりなら age を進める(flags 2)
+		if prop(s, "hanging") != "true" {
+			if randInt(7) == 0 {
+				cx.advanceTree(pos, s)
+			}
+		} else if prop(s, "age") != "4" {
+			cx.setBlock(pos, with(s, "age", itoa(atoi(prop(s, "age"))+1)), 2, maxRecursion)
+		}
+	case isA(name, "SaplingBlock"):
+		// SaplingBlock.randomTick:上の明るさ 9 以上で 1/7
+		if cx.maxLocalRawBrightness(rel(pos, Up)) >= 9 && randInt(7) == 0 {
+			cx.advanceTree(pos, s)
+		}
 	case isA(name, "CactusBlock"):
 		cx.cactusRandomTick(pos, s)
 	case isA(name, "BambooStalkBlock"):
@@ -859,4 +873,13 @@ func (cx *ctx) chorusRandomTick(pos [3]int, s uint16) {
 	} else {
 		cx.chorusPlaceDead(pos)
 	}
+}
+
+// advanceTree は SaplingBlock.advanceTree:stage 0 なら 1 にする(flags 260)。stage 1 なら木の生成を求める。
+func (cx *ctx) advanceTree(pos [3]int, s uint16) {
+	if prop(s, "stage") == "0" {
+		cx.setBlock(pos, with(s, "stage", "1"), 260, maxRecursion)
+		return
+	}
+	cx.treeGrows = append(cx.treeGrows, TreeGrow{pos, s})
 }
