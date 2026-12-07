@@ -16,6 +16,9 @@ type LightWorld interface {
 	SkyDarken() int                        // Level.getSkyDarken
 	BlockBrightness(x, y, z int) int       // Level.getBrightness(LightLayer.BLOCK, pos)
 	RainingAt(x, y, z int) bool            // Level.isRainingAt(pos)
+	Raining() bool                         // Level.isRaining
+	Difficulty() int                       // Level.getDifficulty().getId()
+	CanSpreadFireAround(x, y, z int) bool  // ServerLevel.canSpreadFireAround
 }
 
 func (cx *ctx) blockBrightness(pos [3]int) int {
@@ -96,6 +99,30 @@ func (cx *ctx) randomTick(pos [3]int, s uint16) {
 		cx.growingHeadRandomTick(pos, s)
 	case copperAge(name) >= 0:
 		cx.copperRandomTick(pos, s)
+	case name == "nether_wart":
+		// NetherWartBlock.randomTick:age < 3 で 1/10 で進む
+		if age := atoi(prop(s, "age")); age < 3 && randInt(10) == 0 {
+			cx.setBlock(pos, with(s, "age", itoa(age+1)), 2, maxRecursion)
+		}
+	case name == "cocoa":
+		// CocoaBlock.randomTick:1/5 で age < 2 なら進む
+		if randInt(5) == 0 {
+			if age := atoi(prop(s, "age")); age < 2 {
+				cx.setBlock(pos, with(s, "age", itoa(age+1)), 2, maxRecursion)
+			}
+		}
+	case name == "sweet_berry_bush":
+		// SweetBerryBushBlock.randomTick:age < 3 で 1/5、上の明るさが 9 以上なら進む
+		if age := atoi(prop(s, "age")); age < 3 && randInt(5) == 0 && cx.rawBrightness(rel(pos, Up), 0) >= 9 {
+			cx.setBlock(pos, with(s, "age", itoa(age+1)), 2, maxRecursion)
+		}
+	case name == "redstone_ore" || name == "deepslate_redstone_ore":
+		// RedStoneOreBlock.randomTick:光っていたら消える
+		if prop(s, "lit") == "true" {
+			cx.setBlockAndUpdate(pos, with(s, "lit", "false"))
+		}
+	case name == "lava":
+		cx.lavaRandomTick(pos)
 	case isA(name, "SugarCaneBlock"):
 		// SugarCaneBlock.randomTick:上が空気で、高さ 3 未満なら成長(age 15 で 1 つ伸びる)
 		above := rel(pos, Up)
@@ -361,4 +388,45 @@ func abs(a int) int {
 		return -a
 	}
 	return a
+}
+
+func lavaFlammable(s uint16) bool { return st(s).LavaIgnites }
+
+func (cx *ctx) lavaFlammableAt(pos [3]int) bool {
+	if pos[1] < worldMinY || pos[1] > worldMaxY {
+		return false // 高さの外
+	}
+	return lavaFlammable(cx.w.at(pos))
+}
+
+// lavaRandomTick は LavaFluid.randomTick:火を広げる(canSpreadFireAround のとき)。
+func (cx *ctx) lavaRandomTick(pos [3]int) {
+	if l := cx.lw(); l != nil && !l.CanSpreadFireAround(pos[0], pos[1], pos[2]) {
+		return
+	}
+	if i := randInt(3); i > 0 {
+		p := pos
+		for j := 0; j < i; j++ {
+			p = [3]int{p[0] + randInt(3) - 1, p[1] + 1, p[2] + randInt(3) - 1}
+			t := cx.w.at(p)
+			if isAir(t) {
+				for d := 0; d < 6; d++ {
+					if q := rel(p, d); q[1] >= worldMinY && q[1] <= worldMaxY && lavaFlammable(cx.w.at(q)) {
+						cx.setBlockAndUpdate(p, cx.fireStateWithAge(p, 0))
+						return
+					}
+				}
+			} else if tag("blocks_lava_fire_spread", bname(t)) {
+				return
+			}
+		}
+		return
+	}
+	for j := 0; j < 3; j++ {
+		p := [3]int{pos[0] + randInt(3) - 1, pos[1], pos[2] + randInt(3) - 1}
+		a := rel(p, Up)
+		if isAir(cx.w.at(a)) && p[1] >= worldMinY && p[1] <= worldMaxY && lavaFlammable(cx.w.at(p)) {
+			cx.setBlockAndUpdate(a, cx.fireStateWithAge(a, 0))
+		}
+	}
 }

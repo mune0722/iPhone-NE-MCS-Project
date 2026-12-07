@@ -25,6 +25,8 @@ func (cx *ctx) onPlace(pos [3]int, s, old uint16, moved bool) {
 		cx.diodeUpdateNeighborsInFront(pos, s)
 	case isA(name, "PistonBaseBlock"):
 		cx.pistonOnPlace(pos, s, old)
+	case name == "fire":
+		cx.fireOnPlace(pos, s, old)
 	case isA(name, "ObserverBlock"):
 		if bname(old) != name && isPoweredProp(s) && !cx.hasScheduledTick(pos, name) {
 			t := with(s, "powered", "false")

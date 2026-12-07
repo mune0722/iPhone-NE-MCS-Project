@@ -161,6 +161,20 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.fl.RandomChunks = s.randomTickChunks
 	s.fl.Light = s.level.LightAt
 	s.fl.SkyDarken = func() int { return s.world.skyDarken() }
+	s.fl.Raining = func() bool { return s.world.rainLevel > 0.2 }
+	s.fl.Difficulty = func() int { return s.world.difficulty }
+	s.fl.CanSpreadFireAround = func(x, y, z int) bool { // fire_spread_radius_around_player(-1 なら常に、そうでなければ近くにプレイヤー)
+		r := int(s.rules.Int("fire_spread_radius_around_player"))
+		if r == -1 {
+			return true
+		}
+		for _, p := range s.players {
+			if dx, dy, dz := p.x-float64(x)-0.5, p.y-float64(y)-0.5, p.z-float64(z)-0.5; p.joined && dx*dx+dy*dy+dz*dz < float64(r*r) {
+				return true
+			}
+		}
+		return false
+	}
 	s.fl.RainingAt = func(x, y, z int) bool { // Level.isRainingAt(近似:雨が降っていて、空の光が 15 の場所)
 		sky, _ := s.level.LightAt(x, y, z)
 		return s.world.rainLevel > 0.2 && sky >= 15

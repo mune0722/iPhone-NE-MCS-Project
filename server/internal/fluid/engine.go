@@ -55,9 +55,14 @@ type Engine struct {
 	OnMoving func(m *placement.MovingPiston)
 	// RandomTickSpeed は gamerule random_tick_speed。RandomChunks はランダムティックを受けるチャンク(プレイヤーの近くで読み込まれているもの)。
 	// Light は (x,y,z) の空の光と明かりの光。SkyDarken は Level.getSkyDarken(夜や雨で暗くなる分)。無ければ光は 0。
-	Light           func(x, y, z int) (sky, block int)
-	SkyDarken       func() int
-	RainingAt       func(x, y, z int) bool
+	Light               func(x, y, z int) (sky, block int)
+	SkyDarken           func() int
+	RainingAt           func(x, y, z int) bool
+	Raining             func() bool
+	Difficulty          func() int
+	CanSpreadFireAround func(x, y, z int) bool
+	// OnPrimeTnt は火で TNT が点いた位置(ブロックはもう置き換わっている)。
+	OnPrimeTnt      func(x, y, z int)
 	RandomTickSpeed int
 	RandomChunks    func() [][2]int
 	randValue       int32 // Level.randValue(getBlockRandomPos の LCG)
@@ -306,6 +311,22 @@ func (v view) BlockBrightness(x, y, z int) int {
 	return b
 }
 
+// Raining は Level.isRaining。
+func (v view) Raining() bool { return v.e.Raining != nil && v.e.Raining() }
+
+// Difficulty は Level.getDifficulty().getId()。
+func (v view) Difficulty() int {
+	if v.e.Difficulty == nil {
+		return 0
+	}
+	return v.e.Difficulty()
+}
+
+// CanSpreadFireAround は ServerLevel.canSpreadFireAround。
+func (v view) CanSpreadFireAround(x, y, z int) bool {
+	return v.e.CanSpreadFireAround == nil || v.e.CanSpreadFireAround(x, y, z)
+}
+
 // RainingAt は Level.isRainingAt。
 func (v view) RainingAt(x, y, z int) bool { return v.e.RainingAt != nil && v.e.RainingAt(x, y, z) }
 
@@ -429,6 +450,11 @@ func (e *Engine) apply(r placement.Result) bool {
 	for _, m := range r.NewMoving {
 		if e.OnMoving != nil && !m.Removed() {
 			e.OnMoving(m)
+		}
+	}
+	for _, p := range r.PrimedTnt {
+		if e.OnPrimeTnt != nil {
+			e.OnPrimeTnt(p[0], p[1], p[2])
 		}
 	}
 	for _, p := range r.Falling {

@@ -48,6 +48,8 @@ func RunBlockTick(w World, ls *LevelState, pos [3]int, block string) Result {
 func (cx *ctx) blockTick(pos [3]int, s uint16) {
 	name := bname(s)
 	switch {
+	case name == "fire":
+		cx.fireTick(pos, s)
 	case isA(name, "RedstoneTorchBlock"):
 		cx.torchTick(pos, s)
 	case isA(name, "RepeaterBlock"):

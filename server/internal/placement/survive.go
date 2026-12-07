@@ -51,6 +51,8 @@ func (cx *ctx) canSurvive(s uint16, pos [3]int) bool {
 		return ok
 	}
 	switch {
+	case name == "fire":
+		return cx.fireSurvives(pos)
 	case name == "piston_head":
 		return cx.pistonHeadSurvives(s, pos)
 	case torchNames[name]:

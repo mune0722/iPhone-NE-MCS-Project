@@ -155,3 +155,17 @@ func TestCopperWeathers(t *testing.T) {
 		t.Fatalf("風化していない")
 	}
 }
+
+// 火は隣の燃えやすいブロックを燃やす(確率で燃え尽きるか火に変わる)。
+func TestFireBurnsPlanks(t *testing.T) {
+	w := newMapWorld()
+	e := New(w)
+	e.Difficulty = func() int { return 2 }
+	w.Set(1, 0, 0, bs(t, "oak_planks", nil))
+	w.Set(1, 1, 0, bs(t, "oak_planks", nil))
+	e.SetBlock(0, 0, 0, bs(t, "fire", map[string]string{"age": "0", "north": "false", "east": "false", "south": "false", "west": "false", "up": "false"}))
+	run(e, 1500)
+	if n := blockstate.States[w.Get(1, 0, 0)].Block; n == "minecraft:oak_planks" {
+		t.Fatalf("板が燃えていない")
+	}
+}

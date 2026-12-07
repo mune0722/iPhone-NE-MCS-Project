@@ -93,6 +93,14 @@ func (cx *ctx) shape(s uint16, dir int, n uint16, pos, npos [3]int) ShapeResult 
 		}
 	}
 	switch {
+	case name == "fire":
+		// FireBlock.updateShape:足場も燃える隣も無ければ消え、あれば周りの燃えるブロックに合わせて向きを決め直す
+		if cx.fireSurvives(pos) {
+			r.State = cx.fireStateWithAge(pos, atoi(prop(s, "age")))
+		} else {
+			r.State = airState()
+		}
+		return r
 	case name == "piston_head":
 		// PistonHeadBlock.updateShape:根元の向きの隣が変わって、根元が無くなっていたら消える
 		if Opposite(dir) == dirOf(prop(s, "facing")) && !cx.canSurvive(s, pos) {
