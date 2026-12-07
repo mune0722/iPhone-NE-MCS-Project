@@ -177,12 +177,15 @@ func mthGetSeed(x, y, z int32) int64 {
 	return (s*s*42317861 + s*11) >> 16
 }
 
-// blockIgnore は BlockIgnoreProcessor.STRUCTURE_BLOCK。
-type blockIgnore struct{ block string }
+// blockIgnore は BlockIgnoreProcessor(STRUCTURE_BLOCK は構造ブロックだけ、STRUCTURE_AND_AIR は空気も無視する)。
+type blockIgnore struct{ blocks []string }
 
 func (p blockIgnore) process(_ *procCtx, _ [3]int32, b *BlockInfo) *BlockInfo {
-	if blockstate.States[b.State].Block == p.block {
-		return nil
+	n := blockstate.States[b.State].Block
+	for _, x := range p.blocks {
+		if n == x {
+			return nil
+		}
 	}
 	return b
 }
@@ -638,13 +641,20 @@ func (e *Element) settingsFor(rot Rotation, bb *BBox, liquid string, keepJigsaws
 		liquid = trimNS(v)
 	}
 	set := &placeSettings{bb: bb, rot: rot, waterlog: trimNS(liquid) != "ignore_waterlogging"}
-	set.processors = append(set.processors, blockIgnore{"minecraft:structure_block"})
+	legacy := e.Type == "legacy_single_pool_element"
+	if !legacy {
+		set.processors = append(set.processors, blockIgnore{[]string{"minecraft:structure_block"}})
+	}
 	if !keepJigsaws {
 		set.processors = append(set.processors, jigsawReplacement{})
 	}
 	set.processors = append(set.processors, processorList(e.Raw["processors"])...)
 	if e.Projection == "terrain_matching" {
 		set.processors = append(set.processors, gravity{feature.WorldSurfaceWG, -1})
+	}
+	if legacy {
+		// LegacySinglePoolElement.getSettings: STRUCTURE_BLOCK を外して STRUCTURE_AND_AIR を(最後に)足す
+		set.processors = append(set.processors, blockIgnore{[]string{"minecraft:air", "minecraft:structure_block"}})
 	}
 	return set
 }

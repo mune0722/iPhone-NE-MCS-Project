@@ -22,6 +22,9 @@ func main() {
 	x1 := flag.Int("x1", 0, "")
 	z1 := flag.Int("z1", 0, "")
 	show := flag.Int("show", 30, "表示する組み合わせの数")
+	dumpV := flag.String("dumpv", "", "座標を表示するバニラ側のブロック名(完全一致。-dumpg と併用)")
+	dumpG := flag.String("dumpg", "", "座標を表示するこちら側のブロック名(完全一致)")
+	dumpN := flag.Int("dumpn", 40, "座標を表示する最大数")
 	flag.Parse()
 	l := level.New("", *seed)
 	type pair struct{ v, g string }
@@ -49,6 +52,10 @@ func main() {
 						if a != b {
 							n++
 							diff[pair{name(a), name(b)}]++
+							if *dumpV != "" && *dumpN > 0 && name(a) == *dumpV && name(b) == *dumpG {
+								*dumpN--
+								fmt.Printf("  at %d %d %d\n", cx*16+x, y, cz*16+z)
+							}
 						}
 					}
 				}
