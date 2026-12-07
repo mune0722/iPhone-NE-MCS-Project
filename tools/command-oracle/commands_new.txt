@@ -32,3 +32,11 @@ execute store success score rc ret run return fail
 scoreboard players get rc ret
 execute as @e run return 1
 scoreboard objectives remove ret
+rotate @e[type=minecraft:marker] 0 0
+rotate @p 90 45
+rotate @p ~10 ~-5
+rotate @p facing 0 64 0
+rotate @p facing entity @s
+rotate @p facing entity @s eyes
+rotate @p 0
+rotate @p 1000 100
