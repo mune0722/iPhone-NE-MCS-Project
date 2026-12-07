@@ -114,3 +114,11 @@ func BlockName(s uint16) string { return bname(s) }
 
 // BlockInTag は state のブロックがタグ(名前空間なし)に入っているか。
 func BlockInTag(tagName string, s uint16) bool { return tags[tagName][bname(s)] }
+
+// BlockResistance は Block.getExplosionResistance(名前空間つきでも可)。
+func BlockResistance(name string) float32 {
+	if len(name) > 10 && name[:10] == "minecraft:" {
+		name = name[10:]
+	}
+	return blockResistance[name]
+}

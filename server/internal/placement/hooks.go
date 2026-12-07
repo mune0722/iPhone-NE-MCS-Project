@@ -25,6 +25,11 @@ func (cx *ctx) onPlace(pos [3]int, s, old uint16, moved bool) {
 		cx.diodeUpdateNeighborsInFront(pos, s)
 	case isA(name, "PistonBaseBlock"):
 		cx.pistonOnPlace(pos, s, old)
+	case name == "tnt":
+		// TntBlock.onPlace:別のブロックから置き換わったとき、動力を受けていれば着火して消える
+		if bname(old) != name && cx.hasNeighborSignal(pos) && cx.tntPrime(pos) {
+			cx.removeBlock(pos, false)
+		}
 	case name == "frosted_ice":
 		// FrostedIceBlock.onPlace:60〜120 tick 後に tick
 		cx.scheduleTick(pos, randInt(61)+60, 0)
@@ -119,6 +124,11 @@ func (cx *ctx) neighborChanged(pos, from [3]int, block string) {
 		cx.pistonCheckIfExtend(pos, s)
 	case isA(name, "PistonHeadBlock"):
 		cx.pistonHeadNeighborChanged(pos, s)
+	case name == "tnt":
+		// TntBlock.neighborChanged
+		if cx.hasNeighborSignal(pos) && cx.tntPrime(pos) {
+			cx.removeBlock(pos, false)
+		}
 	case name == "frosted_ice":
 		// FrostedIceBlock.neighborChanged:変わったのが frosted_ice で、同じ隣が 2 個未満なら melt
 		if block == "frosted_ice" && cx.frostedFewerNeighbours(pos, 2) {
@@ -132,4 +142,16 @@ func (cx *ctx) updateIndirectNeighbourShapes(s uint16, pos [3]int, flags, rec in
 	if bname(s) == "redstone_wire" {
 		cx.wireIndirectShapes(s, pos, flags, rec)
 	}
+}
+
+// TntRule は ゲームルール tnt_explodes を教えられる World(任意。なければ真)。
+type TntRule interface{ TntExplodes() bool }
+
+// tntPrime は TntBlock.prime(level, pos):ゲームルールが偽なら false。真なら着火の要求を積んで true(ブロックの除去は呼び出し側)。
+func (cx *ctx) tntPrime(pos [3]int) bool {
+	if r, ok := cx.w.base.(TntRule); ok && !r.TntExplodes() {
+		return false
+	}
+	cx.primed = append(cx.primed, pos)
+	return true
 }

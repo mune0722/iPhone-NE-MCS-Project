@@ -114,6 +114,27 @@ func (s *Server) dropBlockLootWith(held string, x, y, z int, old uint16) {
 	}
 }
 
+// explosionDrops は爆発で壊れたブロックのドロップ(道具なし。道具の指定は見ない)。decay なら爆発の半径で減る。
+func (s *Server) explosionDrops(x, y, z int, old uint16, radius *float32) []loot.Stack {
+	st := &blockstate.States[old]
+	if st.Air || !loot.HasTable(st.Block) {
+		return nil
+	}
+	drops, err := loot.Drops(&loot.Context{
+		Rand: s.lootSeq.Get(loot.SequenceName(st.Block)), Block: st.Block, Props: st.Props,
+		Tool: &loot.Tool{}, HasEntity: true, Explosion: radius,
+		BlockAt: func(dx, dy, dz int) (string, map[string]string) {
+			b := &blockstate.States[s.level.Get(x+dx, y+dy, z+dz)]
+			return b.Block, b.Props
+		},
+	})
+	if err != nil {
+		s.Logs.Err("ドロップの計算に失敗: %v", err)
+		return nil
+	}
+	return drops
+}
+
 // popResource は Block.popResource:ブロックの中心付近にアイテム実体を出す。
 func (s *Server) popResource(x, y, z int, st loot.Stack) {
 	id, ok := vanilla.Registries["minecraft:item"][st.Item]

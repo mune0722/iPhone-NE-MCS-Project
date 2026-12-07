@@ -80,6 +80,7 @@ type Server struct {
 	world         *worldState               // 時計・天気・難易度
 	items         map[int32]*entity.Item    // 落ちているアイテム
 	fallings      map[int32]*entity.Falling // 落下ブロック
+	tnts          map[int32]*entity.Tnt     // 着火した TNT
 	mh            mobHost                   // 動物
 	lootSeq       *loot.Sequences           // ルートテーブルの乱数列(ワールドのシード由来)
 	flChanged     [][3]int                  // 液体の計算でブロックが変わった場所(送信待ち)
@@ -145,6 +146,7 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.fl = fluid.New(fluidWorld{s.level})
 	s.items = map[int32]*entity.Item{}
 	s.fallings = map[int32]*entity.Falling{}
+	s.tnts = map[int32]*entity.Tnt{}
 	s.containers = map[[3]int]*container{}
 	s.furnaces = map[[3]int]*furnace{}
 	s.orbs = map[int32]*entity.Orb{}
@@ -196,6 +198,8 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.fl.OnFalling = s.spawnFalling
 	s.fl.OnDispense = s.dispenseFrom
 	s.fl.OnGrowTree = s.growTree
+	s.fl.OnPrimeTnt = s.primeTnt
+	s.fl.TntExplodes = func() bool { return s.rules.Bool("tnt_explodes") }
 	s.fl.OnLevelEvent = func(typ int32, x, y, z int, data int32) { mobWorld{s}.LevelEvent(typ, x, y, z, data) }
 	s.fl.OnMoving = s.sendMovingPiston
 	s.fl.OnBroken = func(x, y, z int, old uint16) {

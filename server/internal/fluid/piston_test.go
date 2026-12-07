@@ -328,3 +328,18 @@ func TestSaplingAdvance(t *testing.T) {
 		t.Fatalf("木の生成を求めていない")
 	}
 }
+
+// 動力を受けた TNT は着火の要求を出して消える。
+func TestTntPrimedByPower(t *testing.T) {
+	w := newMapWorld()
+	e := New(w)
+	n := 0
+	e.OnPrimeTnt = func(x, y, z int) { n++ }
+	w.Set(0, 1, 0, bs(t, "tnt", map[string]string{"unstable": "false"}))
+	w.Set(0, 1, 1, bs(t, "redstone_block", nil))
+	e.updateNeighborsAt(0, 1, 1)
+	run(e, 2)
+	if n != 1 || blockstate.States[w.Get(0, 1, 0)].Block != "minecraft:air" {
+		t.Fatalf("n=%d block=%s", n, blockstate.States[w.Get(0, 1, 0)].Block)
+	}
+}

@@ -135,6 +135,7 @@ func (s *Server) join(p *Player) {
 	}
 	s.sendItems(p)
 	s.sendFallings(p)
+	s.sendTnts(p)
 	s.sendOrbs(p)
 	s.sendMobs(p)
 	p.sendAllEffects()
@@ -243,6 +244,7 @@ func (s *Server) step() {
 	s.tickWorld()
 	s.tickFurnaces()
 	s.tickFalling()
+	s.tickTnt()
 	s.tickItems()
 	s.tickOrbs()
 	s.tickMobs()

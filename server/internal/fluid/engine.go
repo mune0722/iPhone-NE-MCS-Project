@@ -60,6 +60,7 @@ type Engine struct {
 	RainingAt           func(x, y, z int) bool
 	Raining             func() bool
 	Difficulty          func() int
+	TntExplodes         func() bool
 	CanSpreadFireAround func(x, y, z int) bool
 	// OnPrimeTnt は火で TNT が点いた位置(ブロックはもう置き換わっている)。
 	OnPrimeTnt func(x, y, z int)
@@ -319,6 +320,9 @@ func (v view) BlockBrightness(x, y, z int) int {
 
 // Raining は Level.isRaining。
 func (v view) Raining() bool { return v.e.Raining != nil && v.e.Raining() }
+
+// TntExplodes はゲームルール tnt_explodes(なければ真)。
+func (v view) TntExplodes() bool { return v.e.TntExplodes == nil || v.e.TntExplodes() }
 
 // Difficulty は Level.getDifficulty().getId()。
 func (v view) Difficulty() int {
