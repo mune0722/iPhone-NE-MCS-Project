@@ -537,3 +537,16 @@ func (e *Engine) FallingLanded(x, y, z int, state uint16, convert bool) bool {
 	e.apply(o.Result())
 	return ok
 }
+
+// ScheduleWaterTick は LevelAccessor.scheduleTick(pos, Fluids.WATER, 間隔):水を含むブロックにしたあとの水の予約(バケツなど)。
+func (e *Engine) ScheduleWaterTick(x, y, z int) {
+	e.schedule(x, y, z, mkType(Water, true), e.tickDelay(Water))
+}
+
+// FireStateAt は BaseFireBlock.getState(level, pos)。
+func (e *Engine) FireStateAt(x, y, z int) uint16 { return e.ops().FireState([3]int{x, y, z}) }
+
+// CanSurviveAt は BlockState.canSurvive(level, pos)。
+func (e *Engine) CanSurviveAt(x, y, z int, id uint16) bool {
+	return e.ops().CanSurvive([3]int{x, y, z}, id)
+}

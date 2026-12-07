@@ -13,7 +13,7 @@ import (
 )
 
 // ディスペンサー・ドロッパー(DispenserBlock.dispenseFrom / DropperBlock.dispenseFrom / DefaultDispenseItemBehavior)。
-// 品物ごとの専用の動き(矢・TNT・バケツなど DispenseItemBehavior.bootStrap の登録分)は未実装で、すべて DEFAULT_BEHAVIOR(投げ出す)として扱う。
+// 品物ごとの専用の動きは dispense_items.go(未実装の登録分は DEFAULT_BEHAVIOR の投げ出しになる)。
 
 // spawnItemEntity は ItemEntity(level, x, y, z, stack) を速度つきで出す。
 func (s *Server) spawnItemEntity(x, y, z, vx, vy, vz float64, st stack) {
@@ -99,8 +99,9 @@ func (s *Server) dispenseFrom(x, y, z int) {
 			return
 		}
 	}
+	d := &dispenseCtx{c: c, slot: slot, x: x, y: y, z: z, dir: dir, step: step}
 	if !dropper {
-		if handled, ok := s.dispenseBehavior(&cur, x+step[0], y+step[1], z+step[2]); handled {
+		if handled, ok := s.dispenseBehavior(d, &cur); handled {
 			if cur.n <= 0 {
 				cur = stack{}
 			}
@@ -115,17 +116,41 @@ func (s *Server) dispenseFrom(x, y, z int) {
 		}
 	}
 	// DefaultDispenseItemBehavior.dispense(ドロッパーは DISPENSE_BEHAVIOUR = 同じ既定の動き)
-	one := cur
+	s.defaultDispense(d, &cur)
+	c.items[slot] = cur
+}
+
+// dispenseCtx は 1 回の dispenseFrom の BlockSource(ディスペンサー・向き・中身)。
+type dispenseCtx struct {
+	c       *container
+	slot    int
+	x, y, z int
+	dir     int
+	step    [3]int
+}
+
+// front は前のマス(BlockPos.relative(facing))。
+func (d *dispenseCtx) front() (int, int, int) {
+	return d.x + d.step[0], d.y + d.step[1], d.z + d.step[2]
+}
+
+// defaultExecute は DefaultDispenseItemBehavior.execute:1 つ分けて、前に投げ出す。
+func (s *Server) defaultExecute(d *dispenseCtx, cur *stack) {
+	one := *cur
 	one.n = 1
 	cur.n--
 	if cur.n == 0 {
-		cur = stack{}
+		*cur = stack{}
 	}
-	c.items[slot] = cur
-	fx, fy, fz := float64(x)+0.5+0.7*float64(step[0]), float64(y)+0.5+0.7*float64(step[1]), float64(z)+0.5+0.7*float64(step[2])
-	s.dispenseSpawnItem(one, dir, fx, fy, fz)
-	mobWorld{s}.LevelEvent(1000, x, y, z, 0)
-	mobWorld{s}.LevelEvent(2000, x, y, z, int32(dir))
+	fx, fy, fz := float64(d.x)+0.5+0.7*float64(d.step[0]), float64(d.y)+0.5+0.7*float64(d.step[1]), float64(d.z)+0.5+0.7*float64(d.step[2])
+	s.dispenseSpawnItem(one, d.dir, fx, fy, fz)
+}
+
+// defaultDispense は DefaultDispenseItemBehavior.dispense(execute のあとに 1000 の音と向きのアニメーション 2000)。
+func (s *Server) defaultDispense(d *dispenseCtx, cur *stack) {
+	s.defaultExecute(d, cur)
+	mobWorld{s}.LevelEvent(1000, d.x, d.y, d.z, 0)
+	mobWorld{s}.LevelEvent(2000, d.x, d.y, d.z, int32(d.dir))
 }
 
 // containersAt は HopperBlockEntity.getContainerAt の、ブロックのコンテナ(2 つ続きのチェストは CompoundContainer の順)。無ければ nil。
@@ -230,21 +255,4 @@ func (s *Server) openDispenser(p *Player, x, y, z int) {
 	pk.Write(command.Encode(command.Msg{"translate": title}))
 	p.send(pk.Frame())
 	p.sendMenu()
-}
-
-// dispenseBehavior は DispenserBlock.DISPENSER_REGISTRY の品物ごとの動き。handled=false なら既定の投げ出し。
-// 実装済み: TNT(DispenseItemBehavior$6)。その他の登録分は未実装。
-func (s *Server) dispenseBehavior(cur *stack, fx, fy, fz int) (handled, success bool) {
-	switch item.Name(cur.id) {
-	case "minecraft:tnt":
-		if !s.rules.Bool("tnt_explodes") {
-			return true, false
-		}
-		// 前のマスの中心に着火した TNT を出す(sulfur cube への分配は未対応)
-		t := s.spawnTnt(float64(fx)+0.5, float64(fy), float64(fz)+0.5, entity.DefaultFuse)
-		s.playSound("minecraft:entity.tnt.primed", 4, t.X, t.Y, t.Z, 1, 1)
-		cur.n--
-		return true, true
-	}
-	return false, false
 }

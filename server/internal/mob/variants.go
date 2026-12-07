@@ -216,3 +216,6 @@ func (m *Mob) ambientSoundTick() {
 		m.makeSound(m.ambientSoundName())
 	}
 }
+
+// PlayAmbientSound は Mob.playAmbientSound(スポーン卵などで出したときの鳴き声)。
+func (m *Mob) PlayAmbientSound() { m.makeSound(m.ambientSoundName()) }

@@ -49,3 +49,9 @@ func (o *Ops) Result() Result { return o.cx.result() }
 func (o *Ops) UpdateNeighbourForOutputSignal(pos [3]int) {
 	o.cx.updateNeighbourForOutputSignal(pos, bname(o.cx.w.at(pos)))
 }
+
+// FireState は BaseFireBlock.getState(level, pos)(土台が soul_fire_base_blocks なら魂の火、それ以外は FireBlock.getStateForPlacement)。
+func (o *Ops) FireState(pos [3]int) uint16 { return o.cx.fireStateWithAge(pos, 0) }
+
+// CanSurvive は BlockState.canSurvive(level, pos)。
+func (o *Ops) CanSurvive(pos [3]int, s uint16) bool { return o.cx.canSurvive(s, pos) }
