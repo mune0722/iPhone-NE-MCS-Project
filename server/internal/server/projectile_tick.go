@@ -410,7 +410,7 @@ func (s *Server) setTargetFire(t projTarget, v int32) {
 
 // ownerSrc はダメージの原因(撃った者。いなければ矢自身)。
 func (s *Server) arrowDmgSrc(a *entity.Arrow, t projTarget) *dmgSrc {
-	src := &dmgSrc{cause: a.Owner, direct: a.ID, causeName: a.OwnerName, projectile: true, projVX: a.VX, projVZ: a.VZ, x: a.X, y: a.Y, z: a.Z}
+	src := &dmgSrc{cause: a.Owner, direct: a.ID, causeName: a.OwnerName, projectile: true, projVX: a.VX, projVZ: a.VZ, hasPos: true, x: a.X, y: a.Y, z: a.Z, pierce: a.PierceLevel > 0}
 	if a.Owner == 0 { // DamageSources.arrow(arrow, owner ?? arrow)
 		src.cause = a.ID
 		src.causeTr = "entity.minecraft.arrow"

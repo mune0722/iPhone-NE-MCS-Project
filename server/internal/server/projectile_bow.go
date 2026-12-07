@@ -272,7 +272,7 @@ func (s *Server) syncUseFlags(p *Player) {
 
 // chargeItem は使い続けて離すと発動するアイテム(弓・弩・三叉槍)。
 func chargeItem(name string) bool {
-	return name == "minecraft:bow" || name == "minecraft:crossbow" || name == "minecraft:trident"
+	return name == "minecraft:bow" || name == "minecraft:crossbow" || name == "minecraft:trident" || name == "minecraft:shield"
 }
 
 // useCharge は弓などの Item.use。使い始められたら true(handled)。
@@ -288,6 +288,9 @@ func (s *Server) useCharge(p *Player, slot int, st stack) (handled bool) {
 		return true
 	case "minecraft:trident":
 		s.useTrident(p, slot, st)
+		return true
+	case "minecraft:shield": // Item.use: blocks_attacks があれば構える
+		p.sv.useSlot, p.sv.useLeft = slot, maxUseDuration
 		return true
 	}
 	return false

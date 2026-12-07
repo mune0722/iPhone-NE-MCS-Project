@@ -65,12 +65,14 @@ type survival struct {
 	xpTotal        int32
 	takeXpDelay    int
 	lastLevelUp    int64
-	known          [3]float64 // ServerPlayer.lastKnownClientMovement(最後の移動パケットの差)
-	gotMove        bool       // receivedMovementThisTick
-	lastLiving     int8       // 最後に送った DATA_LIVING_ENTITY_FLAGS
-	spinTicks      int        // autoSpinAttackTicks(激流)
-	startSound     bool       // CrossbowItem.startSoundPlayed
-	midSound       bool       // CrossbowItem.midLoadSoundPlayed
+	known          [3]float64     // ServerPlayer.lastKnownClientMovement(最後の移動パケットの差)
+	gotMove        bool           // receivedMovementThisTick
+	lastLiving     int8           // 最後に送った DATA_LIVING_ENTITY_FLAGS
+	spinTicks      int            // autoSpinAttackTicks(激流)
+	cooldowns      map[string]int // ItemCooldowns(グループ → 終わる cdTick)
+	cdTick         int            // ItemCooldowns.tickCount
+	startSound     bool           // CrossbowItem.startSoundPlayed
+	midSound       bool           // CrossbowItem.midLoadSoundPlayed
 	lastXp         int32
 	lastXpLevel    int32
 	lastXpProgress float32
@@ -127,6 +129,7 @@ func (s *Server) tickSurvival(p *Player) {
 	}
 	s.tickUsing(p)
 	s.syncUseFlags(p)
+	s.tickCooldowns(p)
 	if sv.spinTicks > 0 { // LivingEntity.aiStep: autoSpinAttackTicks--
 		sv.spinTicks--
 	}
@@ -210,6 +213,8 @@ type dmgSrc struct {
 	causeTr        string  // 原因が名前のない実体のときの翻訳キー
 	projVX, projVZ float64 // 直接の原因が飛び道具のとき、その速度(ノックバックの向き)
 	projectile     bool
+	pierce         bool // 貫通する矢(盾を無視する)
+	hasPos         bool
 	x, y, z        float64 // 発生源の位置(盾の向きの判定に使う)
 }
 
@@ -231,11 +236,15 @@ func (s *Server) hurtSrc(p *Player, damageType string, amount float32, src *dmgS
 		damageType == "minecraft:freeze" && !s.rules.Bool("freeze_damage"):
 		return false
 	}
-	s.stopSleepInBed(p, true, true)                                      // LivingEntity.hurtServer: 起こされる(その後の無敵時間で無効になっても起きる)
+	s.stopSleepInBed(p, true, true) // LivingEntity.hurtServer: 起こされる(その後の無敵時間で無効になっても起きる)
+	blocked := s.applyItemBlocking(p, damageType, amount, src)
+	amount -= blocked
+	wasBlocked := blocked > 0
 	if mob.DamageIs("damages_helmet", damageType) && !p.inv[5].empty() { // LivingEntity.hurtServer: 頭の防具を傷め(doHurtEquipment HEAD)、ダメージは 0.75 倍
 		s.hurtHelmet(p, damageType, amount)
 		amount *= 0.75
 	}
+	rem := amount // 防具などの軽減の前(盾で受け止めた後)の量: 戻り値とノックバックの判定に使う
 	if float32(sv.invulnerable) > 10 {
 		if amount <= sv.lastHurt {
 			return false
@@ -264,26 +273,32 @@ func (s *Server) hurtSrc(p *Player, damageType string, amount float32, src *dmgS
 	amount = after
 	sv.health = max(sv.health-amount, 0)
 	p.addExhaustion(dt.exhaustion) // Player.actuallyHurt
-	ev := proto.NewPacket(pDamageEvent)
-	ev.VarInt(p.eid)
-	ev.VarInt(registry.Entries["minecraft:damage_type"][damageType])
-	if src != nil { // sourceCauseId + 1・sourceDirectId + 1
-		ev.VarInt(src.cause + 1)
-		ev.VarInt(src.direct + 1)
+	if wasBlocked {                // 受け止めたときはダメージの演出の代わりに盾の音(BlocksAttacks.onBlocked)
+		s.shieldBlockSound(p)
 	} else {
-		ev.VarInt(0) // 原因の実体なし
-		ev.VarInt(0)
+		ev := proto.NewPacket(pDamageEvent)
+		ev.VarInt(p.eid)
+		ev.VarInt(registry.Entries["minecraft:damage_type"][damageType])
+		if src != nil { // sourceCauseId + 1・sourceDirectId + 1
+			ev.VarInt(src.cause + 1)
+			ev.VarInt(src.direct + 1)
+		} else {
+			ev.VarInt(0) // 原因の実体なし
+			ev.VarInt(0)
+		}
+		ev.Bool(false)
+		s.broadcastJoined(ev.Frame())
 	}
-	ev.Bool(false)
-	s.broadcastJoined(ev.Frame())
-	// LivingEntity.hurtServer: #no_knockback でなければ、飛び道具はその進む向きと逆(= 撃った側)へ knockback(0.4)
-	if src != nil && src.projectile && !mob.DamageIs("no_knockback", damageType) {
+	// LivingEntity.hurtServer: #no_knockback でなく、受け止め切っていなければ、飛び道具はその進む向きと逆(= 撃った側)へ knockback(0.4)
+	if src != nil && src.projectile && !mob.DamageIs("no_knockback", damageType) && !(wasBlocked && rem <= 0) {
 		s.playerKnockback(p, 0.4, -src.projVX, -src.projVZ)
 	}
 	if sv.health <= 0 {
-		s.die(p, damageType, src)
+		if !s.checkTotemDeathProtection(p, damageType) {
+			s.die(p, damageType, src)
+		}
 	}
-	return true
+	return !wasBlocked || rem > 0 // 完全に受け止めたら false(矢はここで跳ね返る)
 }
 
 // damageTypes は data/minecraft/damage_type の exhaustion と message_id(使うものだけ)。
@@ -494,7 +509,10 @@ func (s *Server) useItem(p *Player, hand int32) {
 	if st.empty() || p.sv.dead || p.gamemode == 3 {
 		return
 	}
-	if chargeItem(itemNames[st.id]) { // 弓・弩・三叉槍
+	if p.onCooldown(itemNames[st.id]) { // ServerPlayerGameMode.useItem: クールダウン中は使えない
+		return
+	}
+	if chargeItem(itemNames[st.id]) { // 弓・弩・三叉槍・盾
 		s.useCharge(p, slot, st)
 		return
 	}

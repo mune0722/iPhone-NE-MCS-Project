@@ -216,3 +216,63 @@ func TestTridentThrowAndPickup(t *testing.T) {
 		t.Fatalf("戻ってきた三叉槍 %+v", p.inv[36])
 	}
 }
+
+func TestShieldBlocksArrowAndTotem(t *testing.T) {
+	s, p := projTestServer()
+	p.yaw = 0 // +z 向き(南)
+	p.inv[45] = stack{id: item.ID("minecraft:shield"), n: 1}
+	s.useItem(p, 1)
+	if p.sv.useSlot != 45 {
+		t.Fatal("盾を構えられない")
+	}
+	// 構えた直後(5 tick 未満)は受け止めない
+	if p.isBlocking() {
+		t.Fatal("構えた直後に受け止めている")
+	}
+	for i := 0; i < 6; i++ {
+		s.tickUsing(p)
+	}
+	if !p.isBlocking() {
+		t.Fatal("受け止められない")
+	}
+	// 前(+z)からの矢は全部受け止める
+	src := &dmgSrc{projectile: true, hasPos: true, x: p.x, y: p.y + 1, z: p.z + 5, projVZ: -3}
+	h := p.sv.health
+	if s.hurtSrc(p, "minecraft:arrow", 6, src) {
+		t.Fatal("受け止めたのに hurt が true")
+	}
+	if p.sv.health != h {
+		t.Fatalf("体力が減った %v", p.sv.health)
+	}
+	if p.inv[45].dmg != 7 { // 6 ≥ 3 なので floor(1 + 6) = 7
+		t.Fatalf("盾の耐久 %d", p.inv[45].dmg)
+	}
+	// 背中(-z)からは通る
+	p.sv.invulnerable = 0
+	src2 := &dmgSrc{projectile: true, hasPos: true, x: p.x, y: p.y + 1, z: p.z - 5, projVZ: 3}
+	if !s.hurtSrc(p, "minecraft:arrow", 4, src2) || p.sv.health >= h {
+		t.Fatal("背中からの矢が効かない")
+	}
+	// 斧で盾を無効にする: クールダウンと使用の停止
+	s.disableShield(p, attackerDisableSeconds("minecraft:iron_axe"))
+	if p.sv.useSlot != -1 || !p.onCooldown("minecraft:shield") {
+		t.Fatal("盾が無効にならない")
+	}
+	s.useItem(p, 1)
+	if p.sv.useSlot != -1 {
+		t.Fatal("クールダウン中に構えられた")
+	}
+	// トーテム
+	p.inv[36] = stack{id: item.ID("minecraft:totem_of_undying"), n: 1}
+	p.sv.invulnerable = 0
+	p.sv.health = 3
+	if !s.hurtSrc(p, "minecraft:magic", 100, nil) {
+		t.Fatal("hurt が false")
+	}
+	if p.sv.dead || p.sv.health != 1 || !p.inv[36].empty() {
+		t.Fatalf("トーテムで助からない: dead=%v hp=%v", p.sv.dead, p.sv.health)
+	}
+	if !p.hasEffect("minecraft:regeneration") || !p.hasEffect("minecraft:fire_resistance") || !p.hasEffect("minecraft:absorption") {
+		t.Fatal("トーテムの効果がない")
+	}
+}
