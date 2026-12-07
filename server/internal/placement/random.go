@@ -149,6 +149,21 @@ func (cx *ctx) randomTick(pos [3]int, s uint16) {
 		if cx.maxLocalRawBrightness(rel(pos, Up)) >= 9 && randInt(7) == 0 {
 			cx.advanceTree(pos, s)
 		}
+	case name == "budding_amethyst":
+		cx.buddingAmethystRandomTick(pos)
+	case name == "torchflower_crop":
+		// TorchflowerCropBlock.randomTick:1/3 で CropBlock.randomTick(最大の age は 2。2 になると torchflower)
+		if randInt(3) == 0 && cx.rawBrightness(pos, 0) >= 9 {
+			if age := atoi(prop(s, "age")); age < 2 {
+				if randInt(int(25/cx.cropGrowthSpeed(name, pos)+1)) == 0 {
+					if age+1 == 2 {
+						cx.setBlock(pos, s0("torchflower"), 2, maxRecursion)
+					} else {
+						cx.setBlock(pos, with(s, "age", "1"), 2, maxRecursion)
+					}
+				}
+			}
+		}
 	case isA(name, "CactusBlock"):
 		cx.cactusRandomTick(pos, s)
 	case isA(name, "BambooStalkBlock"):
@@ -882,4 +897,31 @@ func (cx *ctx) advanceTree(pos [3]int, s uint16) {
 		return
 	}
 	cx.treeGrows = append(cx.treeGrows, TreeGrow{pos, s})
+}
+
+// buddingAmethystRandomTick は BuddingAmethystBlock.randomTick:1/5 で、ランダムな隣(Direction.values() の順の添字)に芽を出す・育てる。
+func (cx *ctx) buddingAmethystRandomTick(pos [3]int) {
+	if randInt(5) != 0 {
+		return
+	}
+	d := randInt(6)
+	np := rel(pos, d)
+	n := cx.w.at(np)
+	next := ""
+	grows := func(name string) bool { return bname(n) == name && prop(n, "facing") == dirNames[d] }
+	switch {
+	case isAir(n) || (bname(n) == "water" && st(n).Fluid != nil && st(n).Fluid.Amount == 8):
+		next = "small_amethyst_bud"
+	case grows("small_amethyst_bud"):
+		next = "medium_amethyst_bud"
+	case grows("medium_amethyst_bud"):
+		next = "large_amethyst_bud"
+	case grows("large_amethyst_bud"):
+		next = "amethyst_cluster"
+	}
+	if next == "" {
+		return
+	}
+	t := withDir(s0(next), "facing", d)
+	cx.setBlockAndUpdate(np, with(t, "waterlogged", boolStr(st(n).Fluid != nil && (st(n).Fluid.Type == "minecraft:water" || st(n).Fluid.Type == "minecraft:flowing_water"))))
 }

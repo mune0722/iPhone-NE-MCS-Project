@@ -343,3 +343,21 @@ func TestTntPrimedByPower(t *testing.T) {
 		t.Fatalf("n=%d block=%s", n, blockstate.States[w.Get(0, 1, 0)].Block)
 	}
 }
+
+// アメジストの塊は芽を出す。
+func TestBuddingAmethyst(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 0, 0, bs(t, "budding_amethyst", nil))
+	run(e, 300)
+	found := false
+	for _, d := range [][3]int{{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}} {
+		n := blockstate.States[w.Get(d[0], d[1], d[2])].Block
+		if n == "minecraft:small_amethyst_bud" || n == "minecraft:medium_amethyst_bud" || n == "minecraft:large_amethyst_bud" || n == "minecraft:amethyst_cluster" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("芽が出ていない")
+	}
+}
