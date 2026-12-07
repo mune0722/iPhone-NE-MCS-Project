@@ -144,6 +144,8 @@ func (cx *ctx) randomTick(pos [3]int, s uint16) {
 		} else if prop(s, "age") != "4" {
 			cx.setBlock(pos, with(s, "age", itoa(atoi(prop(s, "age"))+1)), 2, maxRecursion)
 		}
+	case isA(name, "SpeleothemBlock"):
+		cx.speleothemRandomTick(pos, s)
 	case isA(name, "SaplingBlock"):
 		// SaplingBlock.randomTick:上の明るさ 9 以上で 1/7
 		if cx.maxLocalRawBrightness(rel(pos, Up)) >= 9 && randInt(7) == 0 {

@@ -53,3 +53,18 @@ func TestTurtleEggHatches(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+// 硫黄ブロックから垂れるとげは、ランダムティックで下へ伸びる(最大 2 つ分)。
+func TestSulfurSpikeGrowsDown(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 5, 0, bs(t, "sulfur", nil))
+	w.Set(0, 4, 0, bs(t, "sulfur_spike", map[string]string{"vertical_direction": "down", "thickness": "tip", "waterlogged": "false"}))
+	run(e, 8000)
+	if n := blockstate.States[w.Get(0, 3, 0)].Block; n != "minecraft:sulfur_spike" {
+		t.Fatal(n)
+	}
+	if prop(w.Get(0, 2, 0), "vertical_direction") == "down" && blockstate.States[w.Get(0, 2, 0)].Block == "minecraft:sulfur_spike" {
+		t.Fatal("伸びすぎ")
+	}
+}
