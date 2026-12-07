@@ -679,7 +679,7 @@ func parseSlotArg(r *Reader, multiple bool) (any, *SyntaxError) {
 		}
 		return s, nil
 	}
-	r.Pos = start
+	_ = start // SlotArgument.parse は readUnquotedString の後(トークンの終わり)でエラーにする
 	return nil, r.Err("slot.unknown", s)
 }
 

@@ -85,8 +85,8 @@ func init() {
 	unknownFn := func(c *Ctx) (int, error) {
 		id := c.Str("name")
 		if strings.HasPrefix(id, "#") {
-			// タグは常に存在し空。空のコレクションは何も実行せず、メッセージも出ない(FunctionCommand)。
-			return 0, nil
+			// タグは常に存在し空。空のコレクションは commands.function.scheduled.no_functions(FunctionCommand)。
+			return 0, fail("commands.function.scheduled.no_functions", normFn(id[1:]))
 		}
 		return 0, fail("arguments.function.unknown", normFn(id))
 	}

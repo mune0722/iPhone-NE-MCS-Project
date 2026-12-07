@@ -18,12 +18,19 @@ import (
 
 func lootStackNBT(d loot.Stack) map[string]any {
 	m := map[string]any{"id": d.Item, "count": int32(d.Count)}
+	comps := map[string]any{}
+	for k, v := range d.Comp {
+		comps[k] = v
+	}
 	if len(d.Props) > 0 {
 		bs := map[string]any{}
 		for k, v := range d.Props {
 			bs[k] = v
 		}
-		m["components"] = map[string]any{"minecraft:block_state": bs}
+		comps["minecraft:block_state"] = bs
+	}
+	if len(comps) > 0 {
+		m["components"] = comps
 	}
 	return m
 }

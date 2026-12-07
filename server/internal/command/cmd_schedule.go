@@ -44,7 +44,7 @@ func init() {
 	unknown := func(c *Ctx) (int, error) {
 		id := c.Str("name")
 		if strings.HasPrefix(id, "#") {
-			return 0, nil
+			return 0, fail("commands.function.scheduled.no_functions", norm(id[1:]))
 		}
 		return 0, fail("arguments.function.unknown", norm(id))
 	}

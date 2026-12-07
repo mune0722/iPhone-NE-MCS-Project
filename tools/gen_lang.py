@@ -7,7 +7,7 @@ d = json.load(open(src, encoding='utf-8'))
 prefixes = ('commands.', 'argument.', 'death.', 'multiplayer.', 'sleep.', 'chat.', 'gameMode.',
             'block.minecraft.bed.', 'block.minecraft.set_spawn', 'block.minecraft.spawn.', 'command.',
             'permissions.', 'container.', 'difficulty.', 'options.difficulty', 'parsing.', 'disconnect.',
-            'mco.', 'arguments.', 'snbt.', 'particle.', 'clear.', 'attribute.', 'team.', 'scoreboard.', 'translation.test.', 'gamerule.', 'enchantment.', 'effect.', 'item.', 'block.', 'entity.', 'biome.')
+            'mco.', 'arguments.', 'snbt.', 'particle.', 'clear.', 'attribute.', 'team.', 'scoreboard.', 'translation.test.', 'gamerule.', 'enchantment.', 'effect.', 'item.', 'block.', 'entity.', 'biome.', 'slot.', 'filled_map.', 'structure_block.', 'jigsaw_block.', 'advancements.', 'recipe.', 'stat.', 'stopwatch.')
 out = {k: v for k, v in d.items() if k.startswith(prefixes) and not k.startswith(('mco.',))}
 with gzip.open(dst, 'wt', encoding='utf-8') as f:
     json.dump(out, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)

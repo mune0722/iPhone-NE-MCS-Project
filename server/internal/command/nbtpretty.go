@@ -151,7 +151,6 @@ func (p *prettyVisitor) list(x []any) {
 	}
 	p.lit("") // 字下げ(空)
 	for i := 0; i < len(x) && i < 128; i++ {
-		p.lit(" ")
 		p.sub(x[i])
 		if i != len(x)-1 {
 			p.lit(",")

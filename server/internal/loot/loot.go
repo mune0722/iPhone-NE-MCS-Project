@@ -42,6 +42,8 @@ type Stack struct {
 	Item  string
 	Count int
 	Props map[string]string
+	// Comp は関数が付けたデータコンポーネント("minecraft:enchantments" など、NBT の形)。
+	Comp map[string]any
 }
 
 // Tool は壊すのに使った道具。
@@ -110,7 +112,9 @@ func (e *eval) table(t map[string]any) []Stack {
 				return
 			}
 			for s.Count > 64 { // 最大スタック数(64)で分ける
-				out = append(out, Stack{s.Item, 64, s.Props})
+				c := s
+				c.Count = 64
+				out = append(out, c)
 				s.Count -= 64
 			}
 			out = append(out, s)
@@ -257,10 +261,13 @@ func (e *eval) cond(c any) bool {
 			e.fail("未対応の entity_properties: %v", m["entity"])
 			return false
 		}
+		if !e.ctx.HasEntity {
+			return false // EntityPredicate.matches(null) は false
+		}
 		if len(m["predicate"].(map[string]any)) != 0 {
 			e.fail("未対応の entity_properties の predicate")
 		}
-		return e.ctx.HasEntity
+		return true
 	}
 	e.fail("未対応の条件: %s", typ(m))
 	return false
@@ -492,7 +499,10 @@ func (e *eval) apply(f map[string]any, s Stack) Stack {
 	case "copy_components":
 		// ブロックエンティティの中身はまだ持っていないので何もしない
 	default:
-		e.fail("未対応の関数: %s", typ(f))
+		var ok bool
+		if s, ok = e.applyMore(f, s); !ok {
+			e.fail("未対応の関数: %s", typ(f))
+		}
 	}
 	return s
 }

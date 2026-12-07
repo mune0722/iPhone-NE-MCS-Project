@@ -212,7 +212,18 @@ func parseArgument(n *Node, r *Reader, src *Source) (any, *SyntaxError) {
 			return nil, r.Err("argument.resource_or_id.no_such_element", id, "minecraft:loot_table")
 		}
 		return v, err
-	case ArgLootPredicate, ArgLootModifier, ArgDialog, ArgFeature:
+	case ArgLootModifier, ArgLootPredicate:
+		// データパックが無いので、組み込みの修飾子・述語の id は存在しない(ResourceOrIdArgument)。
+		v, err := parseResourceOrInline(r)
+		if id, ok := v.(string); ok && err == nil {
+			reg := "minecraft:item_modifier"
+			if n.Parser == ArgLootPredicate {
+				reg = "minecraft:predicate"
+			}
+			return nil, r.Err("argument.resource_or_id.no_such_element", id, reg)
+		}
+		return v, err
+	case ArgDialog, ArgFeature:
 		return parseResourceOrInline(r)
 	case ArgCtxFloat, ArgCtxInt:
 		return parseNbtTagArg(r)

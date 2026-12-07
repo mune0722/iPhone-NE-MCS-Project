@@ -459,9 +459,9 @@ type cmdItem struct {
 func (c cmdItem) ID() int32      { return c.it.ID }
 func (c cmdItem) UUID() [16]byte { return c.it.UUID }
 func (c cmdItem) Type() string   { return "minecraft:item" }
-func (c cmdItem) Name() string   { return "Item" }
+func (c cmdItem) Name() string   { return itemEntityName(c.it.Stack.Item) }
 func (c cmdItem) DisplayName() command.Msg {
-	return entityDisplayName("Item", "minecraft:item", c.it.UUID, "")
+	return entityDisplayName(c.Name(), "minecraft:item", c.it.UUID, "")
 }
 func (c cmdItem) Pos() command.Vec3        { return command.Vec3{X: c.it.X, Y: c.it.Y, Z: c.it.Z} }
 func (c cmdItem) Rot() (float32, float32)  { return 0, 0 }
@@ -622,4 +622,15 @@ func (c cmdPlayer) Transfer(host string, port int) {
 	pk.String(host)
 	pk.VarInt(int32(port))
 	c.p.send(pk.Frame())
+}
+
+// itemEntityName は ItemEntity.getName(アイテムの表示名)。名前のないスタックだけ "Item"。
+func itemEntityName(id string) string {
+	n := strings.TrimPrefix(id, "minecraft:")
+	for _, k := range []string{"item.minecraft." + n, "block.minecraft." + n} {
+		if lang.Has(k) {
+			return lang.Format(k, k, nil)
+		}
+	}
+	return "Item"
 }
