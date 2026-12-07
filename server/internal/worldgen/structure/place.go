@@ -705,4 +705,11 @@ func (s *Start) PlaceInChunk(reg *feature.Region, rnd feature.Random, writeBB BB
 			p.PostProcess(reg, rnd, writeBB, pivot)
 		}
 	}
+	// Structure.afterPlace
+	if sp := singlePieces[structTypeOf(s.Structure)]; sp != nil && sp.afterPlace != nil {
+		func() {
+			defer func() { _ = recover() }()
+			sp.afterPlace(reg, rnd, writeBB, s)
+		}()
+	}
 }

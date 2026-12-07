@@ -2,7 +2,7 @@ package structure
 
 // Supported は構造物の生成(findGenerationPoint)を実装済みか。
 func (s *Structure) Supported() bool {
-	return (s.Jigsaw != nil && s.Jigsaw.StartJigsaw == "") || s.Type == "mineshaft"
+	return (s.Jigsaw != nil && s.Jigsaw.StartJigsaw == "") || s.Type == "mineshaft" || singlePieces[s.Type] != nil
 }
 
 // CreateStarts は ChunkGenerator.createStructures(STRUCTURE_STARTS の段階)。新しいチャンク (cx, cz) に作られる

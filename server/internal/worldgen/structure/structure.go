@@ -83,6 +83,8 @@ func (s *Structure) Generate(w World, seed int64, cx, cz int32) *Start {
 	case s.Type == "mineshaft":
 		px, py, pz, pieces = mineshaftStub(c, s.Mesa)
 		ok = true
+	case singlePieces[s.Type] != nil:
+		px, py, pz, pieces, ok = scatteredGenerate(c, singlePieces[s.Type])
 	default:
 		panic("structure: " + s.Type + " は未対応")
 	}
