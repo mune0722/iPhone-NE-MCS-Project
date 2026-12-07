@@ -51,3 +51,21 @@ compute default float cooking/fast_speed_multiplier
 compute default float nosuch/id
 compute default integer 7
 compute default integer 7.5
+forceload add ~ ~
+fillbiome ~ ~ ~ ~ ~ ~ minecraft:plains
+fillbiome ~ ~ ~ ~ ~ ~ minecraft:plains
+fillbiome ~ ~ ~ ~ ~ ~ minecraft:desert replace minecraft:plains
+fillbiome ~ ~ ~ ~ ~ ~ minecraft:desert replace minecraft:plains
+fillbiome ~ ~ ~ ~7 ~7 ~7 minecraft:the_void
+fillbiome ~ ~ ~ ~ ~ ~ minecraft:nosuchbiome
+fillbiome ~-1000000 ~ ~ ~1000000 ~ ~1000000 minecraft:plains
+fillbiome ~10000000 ~ ~ ~10000000 ~ ~ minecraft:plains
+fillbiome ~ ~ ~ ~ ~ ~ #minecraft:is_forest replace #minecraft:is_ocean
+forceload remove all
+locate poi minecraft:armorer
+locate poi #minecraft:village
+locate poi #minecraft:bee_home
+locate poi minecraft:nosuch
+setblock ~ ~ ~ minecraft:bell
+locate poi minecraft:meeting
+setblock ~ ~ ~ minecraft:air
