@@ -6,6 +6,7 @@ import (
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 )
 
@@ -84,6 +85,29 @@ func fallingToNBT(f *entity.Falling) map[string]any {
 	t["FallHurtMax"] = int32(f.FallDamageMax)
 	t["CancelDrop"] = b(f.CancelDrop)
 	return t
+}
+
+// itemEntityToNBT は ItemEntity.addAdditionalSaveData(Health・Age・PickupDelay・Item。Thrower・Owner は持たないので出さない)と Entity.saveWithoutId。
+func itemEntityToNBT(it *entity.Item) map[string]any {
+	onGround := int8(0)
+	if it.OnGround {
+		onGround = 1
+	}
+	st := stack{id: item.ID(it.Stack.Item), n: int32(it.Stack.Count), dmg: int32(it.Stack.Damage), ench: it.Stack.Ench}
+	return map[string]any{
+		"id":           "minecraft:item",
+		"Pos":          []any{it.X, it.Y, it.Z},
+		"Motion":       []any{it.VX, it.VY, it.VZ},
+		"Rotation":     []any{float32(0), float32(0)},
+		"FallDistance": float64(0),
+		"OnGround":     onGround,
+		"Air":          int16(300),
+		"UUID":         uuidToInts(it.UUID),
+		"Health":       int16(5),
+		"Age":          int16(it.Age),
+		"PickupDelay":  int16(it.PickupDelay),
+		"Item":         itemNBT(st),
+	}
 }
 
 func tntToNBT(e *entity.Tnt) map[string]any {
@@ -200,6 +224,29 @@ func (s *Server) loadSavedEntity(t map[string]any) bool {
 		}
 		s.tnts[e.ID] = e
 		s.broadcastJoined(s.tntSpawnPackets(e)...)
+	case "minecraft:item":
+		st := nbtStack(t["Item"])
+		if st.empty() { // readAdditionalSaveData: 空なら discard
+			return true
+		}
+		it := &entity.Item{
+			ID:          s.nextEID,
+			Stack:       entity.Stack{Item: item.Name(st.id), Count: int(st.n), Damage: int(st.dmg), Ench: st.ench},
+			MaxStack:    int(item.MaxStack(st.id)),
+			PickupDelay: 0, // getShortOr("PickupDelay", 0)
+		}
+		s.nextEID++
+		var base entity.Falling
+		loadBaseEntity(&base, t)
+		it.X, it.Y, it.Z, it.VX, it.VY, it.VZ, it.OnGround, it.UUID = base.X, base.Y, base.Z, base.VX, base.VY, base.VZ, base.OnGround, base.UUID
+		if n, ok := nbtI(t["Age"]); ok {
+			it.Age = n
+		}
+		if n, ok := nbtI(t["PickupDelay"]); ok {
+			it.PickupDelay = n
+		}
+		s.items[it.ID] = it
+		s.broadcastJoined(s.itemSpawnPackets(it)...)
 	default:
 		return false
 	}
@@ -226,6 +273,15 @@ func (s *Server) savedEntities(out map[[2]int][]any, drop map[[2]int]bool) {
 			out[k] = append(out[k], tntToNBT(e))
 		}
 	}
+	for _, it := range s.items {
+		if it.Removed {
+			continue
+		}
+		k := [2]int{floorI(it.X) >> 4, floorI(it.Z) >> 4}
+		if drop == nil || drop[k] {
+			out[k] = append(out[k], itemEntityToNBT(it))
+		}
+	}
 }
 
 // dropSavedEntities は drop のチャンクにいる落下ブロックと TNT を世界から外す(見ている人には消えたと送る)。
@@ -241,6 +297,12 @@ func (s *Server) dropSavedEntities(drop map[[2]int]bool) {
 		if drop[[2]int{floorI(e.X) >> 4, floorI(e.Z) >> 4}] {
 			gone = append(gone, id)
 			delete(s.tnts, id)
+		}
+	}
+	for id, it := range s.items {
+		if drop[[2]int{floorI(it.X) >> 4, floorI(it.Z) >> 4}] {
+			gone = append(gone, id)
+			delete(s.items, id)
 		}
 	}
 	if len(gone) > 0 {

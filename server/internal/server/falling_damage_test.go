@@ -5,6 +5,7 @@ import (
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
 )
 
 // 金床が高いところから落ちて生き物に当たると、距離に応じたダメージが入る(1 距離あたり 2、最大 40)。
@@ -117,5 +118,36 @@ func TestFallOnFarmlandAndTurtleEgg(t *testing.T) {
 	s.level.Set(4, 199, 6, bed)
 	if p := s.fallOnBlock(4, 199, 6, e, 10); p.Mult != 1 || p.Dist != 5 {
 		t.Fatal(p)
+	}
+}
+
+// 落ちているアイテムも保存され、再起動(別の Server)で同じ中身・位置・Age・PickupDelay で戻る。
+func TestItemEntityPersistence(t *testing.T) {
+	dir := t.TempDir()
+	s := New(Config{Port: 0, Seed: 12345, WorldDir: dir}, nil, 32)
+	s.level.Get(0, 0, 0)
+	s.tickMobs()
+	s.spawnItemEntity(3.5, 250, 3.5, 0.25, 0, -0.125, stack{id: item.ID("minecraft:diamond_sword"), n: 1, dmg: 7})
+	var a *entity.Item
+	for _, it := range s.items {
+		a = it
+	}
+	a.Age = 123
+	a.PickupDelay = 4
+	s.saveMobs(nil)
+	if _, err := s.level.SaveAll(); err != nil {
+		t.Fatal(err)
+	}
+	s2 := New(Config{Port: 0, Seed: 12345, WorldDir: dir}, nil, 32)
+	s2.level.Get(0, 0, 0)
+	s2.tickMobs()
+	if len(s2.items) != 1 {
+		t.Fatal(len(s2.items))
+	}
+	for _, it := range s2.items {
+		if it.Stack.Item != "minecraft:diamond_sword" || it.Stack.Count != 1 || it.Stack.Damage != 7 ||
+			it.X != 3.5 || it.Y != 250 || it.VX != 0.25 || it.VZ != -0.125 || it.Age != 123 || it.PickupDelay != 4 || it.UUID != a.UUID {
+			t.Fatalf("%+v", it)
+		}
 	}
 }
