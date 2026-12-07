@@ -58,6 +58,7 @@ var (
 	PForgetChunk      = cb("play", "forget_level_chunk")
 	PSpawnPosition    = cb("play", "set_default_spawn_position")
 	PSystemChat       = cb("play", "system_chat")
+	PBossEvent        = cb("play", "boss_event")
 	PEntityTeleport   = cb("play", "teleport_entity")
 	PWindowItems      = cb("play", "container_set_content")
 	PUpdateHealth     = cb("play", "set_health")

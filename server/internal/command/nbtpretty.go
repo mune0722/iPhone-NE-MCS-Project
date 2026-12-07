@@ -31,13 +31,16 @@ func (p *prettyVisitor) folded()         { p.styled("<...>", "gray") }
 func (p *prettyVisitor) sep()            { p.lit(","); p.lit(" ") }
 
 // javaHashOrder は HashMap<String, _> の反復順(バケット番号、同じバケットはキーの昇順)。
-func javaHashOrder(keys []string) []string {
+func javaHashOrder(keys []string) []string { return javaHashOrderFn(keys, javaStringHash) }
+
+// javaHashOrderFn は hashCode を指定できる版(Identifier のキーなど)。
+func javaHashOrderFn(keys []string, hash func(string) int32) []string {
 	cap := 16
 	for len(keys) > cap*3/4 {
 		cap *= 2
 	}
 	bucket := func(k string) uint32 {
-		h := uint32(javaStringHash(k))
+		h := uint32(hash(k))
 		return (h ^ h>>16) & uint32(cap-1)
 	}
 	out := append([]string(nil), keys...)
