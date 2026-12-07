@@ -196,7 +196,11 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 		damageType == "minecraft:freeze" && !s.rules.Bool("freeze_damage"):
 		return false
 	}
-	s.stopSleepInBed(p, true, true) // LivingEntity.hurtServer: 起こされる(その後の無敵時間で無効になっても起きる)
+	s.stopSleepInBed(p, true, true)                                      // LivingEntity.hurtServer: 起こされる(その後の無敵時間で無効になっても起きる)
+	if mob.DamageIs("damages_helmet", damageType) && !p.inv[5].empty() { // LivingEntity.hurtServer: 頭の防具を傷め(doHurtEquipment HEAD)、ダメージは 0.75 倍
+		s.hurtHelmet(p, damageType, amount)
+		amount *= 0.75
+	}
 	if float32(sv.invulnerable) > 10 {
 		if amount <= sv.lastHurt {
 			return false
@@ -258,6 +262,8 @@ var damageTypes = map[string]struct {
 	"minecraft:magic":          {0, "death.attack.magic", false, false},
 	"minecraft:wither":         {0, "death.attack.wither", false, false},
 	"minecraft:explosion":      {0.1, "death.attack.explosion", false, false},
+	"minecraft:falling_anvil":  {0.1, "death.attack.anvil", false, false},
+	"minecraft:falling_block":  {0.1, "death.attack.fallingBlock", false, false},
 }
 
 // die は ServerPlayer.die:死亡画面を出し、持ち物をばらまき、全員に死亡メッセージを出す。

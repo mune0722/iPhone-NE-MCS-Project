@@ -2,6 +2,7 @@ package server
 
 import (
 	"crypto/rand"
+	"math"
 	mrand "math/rand/v2"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
@@ -18,6 +20,9 @@ var fallingBlockEntityType = vanilla.Registries["minecraft:entity_type"]["minecr
 // spawnFalling は FallingBlockEntity.fall のあとの addFreshEntity:ブロックの中心(x+0.5, y, z+0.5)に落下ブロックを出す。
 func (s *Server) spawnFalling(x, y, z int, state uint16) {
 	f := entity.NewFalling(s.nextEID, float64(x)+0.5, float64(y), float64(z)+0.5, state)
+	if strings.HasSuffix(blockstate.States[state].Block, "anvil") { // AnvilBlock.falling: setHurtsEntities(2.0F, 40)
+		f.SetHurtsEntities(2, 40)
+	}
 	rand.Read(f.UUID[:])
 	s.nextEID++
 	s.fallings[f.ID] = f
@@ -101,7 +106,9 @@ func (s *Server) tickFalling() {
 
 func (s *Server) stepFalling(f *entity.Falling, w itemWorld) {
 	f.Time++
-	f.Move(w)
+	if landed := f.Move(w, s.fallingInWater(f)); landed > 0 {
+		s.fallingCauseFallDamage(f, landed) // Block.fallOn → Entity.causeFallDamage(fallDistance, 1.0F, fall)
+	}
 	x, y, z := f.BlockPos()
 	st := &blockstate.States[f.State]
 	powder := strings.HasSuffix(st.Block, "_concrete_powder")
@@ -155,6 +162,70 @@ func (s *Server) sendTransientBlock(x, y, z int) {
 	for _, p := range s.players {
 		if p.joined && p.chunks[k] {
 			p.send(frame)
+		}
+	}
+}
+
+// fallingInWater は Entity.isInWater(箱を少し縮めた範囲に水がある)。
+func (s *Server) fallingInWater(f *entity.Falling) bool {
+	b := f.Box()
+	for x := floorI(b.MinX + 0.001); x <= floorI(b.MaxX-0.001); x++ {
+		for y := floorI(b.MinY + 0.001); y <= floorI(b.MaxY-0.001); y++ {
+			for z := floorI(b.MinZ + 0.001); z <= floorI(b.MaxZ-0.001); z++ {
+				if st := &blockstate.States[s.level.Get(x, y, z)]; st.Fluid != nil && strings.HasSuffix(st.Fluid.Type, "water") {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// fallingCauseFallDamage は FallingBlockEntity.causeFallDamage:setHurtsEntities されていれば、箱の中の(クリエイティブ・スペクテイターでない)
+// 生きている生き物に min(floor(ceil(距離 − 1) × 1 距離あたりのダメージ), 上限) を与える。金床はまれに傷む。
+func (s *Server) fallingCauseFallDamage(f *entity.Falling, dist float64) {
+	if !f.HurtEntities {
+		return
+	}
+	i := int(math.Ceil(dist - 1))
+	if i < 0 {
+		return
+	}
+	st := &blockstate.States[f.State]
+	anvil := strings.HasSuffix(st.Block, "anvil")
+	typ := "minecraft:falling_block"
+	if anvil { // AnvilBlock.getFallDamageSource: DamageSources.anvil = falling_anvil
+		typ = "minecraft:falling_anvil"
+	}
+	amount := float32(min(int(floorF32(float32(i)*f.FallDamagePerDistance)), f.FallDamageMax))
+	box := f.Box()
+	for _, p := range s.players {
+		if !p.joined || p.gamemode == 1 || p.gamemode == 3 || p.sv.dead {
+			continue
+		}
+		h := 1.8
+		if p.sneak {
+			h = 1.5
+		}
+		if box.MaxX > p.x-0.3 && box.MinX < p.x+0.3 && box.MaxY > p.y && box.MinY < p.y+h && box.MaxZ > p.z-0.3 && box.MinZ < p.z+0.3 {
+			s.hurt(p, typ, amount)
+		}
+	}
+	for _, me := range s.mh.ents {
+		m := me.m
+		if m.Removed || m.IsDeadOrDying() {
+			continue
+		}
+		if mb := m.Box(); box.MaxX > mb.MinX && box.MinX < mb.MaxX && box.MaxY > mb.MinY && box.MinY < mb.MaxY && box.MaxZ > mb.MinZ && box.MinZ < mb.MaxZ {
+			m.Hurt(mob.DamageSource{Type: typ, Direct: f.ID}, amount)
+		}
+	}
+	if anvil && amount > 0 && mrand.Float32() < float32(0.05)+float32(i)*float32(0.05) { // AnvilBlock.damage
+		next := map[string]string{"minecraft:anvil": "minecraft:chipped_anvil", "minecraft:chipped_anvil": "minecraft:damaged_anvil"}[st.Block]
+		if next == "" {
+			f.CancelDrop = true
+		} else if id, ok := blockstate.ID(next, map[string]string{"facing": st.Props["facing"]}); ok {
+			f.State = uint16(id)
 		}
 	}
 }

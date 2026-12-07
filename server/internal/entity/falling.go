@@ -17,6 +17,12 @@ type Falling struct {
 	Removed    bool
 	DropItem   bool
 	CancelDrop bool
+
+	FallDistance float64 // Entity.fallDistance
+	// FallingBlockEntity.setHurtsEntities(fallDamagePerDistance, fallDamageMax)(金床など)
+	HurtEntities          bool
+	FallDamagePerDistance float32
+	FallDamageMax         int
 }
 
 // NewFalling は FallingBlockEntity(level, x, y, z, state):高さの余り((1 − 高さ) / 2)だけ上に置く。
@@ -34,8 +40,14 @@ func (f *Falling) Box() AABB {
 // BlockPos は blockPosition()。
 func (f *Falling) BlockPos() (int, int, int) { return floorI(f.X), floorI(f.Y), floorI(f.Z) }
 
-// Move は applyGravity(0.04)のあと Entity.move(MoverType.SELF)。
-func (f *Falling) Move(w World) {
+// SetHurtsEntities は FallingBlockEntity.setHurtsEntities(perDistance, max)。
+func (f *Falling) SetHurtsEntities(perDistance float32, max int) {
+	f.HurtEntities, f.FallDamagePerDistance, f.FallDamageMax = true, perDistance, max
+}
+
+// Move は applyGravity(0.04)のあと Entity.move(MoverType.SELF)。Entity.checkFallDamage まで行い、
+// 地面に着いたとき(落下距離が 0 より大きければ)その距離を返す(Block.fallOn に渡す。呼び出し側が causeFallDamage する)。inWater は isInWater。
+func (f *Falling) Move(w World, inWater bool) (landed float64) {
 	f.VY -= 0.04
 	cx, cy, cz := collide(w, f.Box(), f.VX, f.VY, f.VZ)
 	mx, my, mz := f.VX, f.VY, f.VZ
@@ -55,6 +67,17 @@ func (f *Falling) Move(w World) {
 	if my != cy {
 		f.VY = 0
 	}
+	// Entity.checkFallDamage(collide した y の動き, onGround)
+	if !inWater && cy < 0 {
+		f.FallDistance -= float64(float32(cy))
+	}
+	if f.OnGround {
+		if f.FallDistance > 0 {
+			landed = f.FallDistance
+		}
+		f.FallDistance = 0
+	}
+	return landed
 }
 
 // Landed は着地のとき、速度を (0.7, −0.5, 0.7) 倍する。

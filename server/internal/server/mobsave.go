@@ -31,6 +31,9 @@ func (s *Server) loadFreshMobs() {
 		}
 		for _, v := range list {
 			t, _ := v.(map[string]any)
+			if s.loadSavedEntity(t) { // 落下ブロック・着火した TNT
+				continue
+			}
 			id, _ := t["id"].(string)
 			mt := mob.Types[id]
 			if mt == nil {
@@ -52,10 +55,12 @@ func (s *Server) saveMobs(drop map[[2]int]bool) {
 	if s.cfg.WorldDir == "" {
 		if drop != nil {
 			s.dropMobs(drop)
+			s.dropSavedEntities(drop)
 		}
 		return
 	}
 	out := map[[2]int][]any{}
+	s.savedEntities(out, drop)
 	for _, e := range s.mh.ents {
 		m := e.m
 		if m.Removed || m.Dead {
@@ -87,6 +92,7 @@ func (s *Server) saveMobs(drop map[[2]int]bool) {
 	}
 	if drop != nil {
 		s.dropMobs(drop)
+		s.dropSavedEntities(drop)
 	}
 }
 

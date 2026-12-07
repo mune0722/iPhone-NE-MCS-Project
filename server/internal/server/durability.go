@@ -95,3 +95,16 @@ func (s *Server) damageAfterArmor(p *Player, damageType string, amount float32) 
 	f1 := min(max(armorValue-amount/f, armorValue*0.2), 20)
 	return amount * (1 - f1/25)
 }
+
+// hurtHelmet は Player.hurtHelmet = doHurtEquipment(source, amount, HEAD):防具として傷む(耐火なら火では傷まない)。
+func (s *Server) hurtHelmet(p *Player, damageType string, amount float32) {
+	st := p.inv[5]
+	if st.empty() || item.EquipSlot(st.id) == "" || amount <= 0 {
+		return
+	}
+	if r := item.DamageResistant(st.id); r == "#minecraft:is_fire" && damageTypes[damageType].fire {
+		return
+	}
+	s.hurtAndBreak(p, 5, int32(max(amount/4, 1)))
+	p.sendInventory()
+}

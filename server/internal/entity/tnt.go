@@ -27,7 +27,7 @@ func NewTnt(id int32, x, y, z float64, rnd float64) *Tnt {
 // Step は PrimedTnt.tick の動きの部分:重力 0.04 → 移動 → 空気抵抗 0.98 → 地面なら (0.7, −0.5, 0.7) 倍 → 導火線 −1。
 // 導火線が 0 以下になったら true(爆発する)。
 func (t *Tnt) Step(w World) bool {
-	t.Move(w) // applyGravity + move
+	t.Move(w, false) // applyGravity + move(PrimedTnt は落下ダメージを出さない)
 	t.Drag()
 	if t.OnGround {
 		t.VX *= 0.7
