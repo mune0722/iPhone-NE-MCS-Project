@@ -344,6 +344,7 @@ func (w *worldState) joinPackets() [][]byte {
 func (s *Server) tickWorld() {
 	w := s.world
 	w.gameTime++
+	command.Timers.Tick(w.gameTime)
 	if w.advanceTime {
 		for _, id := range clockIDs {
 			w.clocks[id].tick()

@@ -85,9 +85,10 @@ func init() {
 	unknownFn := func(c *Ctx) (int, error) {
 		id := c.Str("name")
 		if strings.HasPrefix(id, "#") {
-			return 0, fail("arguments.function.tag.unknown", id[1:])
+			// タグは常に存在し空。空のコレクションは何も実行せず、メッセージも出ない(FunctionCommand)。
+			return 0, nil
 		}
-		return 0, fail("arguments.function.unknown", id)
+		return 0, fail("arguments.function.unknown", normFn(id))
 	}
 	register("function <name>", unknownFn)
 	register("function <name> <arguments>", unknownFn)
@@ -101,8 +102,10 @@ func init() {
 		return nil, err
 	})
 	registerMod("execute unless function <name>", func(c *Ctx) ([]*Source, error) {
-		_, err := unknownFn(c)
-		return nil, err
+		if _, err := unknownFn(c); err != nil {
+			return nil, err
+		}
+		return []*Source{c.Src}, nil
 	})
 
 	// help

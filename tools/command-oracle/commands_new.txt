@@ -63,3 +63,15 @@ execute if stopwatch foo 0..
 fill ~ ~-1 ~ ~ ~-1 ~ stone replace air outline
 fill ~ ~-1 ~ ~ ~-1 ~ stone replace air destroy
 fill ~ ~-1 ~ ~ ~-1 ~ stone replace stone strict
+schedule function #minecraft:foo 1t
+schedule function #foo 5t append
+schedule function #foo 5t replace
+schedule function #foo 0
+schedule function foo:bar 1t
+schedule clear #foo
+schedule clear #foo
+schedule clear foo:bar
+function #foo
+function foo:bar
+execute if function #foo
+execute unless function #foo

@@ -194,4 +194,21 @@ func (s *Server) saveWorldExtras() {
 	s.saveSpawn()
 	s.saveBorder()
 	s.saveForced()
+	s.saveTimers()
+}
+
+// scheduled_events.dat は TimerQueue.Packed(events のリスト)。
+func (s *Server) saveTimers() {
+	if s.cfg.WorldDir == "" {
+		return
+	}
+	if err := writeDat(dataPath(s.cfg.WorldDir, "scheduled_events"), map[string]any{"events": command.Timers.Pack()}); err != nil {
+		s.Logs.Err("予約された関数の保存に失敗: %v", err)
+	}
+}
+
+func (s *Server) loadTimers() {
+	d := readDat(dataPath(s.cfg.WorldDir, "scheduled_events"))
+	l, _ := d["events"].([]any)
+	command.Timers.Unpack(l)
 }
