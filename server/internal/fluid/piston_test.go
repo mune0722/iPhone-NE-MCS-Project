@@ -207,3 +207,27 @@ func TestConcretePowderSolidifies(t *testing.T) {
 		t.Fatalf("(0,0,0)=%s", n)
 	}
 }
+
+// サボテンは age が進み、15 で 1 つ伸びる。
+func TestCactusGrows(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 0, 0, bs(t, "sand", nil))
+	w.Set(0, 1, 0, bs(t, "cactus", map[string]string{"age": "0"}))
+	run(e, 200)
+	if n := blockstate.States[w.Get(0, 2, 0)].Block; n != "minecraft:cactus" && n != "minecraft:cactus_flower" {
+		t.Fatalf("(0,2,0)=%s", n)
+	}
+}
+
+// 竹は明るければ伸びる。
+func TestBambooGrows(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 0, 0, bs(t, "dirt", nil))
+	w.Set(0, 1, 0, bs(t, "bamboo", map[string]string{"age": "0", "leaves": "none", "stage": "0"}))
+	run(e, 300)
+	if n := blockstate.States[w.Get(0, 2, 0)].Block; n != "minecraft:bamboo" {
+		t.Fatalf("(0,2,0)=%s", n)
+	}
+}

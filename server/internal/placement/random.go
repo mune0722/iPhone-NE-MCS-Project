@@ -123,6 +123,10 @@ func (cx *ctx) randomTick(pos [3]int, s uint16) {
 		}
 	case name == "lava":
 		cx.lavaRandomTick(pos)
+	case isA(name, "CactusBlock"):
+		cx.cactusRandomTick(pos, s)
+	case isA(name, "BambooStalkBlock"):
+		cx.bambooRandomTick(pos, s)
 	case isA(name, "SugarCaneBlock"):
 		// SugarCaneBlock.randomTick:上が空気で、高さ 3 未満なら成長(age 15 で 1 つ伸びる)
 		above := rel(pos, Up)
@@ -429,4 +433,89 @@ func (cx *ctx) lavaRandomTick(pos [3]int) {
 			cx.setBlockAndUpdate(a, cx.fireStateWithAge(a, 0))
 		}
 	}
+}
+
+// cactusRandomTick は CactusBlock.randomTick。
+// 上が空気でなければ何もしない。高さは下の cactus を数える(3 に達し age==15 なら return)。
+// age==8 で花が置けるなら確率(高さ 3 以上 0.25・それ以外 0.1)で cactus_flower、age==15 で高さ 3 未満なら 1 つ伸びる。age<15 なら age+1(flags 260)。
+func (cx *ctx) cactusRandomTick(pos [3]int, s uint16) {
+	above := rel(pos, Up)
+	if !isAir(cx.w.at(above)) {
+		return
+	}
+	age := atoi(prop(s, "age"))
+	h := 1
+	for bname(cx.w.at([3]int{pos[0], pos[1] - h, pos[2]})) == "cactus" {
+		h++
+		if h == 3 && age == 15 {
+			return
+		}
+	}
+	if age == 8 && cx.canSurvive(s0("cactus"), above) {
+		chance := 0.1
+		if h >= 3 {
+			chance = 0.25
+		}
+		if rand.Float64() <= chance {
+			cx.setBlockAndUpdate(above, s0("cactus_flower"))
+		}
+	} else if age == 15 && h < 3 {
+		cx.setBlockAndUpdate(above, s0("cactus"))
+		cx.setBlock(pos, with(s, "age", "0"), 260, maxRecursion)
+		// level.neighborChanged(s, above, this):CactusBlock は neighborChanged を上書きしないので何も起きない
+	}
+	if age < 15 {
+		cx.setBlock(pos, with(s, "age", itoa(age+1)), 260, maxRecursion)
+	}
+}
+
+// bambooHeightBelow は BambooStalkBlock.getHeightBelowUpToMax(最大 16)。
+func (cx *ctx) bambooHeightBelow(pos [3]int) int {
+	i := 0
+	for i < 16 && bname(cx.w.at([3]int{pos[0], pos[1] - (i + 1), pos[2]})) == "bamboo" {
+		i++
+	}
+	return i
+}
+
+// bambooRandomTick は BambooStalkBlock.randomTick:stage==0・1/3・上が空気・上の明るさ 9 以上・高さ(下の竹 + 1)< 16 で growBamboo。
+func (cx *ctx) bambooRandomTick(pos [3]int, s uint16) {
+	if prop(s, "stage") != "0" {
+		return
+	}
+	above := rel(pos, Up)
+	if randInt(3) == 0 && isAir(cx.w.at(above)) && cx.rawBrightness(above, 0) >= 9 {
+		if h := cx.bambooHeightBelow(pos) + 1; h < 16 {
+			cx.growBamboo(s, pos, h)
+		}
+	}
+}
+
+// growBamboo は BambooStalkBlock.growBamboo(state, level, pos, random, height)。
+func (cx *ctx) growBamboo(s uint16, pos [3]int, height int) {
+	pb := rel(pos, Down)
+	pb2 := [3]int{pos[0], pos[1] - 2, pos[2]}
+	below, below2 := cx.w.at(pb), cx.w.at(pb2)
+	leaves := "none"
+	if height >= 1 {
+		if bname(below) != "bamboo" || prop(below, "leaves") == "none" {
+			leaves = "small"
+		} else if bname(below) == "bamboo" && prop(below, "leaves") != "none" {
+			leaves = "large"
+			if bname(below2) == "bamboo" {
+				cx.setBlockAndUpdate(pb, with(below, "leaves", "small"))
+				cx.setBlockAndUpdate(pb2, with(below2, "leaves", "none"))
+			}
+		}
+	}
+	age := "0"
+	if prop(s, "age") == "1" || bname(below2) == "bamboo" {
+		age = "1"
+	}
+	stage := "0"
+	if (height >= 11 && rand.Float32() < 0.25) || height == 15 {
+		stage = "1"
+	}
+	n := with(with(with(s0("bamboo"), "age", age), "leaves", leaves), "stage", stage)
+	cx.setBlockAndUpdate(rel(pos, Up), n)
 }
