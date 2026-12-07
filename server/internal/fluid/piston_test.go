@@ -71,3 +71,18 @@ func TestStickyPistonPulls(t *testing.T) {
 		t.Fatalf("(2,1,0)=%s", n)
 	}
 }
+
+// ランダムティックでサトウキビの age が進み、15 を超えると 1 つ伸びる。
+func TestSugarCaneRandomTick(t *testing.T) {
+	w := newMapWorld()
+	e := New(w)
+	w.Set(0, 0, 0, bs(t, "sand", nil))
+	w.Set(1, 0, 0, bs(t, "water", map[string]string{"level": "0"}))
+	w.Set(0, 1, 0, bs(t, "sugar_cane", map[string]string{"age": "0"}))
+	e.RandomTickSpeed = 3000
+	e.RandomChunks = func() [][2]int { return [][2]int{{0, 0}} }
+	run(e, 200)
+	if n := blockstate.States[w.Get(0, 2, 0)].Block; n != "minecraft:sugar_cane" {
+		t.Fatalf("(0,2,0)=%s", n)
+	}
+}

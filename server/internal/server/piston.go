@@ -83,3 +83,26 @@ func (s *Server) sendMovingBE(m *placement.MovingPiston) {
 		}
 	}
 }
+
+// randomTickChunks はランダムティックを受けるチャンク:プレイヤーの近く(シミュレーション距離 10)で、読み込まれているもの。
+func (s *Server) randomTickChunks() [][2]int {
+	const dist = 10
+	seen := map[[2]int]bool{}
+	var out [][2]int
+	for _, p := range s.players {
+		if !p.joined {
+			continue
+		}
+		cx, cz := chunkOf(p.x), chunkOf(p.z)
+		for dx := -dist; dx <= dist; dx++ {
+			for dz := -dist; dz <= dist; dz++ {
+				k := [2]int{cx + dx, cz + dz}
+				if !seen[k] && s.level.Peek(k[0], k[1]) != nil {
+					seen[k] = true
+					out = append(out, k)
+				}
+			}
+		}
+	}
+	return out
+}

@@ -1,6 +1,7 @@
 package fluid
 
 import (
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/ticks"
@@ -52,6 +53,10 @@ type Engine struct {
 	OnBlockEvent func(x, y, z int, block string, typ, data int)
 	// OnMoving は、動くピストンのブロックエンティティができたときに呼ばれる(クライアントへ送るのに使う)。
 	OnMoving func(m *placement.MovingPiston)
+	// RandomTickSpeed は gamerule random_tick_speed。RandomChunks はランダムティックを受けるチャンク(プレイヤーの近くで読み込まれているもの)。
+	RandomTickSpeed int
+	RandomChunks    func() [][2]int
+	randValue       int32 // Level.randValue(getBlockRandomPos の LCG)
 	// MaxPerTick は 1 tick に処理する液体ティックの上限(バニラは 65536)。
 	MaxPerTick int
 
@@ -138,10 +143,35 @@ func (e *Engine) Tick() {
 	n := e.Ticks.Run(e.Now, e.MaxPerTick, ok, func(x, y, z int, t ftype) { e.tickFluid(x, y, z, t) })
 	e.Stats.Ticks += int64(n)
 	e.Stats.LastTicks = n
+	e.randomTicks()
 	e.runBlockEvents(ok)
 	e.Level.Handling = false
 	e.tickMoving()
 	e.Stats.LastChange = int(e.Stats.Changes - changes0)
+}
+
+// randomTicks は ServerChunkCache.tickChunks → ServerLevel.tickChunk のランダムティック:
+// チャンクの各セクションで randomTickSpeed 回、LCG で選んだ位置のブロックに randomTick。
+func (e *Engine) randomTicks() {
+	if e.RandomTickSpeed <= 0 || e.RandomChunks == nil {
+		return
+	}
+	for _, c := range e.RandomChunks() {
+		for sy := chunk.MinY; sy < chunk.MinY+chunk.Height; sy += 16 {
+			for i := 0; i < e.RandomTickSpeed; i++ {
+				// Level.getBlockRandomPos(x, y, z, 15)
+				e.randValue = e.randValue*3 + 1013904223
+				r := e.randValue >> 2
+				x, z, y := c[0]*16+int(r&15), c[1]*16+int((r>>8)&15), sy+int((r>>16)&15)
+				if !blockstate.States[e.W.Get(x, y, z)].RandomTick {
+					continue
+				}
+				o := e.ops()
+				o.RandomTick([3]int{x, y, z})
+				e.apply(o.Result())
+			}
+		}
+	}
 }
 
 // runBlockEvents は ServerLevel.runBlockEvents:積まれた順に処理する(処理中に積まれたものも同じ回で)。読み込まれていないチャンクのものは残す。

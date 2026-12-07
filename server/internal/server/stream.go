@@ -235,6 +235,7 @@ func (s *Server) step() {
 		}
 		s.sendChunks(p, ChunksPerTick)
 	}
+	s.fl.RandomTickSpeed = int(s.rules.Int("random_tick_speed"))
 	s.fl.Tick()
 	s.flushFluid()
 	s.tickWorld()

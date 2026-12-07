@@ -158,6 +158,7 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.loadBorder()
 	s.lootSeq = loot.NewSequences(cfg.Seed)
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
+	s.fl.RandomChunks = s.randomTickChunks
 	s.fl.OnBlockEvent = s.sendBlockEvent
 	s.fl.OnMoving = s.sendMovingPiston
 	s.fl.OnBroken = func(x, y, z int, old uint16) {
