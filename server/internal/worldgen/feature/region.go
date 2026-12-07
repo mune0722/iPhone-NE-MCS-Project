@@ -1,6 +1,8 @@
 package feature
 
 import (
+	"sync"
+
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/surface"
 )
@@ -50,6 +52,8 @@ type Chunk struct {
 	hm [numHeightmaps]*[256]int32
 	// nonAir は区画ごとの空気でないブロックの数(LevelChunkSection.hasOnlyAir)。
 	nonAir [Sections]int32
+	// Post は後処理に回す位置(ProtoChunk.markPosForPostProcessing。States の添字)。
+	Post []int32
 }
 
 var (
@@ -282,8 +286,22 @@ func (r *Region) CanWrite(x, z int32) bool {
 	return abs32(r.CX-x>>4) <= writeRadius && abs32(r.CZ-z>>4) <= writeRadius
 }
 
-// SetBlock は WorldGenRegion.setBlock(書き込める範囲だけ。高さ地図を更新する)。
+var (
+	postOnce  sync.Once
+	postAbove []bool // BlockBehaviour.Properties.postProcess(postProcessAbove): マグマ・ソウルサンド(上の水を後処理で泡の柱にする)
+)
+
+// SetBlock は WorldGenRegion.setBlock(フラグ 3 相当。書き込める範囲だけ。高さ地図を更新し、後処理の印を付ける)。
 func (r *Region) SetBlock(x, y, z int32, s uint16) bool {
+	return r.setBlock(x, y, z, s, true)
+}
+
+// SetBlockQuiet は WorldGenRegion.setBlock にフラグ 16 を付けた書き方(後処理の印を付けない。構造物のテンプレートが使う)。
+func (r *Region) SetBlockQuiet(x, y, z int32, s uint16) bool {
+	return r.setBlock(x, y, z, s, false)
+}
+
+func (r *Region) setBlock(x, y, z int32, s uint16, mark bool) bool {
 	if !r.CanWrite(x, z) {
 		return false
 	}
@@ -295,6 +313,20 @@ func (r *Region) SetBlock(x, y, z int32, s uint16) bool {
 		return true // 空気だけの区画に空気を置く(ProtoChunk.setBlockState の早期 return)
 	}
 	c.setBlockState(x&15, y, z&15, s)
+	if mark {
+		postOnce.Do(func() {
+			postAbove = make([]bool, len(blockstate.States))
+			for i := range blockstate.States {
+				b := blockstate.States[i].Block
+				postAbove[i] = b == "minecraft:magma_block" || b == "minecraft:soul_sand"
+			}
+		})
+		if postAbove[s] && y+1 <= MaxY {
+			// getPostProcessPos = 真上(その位置のチャンクに印を付ける)
+			t := r.chunkAt(x>>4, z>>4)
+			t.Post = append(t.Post, int32(idx(x&15, y+1, z&15)))
+		}
+	}
 	return true
 }
 

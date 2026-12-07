@@ -1,8 +1,10 @@
 package level
 
 import (
+	"sort"
 	"sync"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/density"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/feature"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/gen"
@@ -64,14 +66,18 @@ func (d *decorator) finish(g *gen.Generator, cx, cz int32) ([]uint16, map[[3]int
 	}
 	d.mu.Unlock()
 	made := make([][]uint16, len(need))
+	posts := make([][]int32, len(need))
 	for i, k := range need {
-		made[i] = append([]uint16(nil), g.Carve(k[0], k[1]).States...)
+		c := g.Carve(k[0], k[1])
+		made[i] = append([]uint16(nil), c.States...)
+		posts[i] = append([]int32(nil), c.PostProcess...)
 	}
 	// 2. 入れて、周り 3×3 を装飾する
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for i, k := range need {
 		d.w.Provide(k[0], k[1], made[i])
+		d.w.Chunk(k[0], k[1]).Post = append(posts[i], d.w.Chunk(k[0], k[1]).Post...)
 	}
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dz := int32(-1); dz <= 1; dz++ {
@@ -84,6 +90,7 @@ func (d *decorator) finish(g *gen.Generator, cx, cz int32) ([]uint16, map[[3]int
 	}
 	out := append([]uint16(nil), d.w.Chunk(cx, cz).States...)
 	bes := d.w.BlockEntities(cx, cz)
+	postProcessBubbles(out, d.w.Chunk(cx, cz).Post)
 	d.finished[[2]int32{cx, cz}] = true
 	d.evict(cx, cz)
 	return out, bes
@@ -134,4 +141,48 @@ func abs32(a int32) int32 {
 		return -a
 	}
 	return a
+}
+
+var (
+	stBubbleDown = mustParse("minecraft:bubble_column[drag=true]")
+	stBubbleUp   = mustParse("minecraft:bubble_column[drag=false]")
+	stMagma      = mustID("minecraft:magma_block")
+	stSoulSand   = mustID("minecraft:soul_sand")
+)
+
+// postProcessBubbles は ChunkAccess.postProcessGeneration のうち、予約された水の源に対する LiquidBlock.tick
+// (BubbleColumnBlock.updateColumn: 下がマグマ・ソウルサンドなら、その上の水の源を泡の柱にする)。
+// 水の流れの更新(FluidState.tick)はまだ。
+func postProcessBubbles(states []uint16, post []int32) {
+	post = append([]int32(nil), post...)
+	sort.SliceStable(post, func(a, b int) bool { return post[a]>>12 < post[b]>>12 }) // 区画の順(同じ区画では印を付けた順)
+	for _, i := range post {
+		if int(i) >= len(states) || i < 256 || states[i] != stWater {
+			continue
+		}
+		below := states[i-256]
+		var col uint16
+		switch below {
+		case stSoulSand:
+			col = stBubbleUp
+		case stMagma:
+			col = stBubbleDown
+		default:
+			continue
+		}
+		for j := int(i); j < len(states); j += 256 {
+			if j != int(i) && states[j] != stWater && states[j] != stBubbleDown && states[j] != stBubbleUp {
+				break
+			}
+			states[j] = col
+		}
+	}
+}
+
+func mustParse(s string) uint16 {
+	id, ok := blockstate.Parse(s)
+	if !ok {
+		panic(s)
+	}
+	return uint16(id)
 }

@@ -541,7 +541,7 @@ func placeTemplate(reg *feature.Region, t *Template, origin, pivot [3]int32, set
 			fluid = reg.State(in.X, in.Y, in.Z)
 		}
 		state := uint16(RotateState(in.State, set.rot))
-		if !reg.SetBlock(in.X, in.Y, in.Z, state) {
+		if !reg.SetBlockQuiet(in.X, in.Y, in.Z, state) {
 			continue
 		}
 		pos := [3]int32{in.X, in.Y, in.Z}
