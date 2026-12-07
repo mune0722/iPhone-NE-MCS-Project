@@ -501,6 +501,8 @@ type interpolated struct {
 	cxz, cy     int32
 	point       bool
 	invXz, invY float32
+	memo        map[[3]int32]float32 // BeginMemo で有効になる角の値の記憶(位置の純関数なので結果は変わらない)
+	memoOn      bool
 	cc          *cornerCache // BeginVolume で有効になる角の値のキャッシュ(結果は変えない)
 }
 
@@ -759,6 +761,18 @@ func (s *interpolated) volumeSample(x0, y0, z0, dx, dy, dz int32) float32 {
 func (s *interpolated) corner(x, y, z int32) float32 {
 	c := s.cc
 	if c == nil {
+		if s.memoOn {
+			k := [3]int32{x, y, z}
+			if v, ok := s.memo[k]; ok {
+				return v
+			}
+			v := s.in.Sample(x, y, z)
+			if len(s.memo) >= 1<<22 {
+				s.memo = map[[3]int32]float32{}
+			}
+			s.memo[k] = v
+			return v
+		}
 		return s.in.Sample(x, y, z)
 	}
 	dx, dy, dz := x-c.ox, y-c.oy, z-c.oz
@@ -812,3 +826,14 @@ func (c *Compiler) PositionalFactory(id string) rng.Positional {
 
 // Random はルートの位置乱数ファクトリ(RandomState.random)。
 func (c *Compiler) Random() rng.Positional { return c.random }
+
+// SetCornerMemo は interpolated の角の値を位置ごとに(上限つきで)覚えるかを切り替える。
+// 角の値は位置の純関数なので結果は変わらない。列の高さ(BaseHeight)を何度も引くとき、隣の列と角を共有して速くする。
+func (c *Compiler) SetCornerMemo(on bool) {
+	for _, ip := range c.interps {
+		ip.memoOn = on
+		if on && ip.memo == nil {
+			ip.memo = map[[3]int32]float32{}
+		}
+	}
+}

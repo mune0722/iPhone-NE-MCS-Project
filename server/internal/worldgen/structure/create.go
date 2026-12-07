@@ -1,7 +1,5 @@
 package structure
 
-import "github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
-
 // Supported は構造物の生成(findGenerationPoint)を実装済みか。
 func (s *Structure) Supported() bool { return s.Jigsaw != nil && s.Jigsaw.StartJigsaw == "" }
 
@@ -11,46 +9,11 @@ func (s *Structure) Supported() bool { return s.Jigsaw != nil && s.Jigsaw.StartJ
 func (s *State) CreateStarts(w World, cx, cz int32) map[string]*Start {
 	out := map[string]*Start{}
 	for _, set := range Sets() {
-		if !setSupported(set) || !s.IsStructureChunk(set, cx, cz) {
+		if !setSupported(set) {
 			continue
 		}
-		// 同じ組に有効な開始が既にあれば何もしない(新しいチャンクなので、この呼び出しの中で作ったものだけが対象)
-		have := false
-		for _, e := range set.Structs {
-			if out[e.Structure] != nil {
-				have = true
-			}
-		}
-		if have {
-			continue
-		}
-		if len(set.Structs) == 1 {
-			s.tryGenerate(w, set.Structs[0].Structure, cx, cz, out)
-			continue
-		}
-		// 重み付き抽選(WorldgenRandom.setLargeFeatureSeed(seed, cx, cz) の乱数、失敗したら除いて引き直す)
-		r := rng.NewLegacy(0)
-		setLargeFeatureSeed(r, s.Seed, cx, cz)
-		list := append([]Entry(nil), set.Structs...)
-		total := 0
-		for _, e := range list {
-			total += e.Weight
-		}
-		for len(list) > 0 {
-			v := int(r.NextIntN(int32(total)))
-			i := 0
-			for _, e := range list {
-				v -= e.Weight
-				if v < 0 {
-					break
-				}
-				i++
-			}
-			if s.tryGenerate(w, list[i].Structure, cx, cz, out) {
-				break
-			}
-			total -= list[i].Weight
-			list = append(list[:i], list[i+1:]...)
+		for name, st := range s.StartsForSet(w, set, cx, cz) {
+			out[name] = st
 		}
 	}
 	return out

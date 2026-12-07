@@ -60,6 +60,7 @@ type Generator struct {
 	final, barrier, floodedness, spread, lava, exclusion, surface density.Sampler
 	aquiferRandom                                                 rng.Positional
 
+	heights      map[[3]int32]int32 // BaseHeight の結果(列・種類ごと。純関数なので結果は変わらない)
 	seaLevel     int32
 	defaultFluid Block
 	minY, height int32
