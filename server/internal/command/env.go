@@ -57,6 +57,10 @@ func newSource(env Env, self Entity) *Source {
 	s := &Source{Env: env, Entity: self, Dim: "minecraft:overworld"}
 	if self == nil {
 		s.Perm = 4
+		// MinecraftServer.createCommandSourceStack: 位置はワールドのスポーン地点の角(Vec3.atLowerCornerOf)
+		if cp, ok := env.(interface{ ConsolePos() Vec3 }); ok {
+			s.Pos = cp.ConsolePos()
+		}
 		return s
 	}
 	s.Pos = self.Pos()

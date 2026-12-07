@@ -80,3 +80,16 @@ gamemode nosuch
 teammsg hi
 save-off
 save-on
+enchant @a sharpness
+enchant @a nosuch
+attribute @a minecraft:movement_speed get
+attribute @p minecraft:max_health base get
+locate structure minecraft:village_plains
+locate structure #minecraft:village
+locate structure minecraft:nosuch
+locate structure minecraft:pillager_outpost
+locate biome minecraft:plains
+execute positioned over world_surface run say hi
+execute if biome 0 64 0 minecraft:plains
+execute if biome 0 64 0 #minecraft:is_ocean
+execute unless biome 0 64 0 minecraft:plains

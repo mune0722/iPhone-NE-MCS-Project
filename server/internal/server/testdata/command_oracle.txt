@@ -80,3 +80,16 @@
 {"cmd": "teammsg hi", "out": "An entity is required to run this command here"}
 {"cmd": "save-off", "out": "Automatic saving is now disabled"}
 {"cmd": "save-on", "out": "Automatic saving is now enabled"}
+{"cmd": "enchant @a sharpness", "out": "No entity was found"}
+{"cmd": "enchant @a nosuch", "out": "Can't find element 'minecraft:nosuch' of type 'minecraft:enchantment'... @a nosuch<--[HERE]"}
+{"cmd": "attribute @a minecraft:movement_speed get", "out": "Only one entity is allowed, but the provided selector allows more than oneattribute @a minecraft:movement_speed get<--[HERE]"}
+{"cmd": "attribute @p minecraft:max_health base get", "out": "No entity was found"}
+{"cmd": "locate structure minecraft:village_plains", "out": "The nearest minecraft:village_plains is at [160, ~, 880] (882 blocks away)"}
+{"cmd": "locate structure #minecraft:village", "out": "The nearest #minecraft:village (minecraft:village_plains) is at [160, ~, 880] (882 blocks away)"}
+{"cmd": "locate structure minecraft:nosuch", "out": "There is no structure with type \"minecraft:nosuch\""}
+{"cmd": "locate structure minecraft:pillager_outpost", "out": "The nearest minecraft:pillager_outpost is at [272, ~, -960] (1004 blocks away)"}
+{"cmd": "locate biome minecraft:plains", "out": "The nearest minecraft:plains is at [-278, 80, 330] (430 blocks away)"}
+{"cmd": "execute positioned over world_surface run say hi", "out": "That position is not loaded"}
+{"cmd": "execute if biome 0 64 0 minecraft:plains", "out": "That position is not loaded"}
+{"cmd": "execute if biome 0 64 0 #minecraft:is_ocean", "out": "That position is not loaded"}
+{"cmd": "execute unless biome 0 64 0 minecraft:plains", "out": "That position is not loaded"}

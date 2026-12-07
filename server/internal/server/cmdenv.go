@@ -603,3 +603,9 @@ func (c cmdPlayer) Enchant(id string, level int) {
 	c.p.inv[slot] = st
 	c.p.sendInventory()
 }
+
+// ConsolePos はコンソール(と RCON)の実行位置:ワールドのスポーン地点のブロックの角。
+func (e cmdEnv) ConsolePos() command.Vec3 {
+	x, y, z := e.s.spawnPoint()
+	return command.Vec3{X: math.Floor(x), Y: math.Floor(y), Z: math.Floor(z)}
+}
