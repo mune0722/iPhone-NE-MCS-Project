@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 )
@@ -18,6 +19,12 @@ func TestCommandOracle(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
+	// 記録したバニラは JST(Asia/Tokyo)の JVM。/version の build_time がタイムゾーンで変わるので合わせる。
+	if loc, err := time.LoadLocation("Asia/Tokyo"); err == nil {
+		old := time.Local
+		time.Local = loc
+		defer func() { time.Local = old }()
+	}
 	s := New(Config{Port: 0, Seed: 12345, WorldDir: t.TempDir()}, nil, 32)
 	var out []string
 	s.Logs.Echo = func(e LogEntry) {

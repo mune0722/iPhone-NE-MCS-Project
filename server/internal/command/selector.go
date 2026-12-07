@@ -92,6 +92,7 @@ func parseSelector(r *Reader, single, playersOnly bool, src *Source) (*Selector,
 		return nil, r.Err("argument.entity.toomany")
 	}
 	if sel.includesEntities && playersOnly && !sel.selfSelector {
+		r.Pos = 0
 		return nil, r.Err("argument.player.entities")
 	}
 	return sel, nil

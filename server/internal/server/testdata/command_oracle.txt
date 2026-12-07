@@ -151,3 +151,68 @@
 {"cmd": "bossbar remove test:nosuch", "out": "No bossbar exists with the ID 'test:nosuch'"}
 {"cmd": "bossbar remove test:b1", "out": "Removed custom bossbar [World]"}
 {"cmd": "bossbar list", "out": "There are no custom bossbars active"}
+{"cmd": "tick step", "out": "Unable to step the game - the game must be frozen first"}
+{"cmd": "tick step stop", "out": "No tick step in progress"}
+{"cmd": "tick sprint stop", "out": "No tick sprint in progress"}
+{"cmd": "tick rate 20", "out": "Set the target tick rate to 20.0 per second"}
+{"cmd": "tick rate 10000", "out": "Set the target tick rate to 10000.0 per second"}
+{"cmd": "tick rate 0.5", "out": "Float must not be less than 1.0: found 0.5tick rate 0.5<--[HERE]"}
+{"cmd": "tick freeze", "out": "The game is frozen"}
+{"cmd": "tick step", "out": "Stepping 1 tick(s)"}
+{"cmd": "tick step 3", "out": "Stepping 3 tick(s)"}
+{"cmd": "tick step stop", "out": "Interrupted the current tick step"}
+{"cmd": "tick unfreeze", "out": "The game is running normally"}
+{"cmd": "tick freeze", "out": "The game is frozen"}
+{"cmd": "tick sprint 5", "out": "The game is sprinting"}
+{"cmd": "tick unfreeze", "out": "The game is running normally"}
+{"cmd": "tick rate 20", "out": "Set the target tick rate to 20.0 per second"}
+{"cmd": "version", "out": "Server version info:id = 26.3name = 26.3data = 5023series = mainprotocol = 777 (0x309)build_time = Tue Sep 15 20:20:48 JST 2026pack_resource = 97.1pack_data = 121.0stable = yes"}
+{"cmd": "setidletimeout 5", "out": "The player idle timeout is now 5 minute(s)"}
+{"cmd": "setidletimeout 0", "out": "The player idle timeout is now disabled"}
+{"cmd": "setidletimeout -1", "out": "Integer must not be less than 0: found -1...letimeout -1<--[HERE]"}
+{"cmd": "setidletimeout x", "out": "Expected integer...letimeout x<--[HERE]"}
+{"cmd": "return 5", "out": ""}
+{"cmd": "return 0", "out": ""}
+{"cmd": "return fail", "out": ""}
+{"cmd": "return", "out": "Unknown or incomplete command. See below for errorreturn<--[HERE]"}
+{"cmd": "return x", "out": "Expected integerreturn x<--[HERE]"}
+{"cmd": "scoreboard objectives add ret dummy", "out": "Created new objective [ret]"}
+{"cmd": "execute store result score ra ret run return 7", "out": ""}
+{"cmd": "scoreboard players get ra ret", "out": "ra has 7 [ret]"}
+{"cmd": "execute store success score rb ret run return 0", "out": ""}
+{"cmd": "scoreboard players get rb ret", "out": "rb has 1 [ret]"}
+{"cmd": "execute store success score rc ret run return fail", "out": ""}
+{"cmd": "scoreboard players get rc ret", "out": "rc has 0 [ret]"}
+{"cmd": "execute as @e run return 1", "out": ""}
+{"cmd": "scoreboard objectives remove ret", "out": "Removed objective [ret]"}
+{"cmd": "rotate @e[type=minecraft:marker] 0 0", "out": "Only one entity is allowed, but the provided selector allows more than onerotate @e[type=minecraft:marker] 0 0<--[HERE]"}
+{"cmd": "rotate @p 90 45", "out": "No entity was found"}
+{"cmd": "rotate @p ~10 ~-5", "out": "No entity was found"}
+{"cmd": "rotate @p facing 0 64 0", "out": "No entity was found"}
+{"cmd": "rotate @p facing entity @s", "out": "No entity was found"}
+{"cmd": "rotate @p facing entity @s eyes", "out": "No entity was found"}
+{"cmd": "rotate @p 0", "out": "Incomplete (expected 2 coordinates)rotate @p 0<--[HERE]"}
+{"cmd": "rotate @p 1000 100", "out": "No entity was found"}
+{"cmd": "stopwatch query sw:a", "out": "Stopwatch 'sw:a' does not exist"}
+{"cmd": "stopwatch restart sw:a", "out": "Stopwatch 'sw:a' does not exist"}
+{"cmd": "stopwatch remove sw:a", "out": "Stopwatch 'sw:a' does not exist"}
+{"cmd": "stopwatch create sw:a", "out": "Created stopwatch 'sw:a'"}
+{"cmd": "stopwatch create sw:a", "out": "Stopwatch 'sw:a' already exists"}
+{"cmd": "stopwatch create sw_b", "out": "Created stopwatch 'minecraft:sw_b'"}
+{"cmd": "stopwatch restart sw:a", "out": "Restarted stopwatch 'sw:a'"}
+{"cmd": "stopwatch query sw_b 0", "out": "Stopwatch 'minecraft:sw_b' has run for 0.0s"}
+{"cmd": "stopwatch remove sw:a", "out": "Removed stopwatch 'sw:a'"}
+{"cmd": "stopwatch remove sw_b", "out": "Removed stopwatch 'minecraft:sw_b'"}
+{"cmd": "stopwatch create Bad:ID", "out": "Expected whitespace to end one argument, but found trailing data...ch create Bad:ID<--[HERE]"}
+{"cmd": "transfer example.com", "out": "A player is required to run this command here"}
+{"cmd": "transfer example.com 25566", "out": "A player is required to run this command here"}
+{"cmd": "transfer example.com 25566 @a", "out": "No player was found"}
+{"cmd": "transfer example.com 25566 @e[type=minecraft:marker]", "out": "Only players may be affected by this command, but the provided selector includes entitiestransfer example.com 25566 @e[type=minecraft:marker]<--[HERE]"}
+{"cmd": "transfer example.com 0", "out": "Integer must not be less than 1: found 0...ample.com 0<--[HERE]"}
+{"cmd": "transfer example.com 65536 @a", "out": "Integer must not be more than 65535: found 65536...ample.com 65536 @a<--[HERE]"}
+{"cmd": "schedule function test:f 1t", "out": "Unknown function test:f"}
+{"cmd": "schedule function test:f 10 replace", "out": "Unknown function test:f"}
+{"cmd": "schedule function test:f 0t", "out": "Unknown function test:f"}
+{"cmd": "schedule clear test:f", "out": "No schedules with ID test:f"}
+{"cmd": "schedule clear f", "out": "No schedules with ID minecraft:f"}
+{"cmd": "function test:f with storage test:s", "out": "Unknown function test:f"}

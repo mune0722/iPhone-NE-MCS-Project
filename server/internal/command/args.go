@@ -254,9 +254,6 @@ func readResourceLocation(r *Reader) (string, *SyntaxError) {
 			valid = false
 		}
 	}
-	if s == "" {
-		valid = false
-	}
 	if !valid {
 		r.Pos = start
 		return "", r.Err("argument.id.invalid")
