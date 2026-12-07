@@ -673,11 +673,14 @@ func parseSlotArg(r *Reader, multiple bool) (any, *SyntaxError) {
 	if s == "" {
 		return nil, r.Err("slot.unknown", s)
 	}
-	if !validSlot(s, multiple) {
-		r.Pos = start
-		return nil, r.Err("slot.unknown", s)
+	if sl, ok := slotRanges[s]; ok && (multiple || len(sl) == 1) {
+		if !multiple {
+			return sl[0], nil
+		}
+		return s, nil
 	}
-	return s, nil
+	r.Pos = start
+	return nil, r.Err("slot.unknown", s)
 }
 
 func validSlot(s string, multiple bool) bool {

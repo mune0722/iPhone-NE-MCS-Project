@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/loot"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
@@ -205,7 +206,13 @@ func parseArgument(n *Node, r *Reader, src *Source) (any, *SyntaxError) {
 		return parseResourceSelector(r, n.Registry)
 	case ArgMirror, ArgRotationT, ArgHeightmap, ArgSwing:
 		return parseEnumArg(r, n.Parser)
-	case ArgLootTable, ArgLootPredicate, ArgLootModifier, ArgDialog, ArgFeature:
+	case ArgLootTable:
+		v, err := parseResourceOrInline(r)
+		if id, ok := v.(string); ok && err == nil && !loot.HasAnyTable(id) {
+			return nil, r.Err("argument.resource_or_id.no_such_element", id, "minecraft:loot_table")
+		}
+		return v, err
+	case ArgLootPredicate, ArgLootModifier, ArgDialog, ArgFeature:
 		return parseResourceOrInline(r)
 	case ArgCtxFloat, ArgCtxInt:
 		return parseNbtTagArg(r)

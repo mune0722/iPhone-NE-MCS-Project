@@ -22,3 +22,36 @@ item replace block ~ ~ ~ container.0 with stone[custom_name='"hi"']
 item replace block ~ ~ ~ container.0 with stone[foo=1]
 data get block ~ ~ ~ Items[0]
 setblock ~ ~ ~ air
+setblock ~ ~ ~ chest
+setblock ~ ~1 ~ stone
+setblock ~ ~2 ~ diamond_ore
+loot insert ~ ~ ~ mine ~ ~1 ~
+loot insert ~ ~ ~ mine ~ ~2 ~
+loot insert ~ ~ ~ mine ~ ~2 ~ minecraft:diamond_pickaxe
+loot insert ~ ~ ~ mine ~ ~2 ~ mainhand
+loot insert ~ ~ ~ mine ~ ~5 ~
+loot insert ~ ~ ~ loot minecraft:chests/nope
+loot insert ~ ~ ~ loot minecraft:blocks/stone
+loot replace block ~ ~ ~ container.5 3 mine ~ ~1 ~
+loot replace block ~ ~ ~ container.50 mine ~ ~1 ~
+loot replace block ~ ~1 ~ container.0 mine ~ ~1 ~
+loot replace block ~ ~ ~ foo mine ~ ~1 ~
+loot replace entity @s container.0 mine ~ ~1 ~
+loot replace entity @e[type=pig] container.0 mine ~ ~1 ~
+loot give @a mine ~ ~1 ~
+loot give @s mine ~ ~1 ~
+loot spawn ~ ~3 ~ mine ~ ~1 ~
+kill @e[type=item]
+summon pig ~ ~ ~
+loot spawn ~ ~ ~ kill @e[type=pig,limit=1]
+loot spawn ~ ~ ~ kill @e[type=item,limit=1]
+loot spawn ~ ~ ~ kill @s
+loot spawn ~ ~ ~ kill @e[type=pig]
+kill @e[type=pig]
+kill @e[type=item]
+loot insert ~ ~ ~ fish minecraft:gameplay/fishing ~ ~ ~
+loot spawn ~ ~ ~ mine ~ ~100 ~
+data get block ~ ~ ~ Items
+setblock ~ ~ ~ air
+setblock ~ ~1 ~ air
+setblock ~ ~2 ~ air

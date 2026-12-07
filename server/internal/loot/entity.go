@@ -62,7 +62,7 @@ func refName(v any) string { s, _ := v.(string); return s }
 
 // runRef は loot_table エントリ(別のテーブルを同じ乱数で評価し、エントリの修飾子をかける)。
 func (e *eval) runRef(name string, fns []map[string]any, sink func(Stack)) {
-	t, ok := entityTables[name]
+	t, ok := AnyTable(name)
 	if !ok {
 		e.fail("知らないテーブルの参照: %s", name)
 		return
