@@ -40,3 +40,14 @@ rotate @p facing entity @s
 rotate @p facing entity @s eyes
 rotate @p 0
 rotate @p 1000 100
+stopwatch query sw:a
+stopwatch restart sw:a
+stopwatch remove sw:a
+stopwatch create sw:a
+stopwatch create sw:a
+stopwatch create sw_b
+stopwatch restart sw:a
+stopwatch query sw_b 0
+stopwatch remove sw:a
+stopwatch remove sw_b
+stopwatch create Bad:ID
