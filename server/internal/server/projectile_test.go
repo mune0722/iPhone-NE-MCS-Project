@@ -174,3 +174,45 @@ func TestCrossbowLoadAndShoot(t *testing.T) {
 		t.Fatal("撃ったのに装填が残る")
 	}
 }
+
+func TestTridentThrowAndPickup(t *testing.T) {
+	s, p := projTestServer()
+	p.yaw = -90
+	p.inv[36] = stack{id: item.ID("minecraft:trident"), n: 1, ench: "minecraft:loyalty=1"}
+	s.useItem(p, 0)
+	if p.sv.useSlot != 36 {
+		t.Fatal("三叉槍を構えられない")
+	}
+	for i := 0; i < 12; i++ {
+		s.tickUsing(p)
+	}
+	s.releaseUse(p)
+	if len(s.arrows) != 1 || !p.inv[36].empty() {
+		t.Fatal("投げられていない")
+	}
+	var a *entity.Arrow
+	for _, v := range s.arrows {
+		a = v
+	}
+	if a.Kind != entity.KindTrident || a.Loyalty != 1 || !a.Foil {
+		t.Fatalf("%+v", a)
+	}
+	for i := 0; i < 100 && !a.InGround; i++ {
+		s.tickArrows()
+	}
+	if !a.InGround {
+		t.Fatal("刺さらない")
+	}
+	// 忠誠: 4 tick 以上刺さっていると戻ってくる
+	p.x, p.z = 0.5, 0.5
+	for i := 0; i < 200 && len(s.arrows) > 0; i++ {
+		s.tickArrows()
+		s.tickArrowPickup()
+	}
+	if len(s.arrows) != 0 {
+		t.Fatal("戻ってこない")
+	}
+	if p.inv[36].id != item.ID("minecraft:trident") || p.inv[36].dmg != 1 || p.inv[36].ench != "minecraft:loyalty=1" {
+		t.Fatalf("戻ってきた三叉槍 %+v", p.inv[36])
+	}
+}
