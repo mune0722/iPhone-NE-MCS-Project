@@ -164,6 +164,19 @@ func (cx *ctx) randomTick(pos [3]int, s uint16) {
 				}
 			}
 		}
+	case name == "pitcher_crop":
+		cx.pitcherRandomTick(pos, s)
+	case name == "turtle_egg":
+		cx.turtleEggRandomTick(pos, s)
+	case name == "open_eyeblossom" || name == "closed_eyeblossom":
+		cx.eyeblossomChange(pos, s, false)
+	case name == "dried_ghast":
+		// DriedGhastBlock.randomTick:水を含むか水分があれば、5000 tick 後の tick を(なければ)予約する
+		if prop(s, "waterlogged") == "true" || atoi(prop(s, "hydration")) > 0 {
+			if !cx.hasScheduledTick(pos, name) {
+				cx.blockTicks = append(cx.blockTicks, Tick{X: pos[0], Y: pos[1], Z: pos[2], Delay: 5000, Block: name})
+			}
+		}
 	case isA(name, "CactusBlock"):
 		cx.cactusRandomTick(pos, s)
 	case isA(name, "BambooStalkBlock"):
@@ -785,6 +798,21 @@ func (cx *ctx) vineRandomTick(pos [3]int, s uint16) {
 			}
 		}
 	}
+}
+
+// playSound は Level.playSound(null, pos, event, BLOCKS, volume, pitch)。
+func (cx *ctx) playSound(name string, pos [3]int, volume, pitch float32) {
+	cx.sounds = append(cx.sounds, Sound{name, pos, volume, pitch})
+}
+
+// ClockWorld は時計(overworld の clock の ticks)を教える World(タイムラインの環境属性に使う)。
+type ClockWorld interface{ ClockTicks() int64 }
+
+func (cx *ctx) clockTicks() int64 {
+	if c, ok := cx.w.base.(ClockWorld); ok {
+		return c.ClockTicks()
+	}
+	return 0
 }
 
 // levelEvent は Level.levelEvent(type, pos, data)。

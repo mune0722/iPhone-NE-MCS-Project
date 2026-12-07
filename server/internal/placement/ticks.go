@@ -58,6 +58,10 @@ func (cx *ctx) blockTick(pos [3]int, s uint16) {
 		cx.dispenses = append(cx.dispenses, pos)
 	case name == "fire":
 		cx.fireTick(pos, s)
+	case name == "open_eyeblossom" || name == "closed_eyeblossom":
+		cx.eyeblossomChange(pos, s, true)
+	case name == "dried_ghast":
+		cx.driedGhastTick(pos, s)
 	case isA(name, "RedstoneTorchBlock"):
 		cx.torchTick(pos, s)
 	case isA(name, "RepeaterBlock"):

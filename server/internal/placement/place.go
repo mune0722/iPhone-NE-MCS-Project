@@ -26,6 +26,7 @@ type ctx struct {
 	newMoving      []*MovingPiston
 	primed         [][3]int
 	levelEvents    []LevelEvent
+	sounds         []Sound
 	dispenses      [][3]int
 	treeGrows      []TreeGrow
 	events         []BlockEvent // Level.blockEvent で積んだブロックイベント
@@ -113,6 +114,8 @@ type Result struct {
 	PrimedTnt [][3]int
 	// LevelEvents は Level.levelEvent(type, pos, data) で送る効果(積んだ順)。
 	LevelEvents []LevelEvent
+	// Sounds は Level.playSound(null, pos, event, BLOCKS, volume, pitch)(ブロックの中心から鳴らす。積んだ順)。
+	Sounds []Sound
 	// Dispenses は DispenserBlock.tick で呼ばれた dispenseFrom(中身の処理は呼び出し側。ドロッパーも同じ)。
 	Dispenses [][3]int
 	// TreeGrows は SaplingBlock.advanceTree(stage 1 の苗木が木になろうとした位置と、そのときの状態)。生成は呼び出し側。
@@ -123,6 +126,13 @@ type Result struct {
 type TreeGrow struct {
 	Pos   [3]int
 	State uint16
+}
+
+// Sound は Level.playSound の引数(SoundSource は BLOCKS)。
+type Sound struct {
+	Name          string
+	Pos           [3]int
+	Volume, Pitch float32
 }
 
 // LevelEvent は Level.levelEvent の引数。
@@ -198,7 +208,7 @@ func (cx *ctx) result() Result {
 	for _, k := range cx.w.log {
 		out = append(out, Change{k[0], k[1], k[2], cx.w.m[k]})
 	}
-	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks, Broken: cx.broken, Falling: cx.falling, LiquidTicks: cx.liquidTicks, Comparators: cx.cmpResult(), BlockEvents: cx.events, NewMoving: cx.newMoving, PrimedTnt: cx.primed, LevelEvents: cx.levelEvents, Dispenses: cx.dispenses, TreeGrows: cx.treeGrows}
+	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks, Broken: cx.broken, Falling: cx.falling, LiquidTicks: cx.liquidTicks, Comparators: cx.cmpResult(), BlockEvents: cx.events, NewMoving: cx.newMoving, PrimedTnt: cx.primed, LevelEvents: cx.levelEvents, Sounds: cx.sounds, Dispenses: cx.dispenses, TreeGrows: cx.treeGrows}
 }
 
 // Settle は、pos のブロックが(プレイヤーの破壊・コマンド・流体などで)変わったあとの、まわりの形の更新。

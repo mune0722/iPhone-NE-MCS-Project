@@ -200,6 +200,15 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.fl.OnGrowTree = s.growTree
 	s.fl.OnPrimeTnt = s.primeTnt
 	s.fl.TntExplodes = func() bool { return s.rules.Bool("tnt_explodes") }
+	s.fl.OnSound = func(name string, x, y, z int, volume, pitch float32) {
+		s.playSound(name, 4, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, volume, pitch)
+	}
+	s.fl.ClockTicks = func() int64 {
+		if c := s.world.clocks["minecraft:overworld"]; c != nil {
+			return c.ticks
+		}
+		return 0
+	}
 	s.fl.OnLevelEvent = func(typ int32, x, y, z int, data int32) { mobWorld{s}.LevelEvent(typ, x, y, z, data) }
 	s.fl.OnMoving = s.sendMovingPiston
 	s.fl.OnBroken = func(x, y, z int, old uint16) {

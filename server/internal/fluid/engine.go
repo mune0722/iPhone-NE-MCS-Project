@@ -66,6 +66,9 @@ type Engine struct {
 	OnPrimeTnt func(x, y, z int)
 	// OnLevelEvent は Level.levelEvent(type, pos, data)(クライアントへ送る音や粒子)。
 	OnLevelEvent func(typ int32, x, y, z int, data int32)
+	// OnSound は Level.playSound(null, pos, event, BLOCKS, volume, pitch)。ClockTicks は overworld の時計の ticks。
+	OnSound    func(name string, x, y, z int, volume, pitch float32)
+	ClockTicks func() int64
 	// OnDispense は DispenserBlock.dispenseFrom(ディスペンサー・ドロッパー)。
 	OnDispense func(x, y, z int)
 	// OnGrowTree は SaplingBlock.advanceTree の TreeGrower.growTree(木を置く。失敗したら苗木のまま)。
@@ -340,6 +343,14 @@ func (v view) CanSpreadFireAround(x, y, z int) bool {
 // RainingAt は Level.isRainingAt。
 func (v view) RainingAt(x, y, z int) bool { return v.e.RainingAt != nil && v.e.RainingAt(x, y, z) }
 
+// ClockTicks は overworld の時計の ticks。
+func (v view) ClockTicks() int64 {
+	if v.e.ClockTicks == nil {
+		return 0
+	}
+	return v.e.ClockTicks()
+}
+
 // SkyDarken は Level.getSkyDarken。
 func (v view) SkyDarken() int {
 	if v.e.SkyDarken == nil {
@@ -480,6 +491,11 @@ func (e *Engine) apply(r placement.Result) bool {
 	for _, le := range r.LevelEvents {
 		if e.OnLevelEvent != nil {
 			e.OnLevelEvent(le.Type, le.Pos[0], le.Pos[1], le.Pos[2], le.Data)
+		}
+	}
+	for _, so := range r.Sounds {
+		if e.OnSound != nil {
+			e.OnSound(so.Name, so.Pos[0], so.Pos[1], so.Pos[2], so.Volume, so.Pitch)
 		}
 	}
 	for _, p := range r.Falling {
