@@ -2,6 +2,7 @@ package server
 
 import (
 	"math"
+	"os"
 	"sort"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
@@ -257,20 +258,48 @@ func (c cmdWorld) ForcedChunks(dim string) []int64 {
 	return out
 }
 
-// 保存先は data/minecraft/ne_forced_chunks.dat(バニラの chunks.dat とは別の独自の形)。
+// 保存先はバニラと同じ data/minecraft/chunk_tickets.dat(TicketStorage.CODEC: tickets = [{chunk_pos:[I;x,z], type, level, ticks_left}])。
+// FORCED は TicketType(timeout 0, flags 15)で level は ChunkLevel.byStatus(ENTITY_TICKING) = 31(ChunkMap.FORCED_TICKET_LEVEL)。
+// ticks_left は既定値 0 なので書かない(optionalFieldOf の既定値省略)。
+const forcedTicketLevel = 31
+
 func (s *Server) loadForced() {
 	if s.cfg.WorldDir == "" {
 		return
 	}
-	d := readDat(dataPath(s.cfg.WorldDir, "ne_forced_chunks"))
-	for dim, v := range d {
-		if l, ok := v.([]int64); ok {
-			m := map[int64]bool{}
-			for _, k := range l {
-				m[k] = true
+	d := readDat(dataPath(s.cfg.WorldDir, "chunk_tickets"))
+	list, _ := d["tickets"].([]any)
+	for _, v := range list {
+		t, _ := v.(map[string]any)
+		pos, _ := t["chunk_pos"].([]int32)
+		if typ, _ := t["type"].(string); typ == "minecraft:forced" && len(pos) == 2 {
+			m := s.forced["minecraft:overworld"]
+			if m == nil {
+				m = map[int64]bool{}
+				s.forced["minecraft:overworld"] = m
 			}
-			s.forced[dim] = m
+			m[packChunk(int(pos[0]), int(pos[1]))] = true
+			continue
 		}
+		s.otherTickets = append(s.otherTickets, v) // 他の種類のチケットはそのまま保存し直す
+	}
+	// 旧形式(独自の ne_forced_chunks.dat)からの移行
+	old := dataPath(s.cfg.WorldDir, "ne_forced_chunks")
+	if od := readDat(old); od != nil {
+		for dim, v := range od {
+			if l, ok := v.([]int64); ok {
+				m := s.forced[dim]
+				if m == nil {
+					m = map[int64]bool{}
+					s.forced[dim] = m
+				}
+				for _, k := range l {
+					m[k] = true
+				}
+			}
+		}
+		s.saveForced()
+		os.Remove(old)
 	}
 }
 
@@ -278,15 +307,36 @@ func (s *Server) saveForced() {
 	if s.cfg.WorldDir == "" {
 		return
 	}
-	d := map[string]any{}
-	for dim, m := range s.forced {
-		l := make([]int64, 0, len(m))
-		for k := range m {
-			l = append(l, k)
-		}
-		d[dim] = l
+	keys := make([]int64, 0, len(s.forced["minecraft:overworld"]))
+	for k := range s.forced["minecraft:overworld"] {
+		keys = append(keys, k)
 	}
-	if err := writeDat(dataPath(s.cfg.WorldDir, "ne_forced_chunks"), d); err != nil {
+	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
+	list := make([]any, 0, len(keys)+len(s.otherTickets))
+	for _, k := range keys {
+		list = append(list, map[string]any{
+			"chunk_pos": []int32{int32(k), int32(k >> 32)},
+			"type":      "minecraft:forced",
+			"level":     int32(forcedTicketLevel),
+		})
+	}
+	list = append(list, s.otherTickets...)
+	if len(list) == 0 && !fileExists(dataPath(s.cfg.WorldDir, "chunk_tickets")) {
+		return
+	}
+	if err := writeDat(dataPath(s.cfg.WorldDir, "chunk_tickets"), map[string]any{"tickets": list}); err != nil {
 		s.Logs.Err("強制読み込みチャンクの保存に失敗: %v", err)
+	}
+}
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+// ensureForcedLoaded は強制読み込みチャンクを常にメモリに置く(FORCED チケット = ENTITY_TICKING)。
+func (s *Server) ensureForcedLoaded() {
+	for k := range s.forced["minecraft:overworld"] {
+		cx, cz := int(int32(k)), int(int32(k>>32))
+		if s.level.Peek(cx, cz) == nil {
+			s.level.Request(cx, cz)
+		}
 	}
 }

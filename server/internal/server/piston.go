@@ -89,6 +89,14 @@ func (s *Server) randomTickChunks() [][2]int {
 	const dist = 10
 	seen := map[[2]int]bool{}
 	var out [][2]int
+	// FORCED チケットはシミュレーション付き(flags 15)で、プレイヤーがいなくてもランダムティックを受ける。
+	for k := range s.forced["minecraft:overworld"] {
+		c := [2]int{int(int32(k)), int(int32(k >> 32))}
+		if !seen[c] && s.level.Peek(c[0], c[1]) != nil {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
 	for _, p := range s.players {
 		if !p.joined {
 			continue

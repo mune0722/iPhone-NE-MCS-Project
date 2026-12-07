@@ -1,0 +1,8 @@
+forceload add ~ ~
+forceload query ~ ~
+forceload add ~ ~ ~32 ~32
+forceload query
+forceload remove ~32 ~32
+forceload remove ~ ~
+forceload remove all
+forceload query

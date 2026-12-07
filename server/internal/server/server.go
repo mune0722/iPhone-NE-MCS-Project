@@ -105,6 +105,7 @@ type Server struct {
 	lastLight     level.LightStats
 	ops           []opEntry
 	forced        map[string]map[int64]bool // 強制読み込みチャンク(次元 → ChunkPos.pack)
+	otherTickets  []any                     // chunk_tickets.dat の FORCED 以外のチケット(そのまま書き戻す)
 	border        *border                   // ワールドボーダー
 	rules         *gamerule.Rules           // ゲームルール
 	sb            *command.Scoreboard       // スコアボード

@@ -244,6 +244,7 @@ func (s *Server) step(run bool) {
 		}
 		s.sendChunks(p, ChunksPerTick)
 	}
+	s.ensureForcedLoaded()
 	if run {
 		s.fl.RandomTickSpeed = int(s.rules.Int("random_tick_speed"))
 		s.fl.Tick()
