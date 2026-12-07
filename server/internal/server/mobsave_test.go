@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
 )
 
 // 保存したモブは、再起動(別の Server)で同じチャンクを読み込むと同じ状態で戻る。
@@ -74,4 +75,23 @@ func TestChunkGenSpawnDeterministic(t *testing.T) {
 func sheepOK(m *mob.Mob) bool {
 	c, sh := mob.SheepState(m)
 	return c == "red" && sh
+}
+
+// 羊の色は群系ごとの重み(温帯は 82% が白系)で決まる。
+func TestSheepColorByBiome(t *testing.T) {
+	r := rng.NewLegacy(99)
+	cnt := map[string]int{}
+	for i := 0; i < 4000; i++ {
+		cnt[sheepColorFor("minecraft:plains", r)]++
+	}
+	if cnt["white"] < 3000 || cnt["white"] > 3500 || cnt["black"] == 0 {
+		t.Fatal(cnt)
+	}
+	cnt = map[string]int{}
+	for i := 0; i < 4000; i++ {
+		cnt[sheepColorFor("minecraft:desert", r)]++
+	}
+	if cnt["brown"] < 3000 {
+		t.Fatal("暖かい群系は茶が多い", cnt)
+	}
 }

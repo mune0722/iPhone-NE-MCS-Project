@@ -140,7 +140,7 @@ func (s *Server) summonMob(kind string, x, y, z float64) *mob.Mob {
 func (s *Server) addMob(t *mob.Type, x, y, z float64, yaw, pitch float32, finalize bool) *mob.Mob {
 	m := s.newMob(t, x, y, z, yaw, pitch)
 	if finalize {
-		m.FinalizeSpawn(rng.NewLegacy(mrand.Int64()))
+		s.finalizeMob(m, rng.NewLegacy(mrand.Int64()), nil)
 	}
 	s.registerMob(m)
 	return m

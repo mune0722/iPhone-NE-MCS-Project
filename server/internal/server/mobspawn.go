@@ -7,6 +7,7 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/rng"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/worldgen/structure"
 )
 
 var biomeByID map[uint16]string
@@ -62,9 +63,86 @@ func (s *Server) spawnForGeneration(cx, cz int) {
 		},
 		Create: func(t *mob.Type, x, y, z float64, yaw float32) *mob.Mob { return s.newMob(t, x, y, z, yaw, 0) },
 		Add: func(m *mob.Mob, grp *mob.AgeableGroup) {
-			m.FinalizeSpawnGroup(lr, grp)
+			s.finalizeMob(m, lr, grp)
 			s.registerMob(m)
 		},
 	}
 	g.SpawnForChunkGeneration(r, cx, cz, bs)
+}
+
+// biomeAt は座標のバイオーム名(読み込まれていなければ plains)。
+func (s *Server) biomeAt(x, y, z int) string {
+	c := s.level.Peek(x>>4, z>>4)
+	if c == nil || y < chunk.MinY || y >= chunk.MinY+chunk.Height {
+		return "minecraft:plains"
+	}
+	b := c.Biomes[(y-chunk.MinY)>>4]
+	if b == nil {
+		return "minecraft:plains"
+	}
+	return biomeNameOf(b[((y&15)>>2)<<4|((z&15)>>2)<<2|((x&15)>>2)])
+}
+
+// finalizeMob は Mob.finalizeSpawn(種類ごとの分を含む)。
+func (s *Server) finalizeMob(m *mob.Mob, lr *rng.Legacy, grp *mob.AgeableGroup) {
+	m.FinalizeSpawnGroup(lr, grp)
+	if sd, ok := m.Kind.(*mob.SheepData); ok {
+		sd.Color = sheepColorFor(s.biomeAt(floorI(m.X), floorI(m.Y), floorI(m.Z)), lr)
+	}
+}
+
+type wEntry struct {
+	color string
+	w     int
+}
+
+// weightedColor は WeightedList.getRandomOrThrow(nextInt(合計) から累積で選ぶ)。
+func weightedColor(l []wEntry, r *rng.Legacy) string {
+	t := 0
+	for _, e := range l {
+		t += e.w
+	}
+	i := int(r.NextIntN(int32(t)))
+	for _, e := range l {
+		i -= e.w
+		if i < 0 {
+			return e.color
+		}
+	}
+	return l[len(l)-1].color
+}
+
+// commonColors は SheepColorSpawnRules.commonColors(c が 499、pink が 1)。
+func commonColors(c string, r *rng.Legacy) string {
+	return weightedColor([]wEntry{{c, 499}, {"pink", 1}}, r)
+}
+
+func inBiomeTag(tag, biome string) bool {
+	for _, b := range structure.BiomeTag(tag) {
+		if b == biome || "minecraft:"+b == biome {
+			return true
+		}
+	}
+	return false
+}
+
+// sheepColorFor は SheepColorSpawnRules.getSheepColor(暖かい群系・寒い群系・それ以外で重みが違う)。
+func sheepColorFor(biome string, r *rng.Legacy) string {
+	var list []wEntry
+	common := ""
+	switch {
+	case inBiomeTag("spawns_warm_variant_farm_animals", biome):
+		list, common = []wEntry{{"gray", 5}, {"light_gray", 5}, {"white", 5}, {"black", 3}}, "brown"
+	case inBiomeTag("spawns_cold_variant_farm_animals", biome):
+		list, common = []wEntry{{"light_gray", 5}, {"gray", 5}, {"white", 5}, {"brown", 3}}, "black"
+	default:
+		list, common = []wEntry{{"black", 5}, {"gray", 5}, {"light_gray", 5}, {"brown", 3}}, "white"
+	}
+	// 外側の重み付きリストで選び、「commonColors」を引いたときだけ内側の抽選をもう一度行う
+	list = append(list, wEntry{"\x00common", 82})
+	c := weightedColor(list, r)
+	if c == "\x00common" {
+		return commonColors(common, r)
+	}
+	return c
 }
