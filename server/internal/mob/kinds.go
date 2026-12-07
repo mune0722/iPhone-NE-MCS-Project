@@ -29,6 +29,7 @@ func (m *Mob) initKind() {
 	case Sheep:
 		eat := NewEatBlockGoal(m) // コンストラクタの中で最初に作る
 		m.Kind = &SheepData{Color: "white", Eat: eat}
+		m.Data.Define(DataSheepWool, SerByte, int8(0))
 		g.Add(0, NewFloatGoal(m))
 		g.Add(1, NewPanicGoal(m, 1.25))
 		g.Add(2, NewBreedGoal(m, 1.0))
@@ -39,6 +40,7 @@ func (m *Mob) initKind() {
 		g.Add(7, NewLookAtPlayerGoal(m, 6.0))
 		g.Add(8, NewRandomLookAroundGoal(m))
 	case Chicken:
+		m.Kind = &ChickenData{EggTime: m.nextInt(6000) + 6000, Variant: "temperate"}
 		m.SetPathfindingMalus(PathWater, 0)
 		g.Add(0, NewFloatGoal(m))
 		g.Add(1, NewPanicGoal(m, 1.4))
@@ -89,7 +91,7 @@ func SheepState(m *Mob) (string, bool) {
 func (m *Mob) ate() {
 	if s, ok := m.Kind.(*SheepData); ok {
 		s.Sheared = false
-		if m.IsBaby() {
+		if m.CanAgeUp() {
 			m.AgeUp(60, false)
 		}
 	}

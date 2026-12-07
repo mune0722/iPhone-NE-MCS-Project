@@ -10,6 +10,7 @@ const (
 	DataMobFlags  = 15 // byte
 	DataBaby      = 16 // bool(AgeableMob.DATA_BABY_ID)
 	DataAgeLocked = 17 // bool(26.3 で追加)
+	DataSheepWool = 18 // byte(Sheep.DATA_WOOL_ID: 下位 4bit が色、0x10 が毛を刈られた)
 
 	SerByte  = 0
 	SerInt   = 1
@@ -33,6 +34,13 @@ func (m *Mob) UpdateData() {
 	m.Data.Set(DataHealth, SerFloat, m.Health)
 	m.Data.Set(DataBaby, SerBool, m.IsBaby())
 	m.Data.Set(DataAgeLocked, SerBool, m.AgeLocked)
+	if sd, ok := m.Kind.(*SheepData); ok {
+		v := int8(DyeID(sd.Color) & 15)
+		if sd.Sheared {
+			v |= 16
+		}
+		m.Data.Set(DataSheepWool, SerByte, v)
+	}
 }
 
 // FinalizeSpawn は Mob.finalizeSpawn(AgeableMob 側は群れの 1 匹目なので子どもにならない)。

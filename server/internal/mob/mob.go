@@ -104,6 +104,7 @@ func (m *Mob) Tick() {
 	if !m.Removed {
 		m.AiStep(m.serverAiStep)
 		m.animalAiStep()
+		m.chickenAiStep()
 	}
 	m.Body.ClientTick()
 	m.OldYaw = wrapBack(m.OldYaw, m.Yaw)
