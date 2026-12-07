@@ -20,6 +20,7 @@ type Stack struct {
 	Count  int
 	Damage int    // minecraft:damage
 	Ench   string // minecraft:enchantments("id=level" の昇順、server.stack.ench と同じ)
+	Chg    string // minecraft:charged_projectiles(弩に装填した弾のアイテム名をコンマでつないだもの。空なら部品なし)
 }
 
 const (
@@ -277,7 +278,7 @@ func (i *Item) Mergable() bool { return !i.Removed && i.mergable() }
 // TryMerge は近くの同じアイテム o と合体する(ItemEntity.tryToMerge)。
 // 数の多い方に少ない方が入る。入りきらなかった分は残る。
 func (i *Item) TryMerge(o *Item) {
-	if i == o || i.Removed || o.Removed || i.Stack.Item != o.Stack.Item || i.Stack.Damage != o.Stack.Damage || i.Stack.Ench != o.Stack.Ench || !o.mergable() || i.Stack.Count+o.Stack.Count > i.MaxStack {
+	if i == o || i.Removed || o.Removed || i.Stack.Item != o.Stack.Item || i.Stack.Damage != o.Stack.Damage || i.Stack.Ench != o.Stack.Ench || i.Stack.Chg != o.Stack.Chg || !o.mergable() || i.Stack.Count+o.Stack.Count > i.MaxStack {
 		return
 	}
 	if o.Stack.Count < i.Stack.Count {

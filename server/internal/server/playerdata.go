@@ -22,7 +22,7 @@ var equipSlots = map[int]string{5: "head", 6: "chest", 7: "legs", 8: "feet", 45:
 
 func itemNBT(st stack) map[string]any {
 	m := map[string]any{"id": item.Name(st.id), "count": st.n}
-	if st.dmg != 0 || st.ench != "" || st.comp != "" {
+	if st.dmg != 0 || st.ench != "" || st.comp != "" || st.chg != "" {
 		c := decodeComp(st.comp)
 		if st.dmg != 0 {
 			c["minecraft:damage"] = st.dmg
@@ -33,6 +33,13 @@ func itemNBT(st stack) map[string]any {
 				e[x.id] = x.level
 			}
 			c["minecraft:enchantments"] = e
+		}
+		if st.chg != "" {
+			var l []any
+			for _, n := range chargedList(st.chg) {
+				l = append(l, map[string]any{"id": n, "count": int32(1)})
+			}
+			c["minecraft:charged_projectiles"] = l
 		}
 		m["components"] = c
 	}
@@ -62,6 +69,17 @@ func nbtStack(v any) stack {
 				}
 			}
 			st.ench = formatEnch(list)
+		}
+		if l, ok := c["minecraft:charged_projectiles"].([]any); ok {
+			var names []string
+			for _, v := range l {
+				if m, ok := v.(map[string]any); ok {
+					if n, _ := m["id"].(string); n != "" {
+						names = append(names, n)
+					}
+				}
+			}
+			st.chg = strings.Join(names, ",")
 		}
 	}
 	return st

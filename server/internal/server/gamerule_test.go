@@ -44,7 +44,7 @@ func TestKeepInventory(t *testing.T) {
 	p.inv[37] = stack{id: item.ID("minecraft:stone"), n: 3}
 	p.sv.xpLevel = 5
 	s.rules.Set("keep_inventory", 1)
-	s.die(p, "minecraft:generic_kill")
+	s.die(p, "minecraft:generic_kill", nil)
 	if p.inv[37].n != 3 || len(s.items) != 0 {
 		t.Fatal("keep_inventory なのに持ち物が落ちた")
 	}
@@ -53,7 +53,7 @@ func TestKeepInventory(t *testing.T) {
 		t.Fatalf("経験値レベルが引き継がれない: %d", p.sv.xpLevel)
 	}
 	s.rules.Set("keep_inventory", 0)
-	s.die(p, "minecraft:generic_kill")
+	s.die(p, "minecraft:generic_kill", nil)
 	if !p.inv[37].empty() {
 		t.Fatal("持ち物が残っている")
 	}

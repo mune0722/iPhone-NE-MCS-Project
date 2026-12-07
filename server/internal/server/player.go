@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
@@ -208,6 +209,10 @@ func writeStack(pk *proto.W, st stack) {
 	if len(list) > 0 {
 		added++
 	}
+	chg := chargedList(st.chg)
+	if len(chg) > 0 {
+		added++
+	}
 	pk.VarInt(added)
 	pk.VarInt(0)
 	if st.dmg != 0 {
@@ -222,6 +227,24 @@ func writeStack(pk *proto.W, st stack) {
 			pk.VarInt(e.level)
 		}
 	}
+	if len(chg) > 0 { // minecraft:charged_projectiles(ItemStack のリスト)
+		pk.VarInt(compChargedProjectiles)
+		pk.VarInt(int32(len(chg)))
+		for _, n := range chg {
+			writeStack(pk, stack{id: item.ID(n), n: 1})
+		}
+	}
+}
+
+// compChargedProjectiles は data_component_type の minecraft:charged_projectiles の番号。
+var compChargedProjectiles = vanilla.Registries["minecraft:data_component_type"]["minecraft:charged_projectiles"]
+
+// chargedList は stack.chg を読む。
+func chargedList(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, ",")
 }
 
 // compEnchantments は data_component_type の minecraft:enchantments の番号。
@@ -436,7 +459,7 @@ func (p *Player) readLoop() {
 				s.enqueue(func() {
 					p.setSlot(slot, st.id, st.n)
 					if slot >= 0 && slot < 46 {
-						p.inv[slot].dmg, p.inv[slot].ench = st.dmg, st.ench
+						p.inv[slot].dmg, p.inv[slot].ench, p.inv[slot].chg = st.dmg, st.ench, st.chg
 					}
 					if slot >= 1 && slot <= 4 && !p.cur().table {
 						p.updateResult()

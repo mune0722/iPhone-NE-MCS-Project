@@ -65,6 +65,12 @@ type survival struct {
 	xpTotal        int32
 	takeXpDelay    int
 	lastLevelUp    int64
+	known          [3]float64 // ServerPlayer.lastKnownClientMovement(最後の移動パケットの差)
+	gotMove        bool       // receivedMovementThisTick
+	lastLiving     int8       // 最後に送った DATA_LIVING_ENTITY_FLAGS
+	spinTicks      int        // autoSpinAttackTicks(激流)
+	startSound     bool       // CrossbowItem.startSoundPlayed
+	midSound       bool       // CrossbowItem.midLoadSoundPlayed
 	lastXp         int32
 	lastXpLevel    int32
 	lastXpProgress float32
@@ -104,6 +110,10 @@ func (s *Server) tickSurvival(p *Player) {
 		return
 	}
 	sv.tickCount++
+	if !sv.gotMove { // ServerGamePacketListenerImpl.tick: この tick に移動パケットがなければ既知の動きは 0
+		sv.known = [3]float64{}
+	}
+	sv.gotMove = false
 	s.tickDelayedDig(p)
 	if sv.invulnerable > 0 {
 		sv.invulnerable--
@@ -116,6 +126,10 @@ func (s *Server) tickSurvival(p *Player) {
 		sv.takeXpDelay--
 	}
 	s.tickUsing(p)
+	s.syncUseFlags(p)
+	if sv.spinTicks > 0 { // LivingEntity.aiStep: autoSpinAttackTicks--
+		sv.spinTicks--
+	}
 	s.tickEnvironment(p)
 	if sv.dead {
 		return
@@ -186,6 +200,21 @@ func (p *Player) sendHealth() {
 
 // hurt は LivingEntity.hurtServer(防具・効果の軽減はまだ)。
 func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
+	return s.hurtSrc(p, damageType, amount, nil)
+}
+
+// dmgSrc は DamageSource の原因のエンティティ(矢・三叉槍などの飛び道具を撃った者)。
+type dmgSrc struct {
+	cause, direct  int32   // 原因・直接の原因のエンティティ番号(0 なし)
+	causeName      string  // 死亡メッセージに入れる原因の名前
+	causeTr        string  // 原因が名前のない実体のときの翻訳キー
+	projVX, projVZ float64 // 直接の原因が飛び道具のとき、その速度(ノックバックの向き)
+	projectile     bool
+	x, y, z        float64 // 発生源の位置(盾の向きの判定に使う)
+}
+
+// hurtSrc は hurt に原因のエンティティを付けたもの(LivingEntity.hurtServer のダメージの原因・ノックバック)。
+func (s *Server) hurtSrc(p *Player, damageType string, amount float32, src *dmgSrc) bool {
 	sv := &p.sv
 	dt := damageTypes[damageType]
 	if sv.dead || amount <= 0 || (p.invulnerableMode() && !dt.bypass) { // Player.hurtServer の abilities.invulnerable
@@ -238,12 +267,21 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 	ev := proto.NewPacket(pDamageEvent)
 	ev.VarInt(p.eid)
 	ev.VarInt(registry.Entries["minecraft:damage_type"][damageType])
-	ev.VarInt(0) // 原因の実体なし
-	ev.VarInt(0)
+	if src != nil { // sourceCauseId + 1・sourceDirectId + 1
+		ev.VarInt(src.cause + 1)
+		ev.VarInt(src.direct + 1)
+	} else {
+		ev.VarInt(0) // 原因の実体なし
+		ev.VarInt(0)
+	}
 	ev.Bool(false)
 	s.broadcastJoined(ev.Frame())
+	// LivingEntity.hurtServer: #no_knockback でなければ、飛び道具はその進む向きと逆(= 撃った側)へ knockback(0.4)
+	if src != nil && src.projectile && !mob.DamageIs("no_knockback", damageType) {
+		s.playerKnockback(p, 0.4, -src.projVX, -src.projVZ)
+	}
 	if sv.health <= 0 {
-		s.die(p, damageType)
+		s.die(p, damageType, src)
 	}
 	return true
 }
@@ -271,10 +309,12 @@ var damageTypes = map[string]struct {
 	"minecraft:stalagmite":     {0, "death.attack.stalagmite", false, false},
 	"minecraft:falling_anvil":  {0.1, "death.attack.anvil", false, false},
 	"minecraft:falling_block":  {0.1, "death.attack.fallingBlock", false, false},
+	"minecraft:arrow":          {0.1, "death.attack.arrow", false, false},
+	"minecraft:trident":        {0.1, "death.attack.trident", false, false},
 }
 
 // die は ServerPlayer.die:死亡画面を出し、持ち物をばらまき、全員に死亡メッセージを出す。
-func (s *Server) die(p *Player, damageType string) {
+func (s *Server) die(p *Player, damageType string, src *dmgSrc) {
 	p.sv.dead = true
 	s.stopSleepInBed(p, true, true) // LivingEntity.die
 	p.sendHealth()
@@ -282,7 +322,13 @@ func (s *Server) die(p *Player, damageType string) {
 	if key == "" {
 		key = "death.attack.generic"
 	}
-	msg := command.Msg{"translate": key, "with": []any{command.Msg{"text": p.name}}}
+	with := []any{command.Msg{"text": p.name}}
+	if src != nil && src.causeName != "" { // DamageSource.getLocalizedDeathMessage: 原因(なければ直接の原因)の名前が入る
+		with = append(with, command.Msg{"text": src.causeName})
+	} else if src != nil && src.causeTr != "" {
+		with = append(with, command.Msg{"translate": src.causeTr})
+	}
+	msg := command.Msg{"translate": key, "with": with}
 	show := s.rules.Bool("show_death_messages")
 	shown := command.Msg{"text": ""}
 	if show {
@@ -422,6 +468,7 @@ func isLava(t string) bool { return len(t) >= 4 && (t[len(t)-4:] == "lava") }
 
 // afterMove は handleMovePlayer の後半(落下・ジャンプ・移動の空腹)。
 func (s *Server) afterMove(p *Player, dx, dy, dz float64, wasOnGround, onGround bool) {
+	p.sv.known, p.sv.gotMove = [3]float64{dx, dy, dz}, true
 	if wasOnGround && !onGround && dy > 0 { // jumpFromGround
 		if p.sv.sprinting {
 			p.addExhaustion(0.2)
@@ -445,6 +492,10 @@ func (s *Server) useItem(p *Player, hand int32) {
 	}
 	st := p.inv[slot]
 	if st.empty() || p.sv.dead || p.gamemode == 3 {
+		return
+	}
+	if chargeItem(itemNames[st.id]) { // 弓・弩・三叉槍
+		s.useCharge(p, slot, st)
 		return
 	}
 	ticks := item.UseTicks(st.id)
@@ -478,6 +529,15 @@ func (s *Server) tickUsing(p *Player) {
 		return
 	}
 	sv.useLeft--
+	if chargeItem(itemNames[st.id]) { // 弓などは離したときに発動する(使い終わりはない)
+		if itemNames[st.id] == "minecraft:crossbow" {
+			s.crossbowTick(p, sv.useSlot)
+		}
+		if sv.useLeft <= 0 {
+			p.stopUsing()
+		}
+		return
+	}
 	if sv.useLeft > 0 {
 		return
 	}

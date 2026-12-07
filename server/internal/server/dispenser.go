@@ -19,7 +19,7 @@ import (
 func (s *Server) spawnItemEntity(x, y, z, vx, vy, vz float64, st stack) {
 	it := &entity.Item{
 		ID: s.nextEID, X: x, Y: y, Z: z, VX: vx, VY: vy, VZ: vz,
-		Stack:       entity.Stack{Item: item.Name(st.id), Count: int(st.n), Damage: int(st.dmg), Ench: st.ench},
+		Stack:       entity.Stack{Item: item.Name(st.id), Count: int(st.n), Damage: int(st.dmg), Ench: st.ench, Chg: st.chg},
 		PickupDelay: entity.DefaultPickupDelay,
 		MaxStack:    int(item.MaxStack(st.id)),
 	}

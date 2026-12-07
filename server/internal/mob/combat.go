@@ -13,6 +13,8 @@ type DamageSource struct {
 	Fire         bool    // 原因が火をつけた(ファイアアスペクト等)。ドロップを焼く
 	Looting      int     // 攻撃者の主手の略奪レベル
 	SmeltsLoot   bool    // 攻撃者の主手が smelts_loot(ファイアアスペクト)
+	Projectile   bool    // 直接の原因が飛び道具(ノックバックの向きは飛び道具の速度)
+	PVX, PVZ     float64 // 飛び道具の速度(水平)
 }
 
 func (d DamageSource) is(tag string) bool { return damageIs(tag, d.Type) }
@@ -109,7 +111,9 @@ func (m *Mob) actuallyHurt(src DamageSource, amount float32) {
 // dealDefaultKnockback は LivingEntity.dealDefaultKnockback(0.4F、発生源の位置から押される)。
 func (m *Mob) dealDefaultKnockback(src DamageSource) {
 	var dx, dz float64
-	if src.HasPos {
+	if src.Projectile { // Projectile.calculateHorizontalHurtKnockbackDirection: 速度の逆向きが攻撃者の側
+		dx, dz = -src.PVX, -src.PVZ
+	} else if src.HasPos {
 		dx, dz = src.X-m.X, src.Z-m.Z
 	}
 	m.Knockback(0.4, dx, dz)

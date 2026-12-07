@@ -236,7 +236,7 @@ func (p *Player) safeInsert(i int, st stack, n int32) stack {
 		return st
 	}
 	if cur.empty() {
-		*cur = stack{id: st.id, n: k, dmg: st.dmg, ench: st.ench}
+		*cur = stack{id: st.id, n: k, dmg: st.dmg, ench: st.ench, chg: st.chg}
 	} else if sameItem(*cur, st) {
 		cur.n += k
 	} else {
@@ -269,7 +269,7 @@ func (p *Player) tryRemove(i int, n, decrement int32) (stack, bool) {
 	if n <= 0 {
 		return stack{}, false
 	}
-	out := stack{id: cur.id, n: n, dmg: cur.dmg, ench: cur.ench}
+	out := stack{id: cur.id, n: n, dmg: cur.dmg, ench: cur.ench, chg: cur.chg}
 	cur.n -= n
 	if cur.n == 0 {
 		*cur = stack{}
@@ -317,7 +317,7 @@ func (p *Player) moveItemStackTo(st *stack, start, end int, reverse bool) bool {
 			cur := p.slotRef(j)
 			if cur.empty() && p.mayPlace(j, *st) {
 				l := min(st.n, p.slotMax(j, *st))
-				*cur = stack{id: st.id, n: l, dmg: st.dmg, ench: st.ench}
+				*cur = stack{id: st.id, n: l, dmg: st.dmg, ench: st.ench, chg: st.chg}
 				st.n -= l
 				if st.n == 0 {
 					*st = stack{}
@@ -476,7 +476,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 						}
 						mm := min(per+j, k)
 						left -= mm - j
-						*cur = stack{id: c.id, n: mm, dmg: c.dmg, ench: c.ench}
+						*cur = stack{id: c.id, n: mm, dmg: c.dmg, ench: c.ench, chg: c.chg}
 					}
 				}
 				c.n = left
@@ -499,7 +499,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 					p.s.dropFromPlayer(p, p.carried, true)
 					p.carried = stack{}
 				} else {
-					p.s.dropFromPlayer(p, stack{id: p.carried.id, n: 1, dmg: p.carried.dmg, ench: p.carried.ench}, true)
+					p.s.dropFromPlayer(p, stack{id: p.carried.id, n: 1, dmg: p.carried.dmg, ench: p.carried.ench, chg: p.carried.chg}, true)
 					p.carried.n--
 					if p.carried.n == 0 {
 						p.carried = stack{}
@@ -581,7 +581,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 			if p.mayPlace(slot, other) {
 				j := p.slotMax(slot, other)
 				if other.n > j {
-					*p.slotRef(slot) = stack{id: other.id, n: j, dmg: other.dmg, ench: other.ench}
+					*p.slotRef(slot) = stack{id: other.id, n: j, dmg: other.dmg, ench: other.ench, chg: other.chg}
 					hb.n -= j
 				} else {
 					*hb = stack{}
@@ -591,7 +591,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 		case !p.isResult(slot) && p.mayPlace(slot, other):
 			k := p.slotMax(slot, other)
 			if other.n > k {
-				*p.slotRef(slot) = stack{id: other.id, n: k, dmg: other.dmg, ench: other.ench}
+				*p.slotRef(slot) = stack{id: other.id, n: k, dmg: other.dmg, ench: other.ench, chg: other.chg}
 				hb.n -= k
 				c := cur
 				if !p.addToInventory(&c) {
@@ -605,7 +605,7 @@ func (p *Player) doClick(slot int, button int, kind int) {
 	case kind == clickClone:
 		if p.gamemode == 1 && p.carried.empty() && valid(slot) {
 			if cur := *p.slotRef(slot); !cur.empty() {
-				p.carried = stack{id: cur.id, n: item.MaxStack(cur.id), dmg: cur.dmg, ench: cur.ench}
+				p.carried = stack{id: cur.id, n: item.MaxStack(cur.id), dmg: cur.dmg, ench: cur.ench, chg: cur.chg}
 			}
 		}
 	case kind == clickThrow:
@@ -675,7 +675,7 @@ func (p *Player) addToInventory(st *stack) bool {
 			}
 			add := min(max-cur.n, st.n)
 			if pass == 1 {
-				cur.id = st.id
+				*cur = stack{id: st.id, dmg: st.dmg, ench: st.ench, chg: st.chg}
 			}
 			cur.n += add
 			st.n -= add
@@ -794,7 +794,7 @@ func (s *Server) dropFromPlayer(p *Player, st stack, thrown bool) {
 	name := item.Name(st.id)
 	it := &entity.Item{
 		ID: s.nextEID, X: p.x, Y: p.y + 1.62 - 0.3, Z: p.z,
-		Stack: entity.Stack{Item: name, Count: int(st.n), Damage: int(st.dmg), Ench: st.ench}, PickupDelay: 40, MaxStack: int(item.MaxStack(st.id)),
+		Stack: entity.Stack{Item: name, Count: int(st.n), Damage: int(st.dmg), Ench: st.ench, Chg: st.chg}, PickupDelay: 40, MaxStack: int(item.MaxStack(st.id)),
 	}
 	yaw, pitch := float64(p.yaw)*math.Pi/180, float64(p.pitch)*math.Pi/180
 	sp, cp := math.Sin(pitch), math.Cos(pitch)
@@ -818,7 +818,7 @@ func (s *Server) dropFromPlayerRandom(p *Player, st stack) {
 	}
 	it := &entity.Item{
 		ID: s.nextEID, X: p.x, Y: p.y + 1.62 - 0.3, Z: p.z,
-		Stack: entity.Stack{Item: item.Name(st.id), Count: int(st.n), Damage: int(st.dmg), Ench: st.ench}, PickupDelay: 40, MaxStack: int(item.MaxStack(st.id)),
+		Stack: entity.Stack{Item: item.Name(st.id), Count: int(st.n), Damage: int(st.dmg), Ench: st.ench, Chg: st.chg}, PickupDelay: 40, MaxStack: int(item.MaxStack(st.id)),
 	}
 	f := mrand.Float64() * 0.5
 	a := mrand.Float64() * 2 * math.Pi
