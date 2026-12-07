@@ -63,6 +63,21 @@ func init() {
 		p := c.Vec3("pos")
 		return c.Src.with(func(n *Source) { n.Pos = p }), nil
 	})
+	// positioned over <heightmap>: 実行元の x,z の高さ地図の高さに y を置く(ERROR_NOT_LOADED は読み込まれていないとき)
+	registerMod("execute positioned over <heightmap>", func(c *Ctx) ([]*Source, error) {
+		p := c.Src.Pos
+		w := c.Src.Env.World()
+		x, z := int(math.Floor(p.X)), int(math.Floor(p.Z))
+		if !w.Loaded(x, z) {
+			return nil, fail("argument.pos.unloaded")
+		}
+		h, ok := w.(HeightSampler)
+		if !ok {
+			return nil, fail("argument.pos.unloaded")
+		}
+		y := float64(h.Height(c.Arg("heightmap").(string), x, z))
+		return c.Src.with(func(n *Source) { n.Pos = Vec3{X: p.X, Y: y, Z: p.Z} }), nil
+	})
 	registerMod("execute positioned as <targets>", forkMod(func(c *Ctx) ([]*Source, error) {
 		es, err := c.OptEntities("targets")
 		if err != nil {
@@ -197,6 +212,7 @@ func init() {
 		conds := []cond{
 			{path: "block <pos> <block>", test: condBlock},
 			{path: "loaded <pos>", test: condLoaded},
+			{path: "biome <pos> <biome>", test: condBiome},
 			{path: "dimension <dimension>", test: func(c *Ctx) (bool, error) { return c.Src.Dim == c.Str("dimension"), nil }},
 			{path: "score <target> <targetObjective> = <source> <sourceObjective>", test: condScore("=")},
 			{path: "score <target> <targetObjective> < <source> <sourceObjective>", test: condScore("<")},
@@ -411,4 +427,41 @@ func condBlocks(masked bool) func(c *Ctx) (int, error) {
 		}
 		return n, nil
 	}
+}
+
+// HeightSampler は高さ地図の高さ(Heightmap.Types の名前: world_surface など。最上の該当ブロックの y+1、なければ世界の底)。
+type HeightSampler interface {
+	Height(kind string, x, z int) int
+}
+
+// BiomeSampler は BiomeManager.getBiome(ブロック座標のバイオーム)。
+type BiomeSampler interface {
+	BiomeAt(x, y, z int) string
+}
+
+// condBiome は execute if biome(位置は読み込み済みのブロック座標、バイオームは id かタグ)。
+func condBiome(c *Ctx) (bool, error) {
+	p := c.BlockPos("pos")
+	w := c.Src.Env.World()
+	if !w.Loaded(p[0], p[2]) {
+		return false, fail("argument.pos.unloaded")
+	}
+	if !w.InWorld(p[0], p[1], p[2]) {
+		return false, fail("argument.pos.outofworld")
+	}
+	bs, ok := w.(BiomeSampler)
+	if !ok {
+		return false, nil
+	}
+	b := bs.BiomeAt(p[0], p[1], p[2])
+	arg := c.Arg("biome").(*ResourceArg)
+	if !arg.Tag {
+		return b == arg.ID, nil
+	}
+	for _, m := range biomeTagMembers(arg.ID) {
+		if m == b {
+			return true, nil
+		}
+	}
+	return false, nil
 }
