@@ -367,3 +367,18 @@ func (c *Column) MotionBlockingY(x, z int) int {
 	}
 	return MinY
 }
+
+// BiomeData は ClientboundChunksBiomesPacket.ChunkBiomeData のバッファ(区画ごとのバイオームの PalettedContainer を並べたもの)。
+// 区画に Biomes が無いときは biome 番号の単一値で書く。
+func (c *Column) BiomeData(biome int32) []byte {
+	data := &proto.W{}
+	for si := range c.Sections {
+		if b := c.Biomes[si]; b != nil {
+			writePaletted(data, b[:], 1, 3, BiomeBits)
+		} else {
+			data.U8(0)
+			data.VarInt(biome)
+		}
+	}
+	return data.Bytes()
+}
