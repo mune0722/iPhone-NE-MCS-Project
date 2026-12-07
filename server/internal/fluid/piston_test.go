@@ -125,3 +125,33 @@ func TestGrassSpreads(t *testing.T) {
 		t.Fatalf("(0,0,0)=%s", n)
 	}
 }
+
+// 昆布は水の中を上へ伸び、先に伸びたら下は体(kelp_plant)になる。
+func TestKelpGrows(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	e.RandomTickSpeed = 1000
+	w.Set(0, 0, 0, bs(t, "sand", nil))
+	for y := 1; y <= 8; y++ {
+		w.Set(0, y, 0, bs(t, "water", map[string]string{"level": "0"}))
+	}
+	w.Set(0, 1, 0, bs(t, "kelp", map[string]string{"age": "0"}))
+	run(e, 100)
+	if n := blockstate.States[w.Get(0, 3, 0)].Block; n != "minecraft:kelp" && n != "minecraft:kelp_plant" {
+		t.Fatalf("(0,3,0)=%s", n)
+	}
+	if n := blockstate.States[w.Get(0, 1, 0)].Block; n != "minecraft:kelp_plant" {
+		t.Fatalf("(0,1,0)=%s", n)
+	}
+}
+
+// 銅ブロックはランダムティックで風化が進む(周りに進んだ銅があると進まない)。
+func TestCopperWeathers(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 0, 0, bs(t, "copper_block", nil))
+	run(e, 400)
+	if n := blockstate.States[w.Get(0, 0, 0)].Block; n == "minecraft:copper_block" {
+		t.Fatalf("風化していない")
+	}
+}

@@ -238,6 +238,18 @@ func (cx *ctx) shape(s uint16, dir int, n uint16, pos, npos [3]int) ShapeResult 
 		if dir == Opposite(g) && !cx.canSurvive(s, pos) {
 			r.BlockTick = 1
 		}
+		if isA(name, "GrowingPlantHeadBlock") && dir == g && (sameBlock(n, s) || bname(n) == name+"_plant") {
+			// GrowingPlantHeadBlock.updateShape:先に頭が伸びたら、いまの頭は体になる(洞窟のツタは実の有無を引き継ぐ)
+			b, _ := defaultOf(name + "_plant")
+			if hasProp(s, "berries") {
+				b = with(b, "berries", prop(s, "berries"))
+			}
+			r.State = b
+			return r
+		}
+		if name == "kelp" || name == "kelp_plant" {
+			r.FluidTick = true // scheduleFluidTicks:水の tick を予約する
+		}
 		if strings_HasSuffix(name, "_plant") && dir == g && !sameBlock(n, s) && bname(n) != trimPlant(name) {
 			h, _ := defaultOf(trimPlant(name))
 			r.State = h

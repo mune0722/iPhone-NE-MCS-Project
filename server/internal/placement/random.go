@@ -2,6 +2,7 @@ package placement
 
 import (
 	"math/rand/v2"
+	"strings"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 )
@@ -91,6 +92,10 @@ func (cx *ctx) randomTick(pos [3]int, s uint16) {
 			cx.setBlockAndUpdate(pos, waterBlock)
 			cx.neighborChangedAt(pos, pos, "water")
 		}
+	case name == "kelp" || name == "weeping_vines" || name == "twisting_vines" || name == "cave_vines":
+		cx.growingHeadRandomTick(pos, s)
+	case copperAge(name) >= 0:
+		cx.copperRandomTick(pos, s)
 	case isA(name, "SugarCaneBlock"):
 		// SugarCaneBlock.randomTick:上が空気で、高さ 3 未満なら成長(age 15 で 1 つ伸びる)
 		above := rel(pos, Up)
@@ -230,4 +235,130 @@ func (cx *ctx) spreadingRandomTick(pos [3]int, s uint16) {
 		}
 		cx.setBlockAndUpdate(p, with(def, "snowy", boolStr(tag("snow", bname(cx.w.at(rel(p, Up)))))))
 	}
+}
+
+// growingHeadRandomTick は GrowingPlantHeadBlock.randomTick:age が 25 未満で、確率に当たり、伸びる先が空いていれば 1 つ伸びる。
+func (cx *ctx) growingHeadRandomTick(pos [3]int, s uint16) {
+	name := bname(s)
+	dir, prob := Down, 0.1
+	switch name {
+	case "kelp":
+		dir, prob = Up, 0.14
+	case "twisting_vines":
+		dir = Up
+	}
+	age := atoi(prop(s, "age"))
+	if age >= 25 || rand.Float64() >= prob {
+		return
+	}
+	np := rel(pos, dir)
+	t := cx.w.at(np)
+	ok := false
+	if name == "kelp" {
+		ok = bname(t) == "water" // BlockState.is(Blocks.WATER)
+	} else {
+		ok = isAir(t) // NetherVines.isValidGrowthState / CaveVinesBlock.canGrowInto
+	}
+	if !ok {
+		return
+	}
+	n := with(s, "age", itoa(age+1)) // BlockState.cycle(AGE)
+	if name == "cave_vines" {
+		n = with(n, "berries", boolStr(rand.Float32() < 0.11))
+	}
+	cx.setBlockAndUpdate(np, n)
+}
+
+// copperAge は WeatheringCopper.WeatherState の番号(0 通常・1 exposed・2 weathered・3 oxidized)。銅の風化するブロックでなければ -1。
+func copperAge(name string) int {
+	if strings.HasPrefix(name, "waxed_") {
+		return -1
+	}
+	age, base := 0, name
+	for i, p := range []string{"exposed_", "weathered_", "oxidized_"} {
+		if strings.HasPrefix(name, p) {
+			age, base = i+1, strings.TrimPrefix(name, p)
+		}
+	}
+	if base == "copper_block" {
+		base = "copper"
+	}
+	// 風化する種類か:exposed_ 付きの同じ種類があること(銅鉱石・粗銅ブロックなどは対象外)
+	if _, ok := blockstate.Blocks["minecraft:exposed_"+base]; !ok {
+		return -1
+	}
+	return age
+}
+
+// copperNext は WeatheringCopper.getNext:同じ種類で 1 段階進んだブロックの名前。無ければ ""。
+func copperNext(name string) string {
+	age := copperAge(name)
+	base := name
+	for _, p := range []string{"exposed_", "weathered_", "oxidized_"} {
+		base = strings.TrimPrefix(base, p)
+	}
+	if base == "copper_block" {
+		base = "copper"
+	}
+	pre := []string{"", "exposed_", "weathered_", "oxidized_"}
+	if age >= 3 {
+		return ""
+	}
+	n := pre[age+1] + base
+	if _, ok := blockstate.Blocks["minecraft:"+n]; !ok {
+		return ""
+	}
+	return n
+}
+
+// copperRandomTick は ChangeOverTimeBlock.changeOverTime:5.7% の確率で、まわり(マンハッタン距離 4)の風化の進み具合から次へ進む。
+func (cx *ctx) copperRandomTick(pos [3]int, s uint16) {
+	if rand.Float32() >= 0.05688889 {
+		return
+	}
+	age := copperAge(bname(s))
+	older, same := 0, 0
+	for dx := -4; dx <= 4; dx++ {
+		for dy := -4; dy <= 4; dy++ {
+			for dz := -4; dz <= 4; dz++ {
+				if abs(dx)+abs(dy)+abs(dz) > 4 || (dx == 0 && dy == 0 && dz == 0) {
+					continue
+				}
+				o := copperAge(bname(cx.w.at([3]int{pos[0] + dx, pos[1] + dy, pos[2] + dz})))
+				if o < 0 {
+					continue
+				}
+				if o < age {
+					return
+				}
+				if o > age {
+					older++
+				} else {
+					same++
+				}
+			}
+		}
+	}
+	f := float32(older+1) / float32(older+same+1)
+	mod := float32(1)
+	if age == 0 {
+		mod = 0.75
+	}
+	if rand.Float32() >= f*f*mod {
+		return
+	}
+	next := copperNext(bname(s))
+	if next == "" {
+		return
+	}
+	if id, ok := blockstate.ID("minecraft:"+next, st(s).Props); ok {
+		cx.setBlockAndUpdate(pos, uint16(id))
+	}
+}
+
+func abs(a int) int {
+	if a < 0 {
+		return -a
+	}
+	return a
 }
