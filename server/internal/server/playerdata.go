@@ -18,8 +18,19 @@ var equipSlots = map[int]string{5: "head", 6: "chest", 7: "legs", 8: "feet", 45:
 
 func itemNBT(st stack) map[string]any {
 	m := map[string]any{"id": item.Name(st.id), "count": st.n}
-	if st.dmg != 0 {
-		m["components"] = map[string]any{"minecraft:damage": st.dmg}
+	if st.dmg != 0 || st.ench != "" {
+		c := map[string]any{}
+		if st.dmg != 0 {
+			c["minecraft:damage"] = st.dmg
+		}
+		if st.ench != "" {
+			e := map[string]any{}
+			for _, x := range parseEnch(st.ench) {
+				e[x.id] = x.level
+			}
+			c["minecraft:enchantments"] = e
+		}
+		m["components"] = c
 	}
 	return m
 }
@@ -38,6 +49,15 @@ func nbtStack(v any) stack {
 	st := stack{id: id, n: n}
 	if c, ok := m["components"].(map[string]any); ok {
 		st.dmg, _ = c["minecraft:damage"].(int32)
+		if e, ok := c["minecraft:enchantments"].(map[string]any); ok {
+			var list []enchEntry
+			for k, v := range e {
+				if lv, ok := v.(int32); ok {
+					list = append(list, enchEntry{k, lv})
+				}
+			}
+			st.ench = formatEnch(list)
+		}
 	}
 	return st
 }

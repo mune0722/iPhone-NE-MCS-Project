@@ -9,10 +9,12 @@ type stack struct {
 	id  int32
 	n   int32
 	dmg int32 // minecraft:damage(耐久値の減り。0 なら部品なし)
+	// ench は minecraft:enchantments。"id=level" を id の昇順に "," でつないだもの(空なら部品なし)。
+	ench string
 }
 
 // sameItem は ItemStack.isSameItemSameComponents。
-func sameItem(a, b stack) bool { return a.id == b.id && a.dmg == b.dmg }
+func sameItem(a, b stack) bool { return a.id == b.id && a.dmg == b.dmg && a.ench == b.ench }
 
 func (s stack) empty() bool { return s.id == 0 || s.n == 0 }
 

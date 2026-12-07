@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
 	"math"
 	"sort"
 	"strings"
@@ -566,4 +567,39 @@ func (e cmdEngine) Compare(on bool) {
 func (e cmdEngine) Stats() string {
 	st := e.s.snapshot()
 	return fmt.Sprintf("TPS %.1f / MSPT %.2fms / エンジン %s %.2fms", st.TPS, st.MSPT, st.Engine, st.EngineMs)
+}
+
+// --- Enchantable(/enchant 用)---
+
+// MainHand は手に持っているアイテムの名前と付いているエンチャント(id の一覧)。空なら ok=false。
+func (c cmdPlayer) MainHand() (item string, enchants []string, ok bool) {
+	st := c.p.inv[36+c.p.held]
+	if st.empty() {
+		return "", nil, false
+	}
+	for _, e := range parseEnch(st.ench) {
+		enchants = append(enchants, e.id)
+	}
+	return item0(st.id), enchants, true
+}
+
+func item0(id int32) string { return item.Name(id) }
+
+// Enchant は手のアイテムにエンチャントを付ける(同じものがあれば置き換える)。
+func (c cmdPlayer) Enchant(id string, level int) {
+	slot := 36 + c.p.held
+	st := c.p.inv[slot]
+	list := parseEnch(st.ench)
+	found := false
+	for i := range list {
+		if list[i].id == id {
+			list[i].level, found = int32(level), true
+		}
+	}
+	if !found {
+		list = append(list, enchEntry{id, int32(level)})
+	}
+	st.ench = formatEnch(list)
+	c.p.inv[slot] = st
+	c.p.sendInventory()
 }

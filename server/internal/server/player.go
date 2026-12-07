@@ -4,11 +4,15 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/registry"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
 
@@ -196,15 +200,60 @@ func writeStack(pk *proto.W, st stack) {
 	}
 	pk.VarInt(st.n)
 	pk.VarInt(st.id)
+	added := int32(0)
 	if st.dmg != 0 {
-		pk.VarInt(1)
-		pk.VarInt(0)
+		added++
+	}
+	list := parseEnch(st.ench)
+	if len(list) > 0 {
+		added++
+	}
+	pk.VarInt(added)
+	pk.VarInt(0)
+	if st.dmg != 0 {
 		pk.VarInt(compDamage)
 		pk.VarInt(st.dmg)
-		return
 	}
-	pk.VarInt(0)
-	pk.VarInt(0)
+	if len(list) > 0 {
+		pk.VarInt(compEnchantments)
+		pk.VarInt(int32(len(list)))
+		for _, e := range list {
+			pk.VarInt(registry.Entries["minecraft:enchantment"][e.id])
+			pk.VarInt(e.level)
+		}
+	}
+}
+
+// compEnchantments は data_component_type の minecraft:enchantments の番号。
+var compEnchantments = vanilla.Registries["minecraft:data_component_type"]["minecraft:enchantments"]
+
+type enchEntry struct {
+	id    string
+	level int32
+}
+
+// parseEnch は stack.ench を読む。
+func parseEnch(s string) []enchEntry {
+	if s == "" {
+		return nil
+	}
+	var out []enchEntry
+	for _, part := range strings.Split(s, ",") {
+		id, lv, _ := strings.Cut(part, "=")
+		n, _ := strconv.Atoi(lv)
+		out = append(out, enchEntry{id, int32(n)})
+	}
+	return out
+}
+
+// formatEnch は parseEnch の逆(id の昇順にそろえる)。
+func formatEnch(list []enchEntry) string {
+	sort.Slice(list, func(i, j int) bool { return list[i].id < list[j].id })
+	parts := make([]string, len(list))
+	for i, e := range list {
+		parts[i] = e.id + "=" + strconv.Itoa(int(e.level))
+	}
+	return strings.Join(parts, ",")
 }
 
 // readStack は ItemStack.OPTIONAL_STREAM_CODEC を読む。知らない部品が来たらそこで読むのをやめる(以降の部品は捨てる)。
@@ -221,6 +270,16 @@ func readStack(r *proto.R) stack {
 		switch r.VarInt() {
 		case compDamage:
 			st.dmg = r.VarInt()
+		case compEnchantments:
+			names := registryNames("minecraft:enchantment")
+			var list []enchEntry
+			for k := r.VarInt(); k > 0; k-- {
+				idx, lv := r.VarInt(), r.VarInt()
+				if idx >= 0 && int(idx) < len(names) {
+					list = append(list, enchEntry{names[idx], lv})
+				}
+			}
+			st.ench = formatEnch(list)
 		default:
 			return st
 		}
@@ -390,4 +449,28 @@ func (p *Player) readLoop() {
 			s.enqueue(func() { s.command(p, cmd) })
 		}
 	}
+}
+
+var (
+	regNames   = map[string][]string{}
+	regNamesMu sync.Mutex
+)
+
+// registryNames は登録簿の番号 → 名前の表。
+func registryNames(reg string) []string {
+	regNamesMu.Lock()
+	defer regNamesMu.Unlock()
+	if n, ok := regNames[reg]; ok {
+		return n
+	}
+	m := registry.Entries[reg]
+	out := make([]string, len(m)+1)
+	for name, id := range m {
+		if int(id) >= len(out) {
+			out = append(out, make([]string, int(id)-len(out)+1)...)
+		}
+		out[id] = name
+	}
+	regNames[reg] = out
+	return out
 }
