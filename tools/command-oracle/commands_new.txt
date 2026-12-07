@@ -51,3 +51,9 @@ stopwatch query sw_b 0
 stopwatch remove sw:a
 stopwatch remove sw_b
 stopwatch create Bad:ID
+transfer example.com
+transfer example.com 25566
+transfer example.com 25566 @a
+transfer example.com 25566 @e[type=minecraft:marker]
+transfer example.com 0
+transfer example.com 65536 @a

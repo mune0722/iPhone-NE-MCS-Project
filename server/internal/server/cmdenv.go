@@ -613,3 +613,13 @@ func (e cmdEnv) ConsolePos() command.Vec3 {
 	x, y, z := e.s.spawnPoint()
 	return command.Vec3{X: math.Floor(x), Y: math.Floor(y), Z: math.Floor(z)}
 }
+
+// Transfer は ClientboundTransferPacket(/transfer)。
+var pTransfer = vanilla.Packet("play", "clientbound", "transfer")
+
+func (c cmdPlayer) Transfer(host string, port int) {
+	pk := proto.NewPacket(pTransfer)
+	pk.String(host)
+	pk.VarInt(int32(port))
+	c.p.send(pk.Frame())
+}
