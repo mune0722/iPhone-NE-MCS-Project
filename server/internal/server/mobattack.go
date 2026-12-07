@@ -98,8 +98,17 @@ func (s *Server) handleAttack(p *Player, id int32) {
 	if !p.joined || p.gamemode == 3 || p.sv.dead {
 		return
 	}
+	var tp *Player
+	var box mob.AABB
 	e := s.mh.ents[id]
-	if e == nil || e.m.Removed {
+	if e != nil && !e.m.Removed {
+		box = e.m.Box()
+	} else if t := s.players[id]; t != nil && t != p && t.joined && !t.sv.dead && t.gamemode != 3 { // 他のプレイヤー
+		tp, e, box = t, nil, projPlayerBox(t)
+		if !s.rules.Bool("pvp") { // ServerPlayer.canHarmPlayer
+			return
+		}
+	} else {
 		return
 	}
 	_, w, isW := s.heldWeapon(p)
@@ -109,7 +118,7 @@ func (s *Server) handleAttack(p *Player, id int32) {
 		reach = 5.0
 	}
 	eye := mob.Vec3{X: p.x, Y: p.y + p.eyeHeight(), Z: p.z}
-	dist := math.Sqrt(boxDistSqr(e.m.Box(), eye))
+	dist := math.Sqrt(boxDistSqr(box, eye))
 	const buffer = 3.0
 	if !(dist >= -buffer && dist <= float64(float32(reach))+buffer) {
 		return
@@ -123,7 +132,7 @@ func (s *Server) handleAttack(p *Player, id int32) {
 			return
 		}
 	}
-	s.playerAttack(p, e)
+	s.playerAttack(p, e, tp)
 }
 
 func boxDistSqr(b mob.AABB, v mob.Vec3) float64 {
@@ -138,8 +147,11 @@ func (s *Server) playerSound(p *Player, name string) {
 }
 
 // playerAttack は Player.attack(Entity)(26.3 の構成)。
-func (s *Server) playerAttack(p *Player, e *mobEntry) {
-	t := e.m
+func (s *Server) playerAttack(p *Player, e *mobEntry, tp *Player) {
+	var t *mob.Mob
+	if e != nil {
+		t = e.m
+	}
 	st, w, isW := s.heldWeapon(p)
 	var itemDmg, itemSpd float64
 	if isW {
@@ -153,7 +165,10 @@ func (s *Server) playerAttack(p *Player, e *mobEntry) {
 		src.Type = w.DamageType
 	}
 	f2 := s.attackStrengthScale(p, 0.5)
-	var f3 float32 // getEnchantedDamage(…) - f(エンチャントは未対応)
+	var f3 float32 // getEnchantedDamage(…) - f(鋭さだけ。ほかの特攻はまだ対象の生き物がない)
+	if lv := enchLevel(st.ench, "minecraft:sharpness"); lv > 0 {
+		f3 = float32(linear(1.0, 0.5, lv)) * f2
+	}
 	f *= 0.2 + f2*f2*0.8
 	s.atkState(p).ticker = 0 // onAttack → resetOnlyAttackStrengthTicker
 	if !(f > 0 || f3 > 0) {
@@ -175,25 +190,49 @@ func (s *Server) playerAttack(p *Player, e *mobEntry) {
 	}
 	total := f + f3
 	sweep := s.isSweepAttack(p, strong, crit, sprintKnock, isW && w.Sword)
-	before := t.Health
-	pvx, pvy, pvz := t.VX, t.VY, t.VZ
-	hurt := t.Hurt(src, total)
+	var before float32
+	var hurt bool
+	var pvx, pvy, pvz float64
+	targetID := int32(0)
+	if tp != nil {
+		before, targetID = tp.sv.health, tp.eid
+		ds := &dmgSrc{cause: p.eid, direct: p.eid, causeName: p.name, hasPos: true, x: p.x, y: p.y, z: p.z, melee: true}
+		ds.disableSecs = attackerDisableSeconds(itemNameOf(st))
+		hurt = s.hurtSrc(tp, src.Type, total, ds)
+	} else {
+		before, targetID = t.Health, t.ID
+		pvx, pvy, pvz = t.VX, t.VY, t.VZ
+		src.Fire = enchLevel(st.ench, "minecraft:fire_aspect") > 0 // モブにはまだ燃える状態がないので、倒したときに焼けたドロップにするだけ
+		hurt = t.Hurt(src, total)
+	}
 	if !hurt {
 		s.playerSound(p, "minecraft:entity.player.attack.nodamage")
 		return
 	}
-	kb := float32(0) // getKnockback: attack_knockback 属性(0)/2
+	kb := float32(enchLevel(st.ench, "minecraft:knockback")) // getKnockback: attack_knockback 属性(0) + 反動のエンチャント
 	if sprintKnock {
-		kb += 0.5
+		kb += 1
 	}
-	s.causeExtraKnockback(p, t, kb, mob.Vec3{X: pvx, Y: pvy, Z: pvz})
-	if sweep {
+	kb *= 0.5
+	if tp != nil {
+		if kb > 0 {
+			r := float64(p.yaw * 0.017453292)
+			s.playerKnockback(tp, float64(kb), float64(mob.Sin(r)), -float64(mob.Cos(r)))
+			p.sv.sprinting = false
+		}
+	} else {
+		s.causeExtraKnockback(p, t, kb, mob.Vec3{X: pvx, Y: pvy, Z: pvz})
+	}
+	if lv := enchLevel(st.ench, "minecraft:fire_aspect"); lv > 0 && tp != nil { // post_attack: ignite linear(4, 4) 秒(直接の攻撃のとき)
+		s.igniteTarget(projTarget{id: targetID, p: tp}, int32(linear(4, 4, lv)*20))
+	}
+	if sweep && t != nil {
 		s.doSweepAttack(p, t, f, src, f2)
 	}
 	// attackVisualEffects
 	if crit {
 		s.playerSound(p, "minecraft:entity.player.attack.crit")
-		s.animate(t.ID, 4) // Player.crit
+		s.animate(targetID, 4) // Player.crit
 	}
 	if !crit && !sweep && !sprintKnock {
 		if strong {
@@ -208,7 +247,11 @@ func (s *Server) playerAttack(p *Player, e *mobEntry) {
 		p.sendInventory()
 	}
 	// damageStatsAndHearts: ダメージの指標(2 より大きいとき)
-	if d := before - t.Health; d > 2 {
+	if tp != nil {
+		if d := before - tp.sv.health; d > 2 {
+			s.sendParticle("minecraft:damage_indicator", tp.x, tp.y+projPlayerHeight(tp)*0.5, tp.z, int32(float64(d)*0.5), 0.1, 0, 0.1, 0.2)
+		}
+	} else if d := before - t.Health; d > 2 {
 		s.sendParticle("minecraft:damage_indicator", t.X, t.Y+float64(t.Dims[1])*0.5, t.Z, int32(float64(d)*0.5), 0.1, 0, 0.1, 0.2)
 	}
 	p.addExhaustion(0.1)
@@ -338,3 +381,18 @@ func (s *Server) sendParticle(name string, x, y, z float64, count int32, dx, dy,
 }
 
 var _ = mrand.Int64
+
+// mobAttackPlayer は Mob.doHurtTarget(プレイヤー相手): mob_attack のダメージ、攻撃の knockback(attack_knockback + 0.5 倍)、
+// 武器が斧なら盾を無効化。近接で殴るモブがまだないので、呼び出し元は今のところテストだけ。
+func (s *Server) mobAttackPlayer(m *mob.Mob, p *Player, damage float32, knockback float32, weapon string) bool {
+	ds := &dmgSrc{cause: m.ID, direct: m.ID, causeTr: "entity.minecraft." + m.T.Name[len("minecraft:"):], hasPos: true, x: m.X, y: m.Y, z: m.Z, melee: true, livingCause: true}
+	ds.disableSecs = attackerDisableSeconds(weapon)
+	if !s.hurtSrc(p, "minecraft:mob_attack", damage, ds) {
+		return false
+	}
+	if knockback > 0 {
+		r := float64(m.Yaw * 0.017453292)
+		s.playerKnockback(p, float64(knockback)*0.5, float64(mob.Sin(r)), -float64(mob.Cos(r)))
+	}
+	return true
+}

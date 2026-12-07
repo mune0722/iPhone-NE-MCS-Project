@@ -216,12 +216,25 @@ type dmgSrc struct {
 	pierce         bool // 貫通する矢(盾を無視する)
 	hasPos         bool
 	x, y, z        float64 // 発生源の位置(盾の向きの判定に使う)
+	livingCause    bool    // 原因が生き物(プレイヤー以外): ダメージが難易度で変わる(when_caused_by_living_non_player)
+	melee          bool    // 直接殴られた(その位置と逆へ knockback 0.4)
+	disableSecs    float32 // 攻撃者の武器が盾を使えなくする秒数(斧)
 }
 
 // hurtSrc は hurt に原因のエンティティを付けたもの(LivingEntity.hurtServer のダメージの原因・ノックバック)。
 func (s *Server) hurtSrc(p *Player, damageType string, amount float32, src *dmgSrc) bool {
 	sv := &p.sv
 	dt := damageTypes[damageType]
+	if src != nil && src.livingCause { // Player.hurtServer の難易度による補正
+		switch s.world.difficulty {
+		case 0:
+			amount = 0
+		case 1:
+			amount = min(amount/2+1, amount)
+		case 3:
+			amount = amount * 3 / 2
+		}
+	}
 	if sv.dead || amount <= 0 || (p.invulnerableMode() && !dt.bypass) { // Player.hurtServer の abilities.invulnerable
 		return false
 	}
@@ -240,6 +253,9 @@ func (s *Server) hurtSrc(p *Player, damageType string, amount float32, src *dmgS
 	blocked := s.applyItemBlocking(p, damageType, amount, src)
 	amount -= blocked
 	wasBlocked := blocked > 0
+	if wasBlocked && src != nil && src.disableSecs > 0 { // 攻撃者の武器による盾の無効化
+		s.disableShield(p, src.disableSecs)
+	}
 	if mob.DamageIs("damages_helmet", damageType) && !p.inv[5].empty() { // LivingEntity.hurtServer: 頭の防具を傷め(doHurtEquipment HEAD)、ダメージは 0.75 倍
 		s.hurtHelmet(p, damageType, amount)
 		amount *= 0.75
@@ -293,6 +309,9 @@ func (s *Server) hurtSrc(p *Player, damageType string, amount float32, src *dmgS
 	if src != nil && src.projectile && !mob.DamageIs("no_knockback", damageType) && !(wasBlocked && rem <= 0) {
 		s.playerKnockback(p, 0.4, -src.projVX, -src.projVZ)
 	}
+	if src != nil && src.melee && !mob.DamageIs("no_knockback", damageType) && !(wasBlocked && rem <= 0) { // 殴った相手の位置から離れる向きへ
+		s.playerKnockback(p, 0.4, src.x-p.x, src.z-p.z)
+	}
 	if sv.health <= 0 {
 		if !s.checkTotemDeathProtection(p, damageType) {
 			s.die(p, damageType, src)
@@ -327,6 +346,8 @@ var damageTypes = map[string]struct {
 	"minecraft:arrow":          {0.1, "death.attack.arrow", false, false},
 	"minecraft:trident":        {0.1, "death.attack.trident", false, false},
 	"minecraft:thrown":         {0.1, "death.attack.thrown", false, false},
+	"minecraft:player_attack":  {0.1, "death.attack.player", false, false},
+	"minecraft:mob_attack":     {0.1, "death.attack.mob", false, false},
 	"minecraft:ender_pearl":    {0, "death.fell.accident.generic", false, false}, // fall_variants
 }
 

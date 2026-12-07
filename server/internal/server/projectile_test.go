@@ -312,3 +312,39 @@ func TestSnowballAndPearl(t *testing.T) {
 		t.Fatal("パールが減っていない")
 	}
 }
+
+func TestPvPAttackAndAxeDisablesShield(t *testing.T) {
+	s, a := projTestServer()
+	b := &Player{s: s, gamemode: 0, sv: newSurvival(), eid: 2, name: "B", out: make(chan []byte, 10000), closed: make(chan struct{}), joined: true}
+	b.x, b.y, b.z = 0.5, 200, 2.5
+	b.onGround = true
+	s.players[b.eid] = b
+	a.yaw, a.pitch = 0, 0 // +z 向き
+	a.inv[36] = stack{id: item.ID("minecraft:diamond_sword"), n: 1, ench: ""}
+	s.atkState(a).ticker = 100
+	hp := b.sv.health
+	s.handleAttack(a, b.eid)
+	if !(b.sv.health < hp) {
+		t.Fatalf("プレイヤーに当たっていない: %v", b.sv.health)
+	}
+	// pvp を切ると当たらない
+	s.rules.Set("pvp", 0)
+	hp = b.sv.health
+	s.atkState(a).ticker = 100
+	s.handleAttack(a, b.eid)
+	if b.sv.health != hp {
+		t.Fatal("pvp=false なのに当たった")
+	}
+	s.rules.Set("pvp", 1)
+	// 斧は盾を無効化する
+	b.inv[45] = stack{id: item.ID("minecraft:shield"), n: 1}
+	b.yaw = 180 // -z(攻撃者の方)向き
+	b.sv.useSlot, b.sv.useLeft = 45, maxUseDuration-10
+	a.inv[36] = stack{id: item.ID("minecraft:diamond_axe"), n: 1}
+	s.atkState(a).ticker = 100
+	b.sv.invulnerable = 0
+	s.handleAttack(a, b.eid)
+	if b.sv.useSlot >= 0 || !b.onCooldown("minecraft:shield") {
+		t.Fatalf("盾が無効になっていない: use=%d", b.sv.useSlot)
+	}
+}
