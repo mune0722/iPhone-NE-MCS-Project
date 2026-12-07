@@ -672,6 +672,8 @@ func (e *Element) place(reg *feature.Region, pos, pivot [3]int32, rot Rotation, 
 
 // PostProcess は PoolElementStructurePiece.postProcess(WorldGenLevel, ..., writeBB, chunkPos, pivot)。
 func (p *Piece) PostProcess(reg *feature.Region, rnd feature.Random, writeBB BBox, pivot [3]int32) {
+	// 未対応のプロセッサー(capped など)に当たったピースは置かない(サーバーを落とさない)
+	defer func() { _ = recover() }()
 	p.Element.place(reg, [3]int32{p.X, p.Y, p.Z}, pivot, p.Rot, &writeBB, rnd, p.Liquid)
 }
 

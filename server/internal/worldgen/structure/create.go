@@ -56,7 +56,13 @@ func (s *State) CreateStarts(w World, cx, cz int32) map[string]*Start {
 	return out
 }
 
-func (s *State) tryGenerate(w World, name string, cx, cz int32, out map[string]*Start) bool {
+func (s *State) tryGenerate(w World, name string, cx, cz int32, out map[string]*Start) (ok bool) {
+	// 未対応の仕様(pool_aliases など)に当たって panic しても、サーバーを落とさず「生成しなかった」ことにする
+	defer func() {
+		if r := recover(); r != nil {
+			ok = false
+		}
+	}()
 	st, err := GetStructure(name)
 	if err != nil || !st.Supported() {
 		return false
