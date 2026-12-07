@@ -154,9 +154,12 @@ func (m *Mob) tickDeath() {
 }
 
 // causeFall は LivingEntity.causeFallDamage(落下ダメージ。鶏は受けない)。
-func (m *Mob) causeFall(dist float64, mult float32) {
+func (m *Mob) causeFall(dist float64, mult float32, damageType string) bool {
 	if m.T == Chicken {
-		return
+		return false
+	}
+	if damageType == "" {
+		damageType = "minecraft:fall"
 	}
 	d := m.calculateFallDamage(dist, mult)
 	if d > 0 {
@@ -165,8 +168,10 @@ func (m *Mob) causeFall(dist float64, mult float32) {
 			name = "minecraft:entity.generic.big_fall"
 		}
 		m.playSound(name, 1, 1)
-		m.Hurt(DamageSource{Type: "minecraft:fall"}, float32(d))
+		m.Hurt(DamageSource{Type: damageType}, float32(d))
+		return true
 	}
+	return false
 }
 
 // calculateFallDamage は LivingEntity.calculateFallDamage(floor((fallDistance - safe_fall_distance) × 係数 × fall_damage_multiplier))。

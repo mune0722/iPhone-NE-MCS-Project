@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
 	"math"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
@@ -262,6 +263,7 @@ var damageTypes = map[string]struct {
 	"minecraft:magic":          {0, "death.attack.magic", false, false},
 	"minecraft:wither":         {0, "death.attack.wither", false, false},
 	"minecraft:explosion":      {0.1, "death.attack.explosion", false, false},
+	"minecraft:stalagmite":     {0, "death.attack.stalagmite", false, false},
 	"minecraft:falling_anvil":  {0.1, "death.attack.anvil", false, false},
 	"minecraft:falling_block":  {0.1, "death.attack.fallingBlock", false, false},
 }
@@ -375,28 +377,40 @@ func (s *Server) checkFall(p *Player, dy float64, onGround bool) {
 		return
 	}
 	if sv.fallDistance > 0 {
-		below := blockstate.States[s.peekBlock(bx, int(math.Floor(p.y-0.2)), bz)].Block
-		mult := float32(1)
-		switch below {
-		case "minecraft:hay_block", "minecraft:honey_block":
-			mult = 0.2
-		case "minecraft:slime_block":
-			mult = 0 // 跳ね返る(しゃがむと普通に落ちるが、跳ね返り自体はクライアント)
-			if p.sneak {
-				mult = 1
-			}
-		default:
-			if len(below) > 4 && below[len(below)-4:] == "_bed" {
-				mult = 0.5
-			}
+		// Block.fallOn(足元 = getOnPos)→ Entity.causeFallDamage
+		fx, fy, fz := bx, int(math.Floor(p.y-0.2)), bz
+		plan := s.fallOnBlock(fx, fy, fz, s.playerFallEntity(p), sv.fallDistance)
+		if plan.PreSound != "" {
+			s.playSound(plan.PreSound, 7, p.x, p.y, p.z, plan.PreVol, plan.PrePitch)
 		}
-		// LivingEntity.calculateFallDamage: floor((距離 + 1e-6 - 安全距離 3) × 倍率 × 属性 1)
-		dmg := int(math.Floor((sv.fallDistance + 1e-6 - p.attrValue("minecraft:safe_fall_distance")) * float64(mult) * p.attrValue("minecraft:fall_damage_multiplier")))
-		if dmg > 0 && !p.invulnerableMode() {
-			s.hurt(p, "minecraft:fall", float32(dmg))
+		if plan.EntityEvent != 0 {
+			s.broadcastEntityEvent(p.eid, plan.EntityEvent)
+		}
+		if plan.Cause && s.playerCauseFall(p, plan) && plan.PostSound != "" {
+			s.playSound(plan.PostSound, 7, p.x, p.y, p.z, plan.PostVol, plan.PostPitch)
 		}
 	}
 	sv.fallDistance = 0
+}
+
+// playerCauseFall は LivingEntity.causeFallDamage(calculateFallDamage → 音 → hurt)。ダメージが入ったら true。
+func (s *Server) playerCauseFall(p *Player, plan placement.FallPlan) bool {
+	// LivingEntity.calculateFallDamage: floor((距離 + 1e-6 - 安全距離 3) × 倍率 × 属性 1)
+	dmg := int(math.Floor((plan.Dist + 1e-6 - p.attrValue("minecraft:safe_fall_distance")) * float64(plan.Mult) * p.attrValue("minecraft:fall_damage_multiplier")))
+	if dmg <= 0 || p.invulnerableMode() {
+		return false
+	}
+	typ := plan.DamageType
+	if typ == "" {
+		typ = "minecraft:fall"
+	}
+	snd := "minecraft:entity.generic.small_fall"
+	if dmg > 4 {
+		snd = "minecraft:entity.generic.big_fall"
+	}
+	s.playSound(snd, 7, p.x, p.y, p.z, 1, 1) // getFallDamageSound
+	s.hurt(p, typ, float32(dmg))
+	return true
 }
 
 func isLava(t string) bool { return len(t) >= 4 && (t[len(t)-4:] == "lava") }

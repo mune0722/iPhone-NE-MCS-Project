@@ -554,6 +554,14 @@ func (e *Engine) FallingLanded(x, y, z int, state uint16, convert bool) bool {
 	return ok
 }
 
+// FallOn は Block.fallOn(着地面 (x,y,z) の状態 s):ブロックへの作用(耕地・ウミガメの卵)は反映済みで、実体への作用を返す。
+func (e *Engine) FallOn(x, y, z int, s uint16, ent placement.FallEntity, dist float64) placement.FallPlan {
+	o := e.ops()
+	plan := o.FallOn([3]int{x, y, z}, s, ent, dist)
+	e.apply(o.Result())
+	return plan
+}
+
 // ScheduleWaterTick は LevelAccessor.scheduleTick(pos, Fluids.WATER, 間隔):水を含むブロックにしたあとの水の予約(バケツなど)。
 func (e *Engine) ScheduleWaterTick(x, y, z int) {
 	e.schedule(x, y, z, mkType(Water, true), e.tickDelay(Water))

@@ -70,3 +70,52 @@ func TestFallingAndTntPersistence(t *testing.T) {
 		}
 	}
 }
+
+// Block.fallOn: 耕地は十分な距離(乱数 < 距離 - 0.5)で土になり、距離 1.5 未満では何も起きない。ウミガメの卵は 1/3 で減る。
+func TestFallOnFarmlandAndTurtleEgg(t *testing.T) {
+	s := New(Config{Port: 0, Seed: 1}, nil, 32)
+	farm := uint16(stateIDOf("minecraft:farmland"))
+	s.level.Set(0, 199, 0, farm)
+	s.level.Set(5, 199, 0, farm)
+	e := s.playerFallEntity(&Player{})
+	small := e
+	small.BbW, small.BbH = 0.3, 0.3 // 体積 0.027 ≤ 0.512
+	s.fallOnBlock(5, 199, 0, small, 100)
+	if s.level.Get(5, 199, 0) != farm {
+		t.Fatal("小さい実体が耕地を壊した")
+	}
+	s.fallOnBlock(0, 199, 0, e, 0.4) // 乱数 < -0.1 は起きない
+	if s.level.Get(0, 199, 0) != farm {
+		t.Fatal("距離 0.4 で耕地が壊れた")
+	}
+	s.fallOnBlock(0, 199, 0, e, 100) // 乱数 < 99.5 は必ず当たる
+	if s.level.Get(0, 199, 0) != uint16(stateIDOf("minecraft:dirt")) {
+		t.Fatal("耕地が土にならない")
+	}
+	egg, _ := blockstate.ID("minecraft:turtle_egg", map[string]string{"eggs": "4", "hatch": "0"})
+	s.level.Set(2, 199, 2, uint16(egg))
+	for i := 0; i < 400 && s.level.Get(2, 199, 2) == uint16(egg); i++ {
+		s.fallOnBlock(2, 199, 2, e, 0)
+	}
+	if s.level.Get(2, 199, 2) == uint16(egg) {
+		t.Fatal("ウミガメの卵が減らない")
+	}
+	// 粘液ブロックは sneak でなければ倍率 0、sneak なら何もしない(causeFallDamage を呼ばない)。
+	s.level.Set(3, 199, 3, uint16(stateIDOf("minecraft:slime_block")))
+	if p := s.fallOnBlock(3, 199, 3, e, 10); !p.Cause || p.Mult != 0 {
+		t.Fatal(p)
+	}
+	e.SuppressBounce = true
+	if p := s.fallOnBlock(3, 199, 3, e, 10); p.Cause {
+		t.Fatal(p)
+	}
+	s.level.Set(4, 199, 4, uint16(stateIDOf("minecraft:hay_block")))
+	if p := s.fallOnBlock(4, 199, 4, e, 10); p.Mult != 0.2 || p.Dist != 10 {
+		t.Fatal(p)
+	}
+	bed := uint16(stateIDOf("minecraft:red_bed"))
+	s.level.Set(4, 199, 6, bed)
+	if p := s.fallOnBlock(4, 199, 6, e, 10); p.Mult != 1 || p.Dist != 5 {
+		t.Fatal(p)
+	}
+}

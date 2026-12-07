@@ -286,24 +286,48 @@ func (m *Mob) checkFallDamage(ya float64, onGround bool, x, y, z int) {
 	}
 	if onGround {
 		if m.FallDistance > 0 {
-			m.causeFall(m.FallDistance, fallMultiplier(st(m.W, x, y, z).Block))
+			m.fallOn(x, y, z)
 		}
 		m.FallDistance = 0
 	}
 }
 
-// fallMultiplier は Block.fallOn の damageMultiplier(干し草 0.2・ベッド 0.5・粘液ブロック 0、他 1)。
-func fallMultiplier(block string) float32 {
-	switch block {
-	case "minecraft:hay_block":
-		return 0.2
-	case "minecraft:slime_block":
-		return 0
+// FallPlan は Block.fallOn が決めた Entity.causeFallDamage の引数(サーバーが耕地・ウミガメの卵などの副作用まで済ませる)。
+type FallPlan struct {
+	Cause      bool
+	Dist       float64
+	Mult       float32
+	DamageType string // 空なら minecraft:fall
+	PostSound  string // causeFallDamage が真を返したときの Entity.playSound
+	PostVol    float32
+	PostPitch  float32
+}
+
+// FallOnWorld は Block.fallOn を実装した World(任意)。
+type FallOnWorld interface {
+	FallOn(m *Mob, x, y, z int, dist float64) FallPlan
+}
+
+// fallOn は Entity.checkFallDamage の Block.fallOn → causeFallDamage。
+func (m *Mob) fallOn(x, y, z int) {
+	if fw, ok := m.W.(FallOnWorld); ok {
+		p := fw.FallOn(m, x, y, z, m.FallDistance)
+		if p.Cause && m.causeFall(p.Dist, p.Mult, p.DamageType) && p.PostSound != "" {
+			m.playSound(p.PostSound, p.PostVol, p.PostPitch)
+		}
+		return
 	}
-	if len(block) > 4 && block[len(block)-4:] == "_bed" {
-		return 0.5
+	block := st(m.W, x, y, z).Block
+	switch {
+	case block == "minecraft:hay_block":
+		m.causeFall(m.FallDistance, 0.2, "")
+	case block == "minecraft:slime_block":
+		m.causeFall(m.FallDistance, 0, "")
+	case len(block) > 4 && block[len(block)-4:] == "_bed":
+		m.causeFall(m.FallDistance*float64(float32(1)-0.5), 1, "") // Properties.fallDistanceReduction(0.5)
+	default:
+		m.causeFall(m.FallDistance, 1, "")
 	}
-	return 1
 }
 
 // fallResetting は move の途中で水・はしご・蜘蛛の巣などを通ったか(ClipContext.Block.FALLDAMAGE_RESETTING)。

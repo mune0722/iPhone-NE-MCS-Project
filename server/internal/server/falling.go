@@ -11,6 +11,7 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/command"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
@@ -107,7 +108,18 @@ func (s *Server) tickFalling() {
 func (s *Server) stepFalling(f *entity.Falling, w itemWorld) {
 	f.Time++
 	if landed := f.Move(w, s.fallingInWater(f)); landed > 0 {
-		s.fallingCauseFallDamage(f, landed) // Block.fallOn → Entity.causeFallDamage(fallDistance, 1.0F, fall)
+		// Block.fallOn(着地面 = getOnPos)→ FallingBlockEntity.causeFallDamage(距離だけ使い、倍率は無視)
+		fx, _, fz := f.BlockPos()
+		plan := s.fallOnBlock(fx, int(math.Floor(f.Y-0.2)), fz, placement.FallEntity{}, landed)
+		if plan.PreSound != "" {
+			s.playSound(plan.PreSound, 4, f.X, f.Y, f.Z, plan.PreVol, plan.PrePitch)
+		}
+		if plan.EntityEvent != 0 {
+			s.broadcastEntityEvent(f.ID, plan.EntityEvent)
+		}
+		if plan.Cause {
+			s.fallingCauseFallDamage(f, plan.Dist)
+		}
 	}
 	x, y, z := f.BlockPos()
 	st := &blockstate.States[f.State]
