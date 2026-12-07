@@ -93,3 +93,61 @@
 {"cmd": "execute if biome 0 64 0 minecraft:plains", "out": "That position is not loaded"}
 {"cmd": "execute if biome 0 64 0 #minecraft:is_ocean", "out": "That position is not loaded"}
 {"cmd": "execute unless biome 0 64 0 minecraft:plains", "out": "That position is not loaded"}
+{"cmd": "data get storage test:a", "out": "Storage test:a has the following contents: {}"}
+{"cmd": "data merge storage test:a {x:1,y:\"hi\",l:[1,2,3]}", "out": "Modified storage test:a"}
+{"cmd": "data get storage test:a", "out": "Storage test:a has the following contents: {x: 1, y: \"hi\", l: [1, 2, 3]}"}
+{"cmd": "data get storage test:a x", "out": "Storage test:a has the following contents: 1"}
+{"cmd": "data get storage test:a y", "out": "Storage test:a has the following contents: \"hi\""}
+{"cmd": "data get storage test:a l", "out": "Storage test:a has the following contents: [1, 2, 3]"}
+{"cmd": "data get storage test:a l[1]", "out": "Storage test:a has the following contents: 2"}
+{"cmd": "data get storage test:a nosuch", "out": "Found no elements matching nosuch"}
+{"cmd": "data get storage test:a x 2.5", "out": "x in storage test:a after scale factor of 2.50 is 2"}
+{"cmd": "data modify storage test:a l append value 4", "out": "Modified storage test:a"}
+{"cmd": "data get storage test:a l", "out": "Storage test:a has the following contents: [1, 2, 3, 4]"}
+{"cmd": "data modify storage test:a l prepend value 0", "out": "Modified storage test:a"}
+{"cmd": "data modify storage test:a l insert 2 value 9", "out": "Modified storage test:a"}
+{"cmd": "data get storage test:a l", "out": "Storage test:a has the following contents: [0, 1, 9, 2, 3, 4]"}
+{"cmd": "data modify storage test:a z set from storage test:a x", "out": "Modified storage test:a"}
+{"cmd": "data get storage test:a z", "out": "Storage test:a has the following contents: 1"}
+{"cmd": "data modify storage test:a y set value \"yo\"", "out": "Modified storage test:a"}
+{"cmd": "data modify storage test:a y set value \"yo\"", "out": "Nothing changed. The specified properties already have these values"}
+{"cmd": "data remove storage test:a z", "out": "Modified storage test:a"}
+{"cmd": "data remove storage test:a z", "out": "Nothing changed. The specified properties already have these values"}
+{"cmd": "data merge storage test:a {x:1}", "out": "Nothing changed. The specified properties already have these values"}
+{"cmd": "execute store result storage test:a r int 1 run data get storage test:a l", "out": "Storage test:a has the following contents: [0, 1, 9, 2, 3, 4]"}
+{"cmd": "data get storage test:a r", "out": "Storage test:a has the following contents: 6"}
+{"cmd": "execute store success storage test:a s byte 1 run data get storage test:a nosuch", "out": "Found no elements matching nosuch"}
+{"cmd": "data get storage test:a s", "out": "Storage test:a has the following contents: 0b"}
+{"cmd": "execute if data storage test:a x", "out": "Test passed. Count: 1"}
+{"cmd": "execute if data storage test:a nosuch", "out": "Test failed"}
+{"cmd": "execute unless data storage test:a nosuch", "out": "Test passed"}
+{"cmd": "execute if data storage test:a l[]", "out": "Test passed. Count: 6"}
+{"cmd": "data get storage test:a {}", "out": "Storage test:a has the following contents: {r: 6, s: 0b, x: 1, y: \"yo\", l: [0, 1, 9, 2, 3, 4]}"}
+{"cmd": "data modify storage test:b m merge value {a:1}", "out": "Modified storage test:b"}
+{"cmd": "data get storage test:b", "out": "Storage test:b has the following contents: {m: {a: 1}}"}
+{"cmd": "bossbar list", "out": "There are no custom bossbars active"}
+{"cmd": "bossbar add test:b1 \"Hello\"", "out": "Created custom bossbar [Hello]"}
+{"cmd": "bossbar add test:b1 \"Hello\"", "out": "A bossbar already exists with the ID 'test:b1'"}
+{"cmd": "bossbar list", "out": "There are 1 custom bossbar(s) active: [Hello]"}
+{"cmd": "bossbar get test:b1 max", "out": "Custom bossbar [Hello] has a maximum of 100"}
+{"cmd": "bossbar get test:b1 value", "out": "Custom bossbar [Hello] has a value of 0"}
+{"cmd": "bossbar get test:b1 visible", "out": "Custom bossbar [Hello] is currently visible"}
+{"cmd": "bossbar get test:b1 players", "out": "Custom bossbar [Hello] has no players currently online"}
+{"cmd": "bossbar set test:b1 max 50", "out": "Custom bossbar [Hello] has changed maximum to 50"}
+{"cmd": "bossbar set test:b1 max 50", "out": "Nothing changed. That's already the maximum of this bossbar"}
+{"cmd": "bossbar set test:b1 value 20", "out": "Custom bossbar [Hello] has changed value to 20"}
+{"cmd": "bossbar set test:b1 value 100", "out": "Custom bossbar [Hello] has changed value to 100"}
+{"cmd": "bossbar get test:b1 value", "out": "Custom bossbar [Hello] has a value of 100"}
+{"cmd": "bossbar set test:b1 color red", "out": "Custom bossbar [Hello] has changed color"}
+{"cmd": "bossbar set test:b1 color red", "out": "Nothing changed. That's already the color of this bossbar"}
+{"cmd": "bossbar set test:b1 style notched_10", "out": "Custom bossbar [Hello] has changed style"}
+{"cmd": "bossbar set test:b1 name \"World\"", "out": "Custom bossbar [World] has been renamed"}
+{"cmd": "bossbar set test:b1 visible false", "out": "Custom bossbar [World] is now hidden"}
+{"cmd": "bossbar set test:b1 visible false", "out": "Nothing changed. The bossbar is already hidden"}
+{"cmd": "bossbar set test:b1 players", "out": "Nothing changed. Those players are already on the bossbar with nobody to add or remove"}
+{"cmd": "execute store result bossbar test:b1 value run data get storage test:a x", "out": "Storage test:a has the following contents: 1"}
+{"cmd": "bossbar get test:b1 value", "out": "Custom bossbar [World] has a value of 1"}
+{"cmd": "bossbar get test:nosuch value", "out": "No bossbar exists with the ID 'test:nosuch'"}
+{"cmd": "bossbar remove test:nosuch", "out": "No bossbar exists with the ID 'test:nosuch'"}
+{"cmd": "bossbar remove test:b1", "out": "Removed custom bossbar [World]"}
+{"cmd": "bossbar list", "out": "There are no custom bossbars active"}

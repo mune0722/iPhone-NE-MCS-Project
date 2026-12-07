@@ -93,3 +93,61 @@ execute positioned over world_surface run say hi
 execute if biome 0 64 0 minecraft:plains
 execute if biome 0 64 0 #minecraft:is_ocean
 execute unless biome 0 64 0 minecraft:plains
+data get storage test:a
+data merge storage test:a {x:1,y:"hi",l:[1,2,3]}
+data get storage test:a
+data get storage test:a x
+data get storage test:a y
+data get storage test:a l
+data get storage test:a l[1]
+data get storage test:a nosuch
+data get storage test:a x 2.5
+data modify storage test:a l append value 4
+data get storage test:a l
+data modify storage test:a l prepend value 0
+data modify storage test:a l insert 2 value 9
+data get storage test:a l
+data modify storage test:a z set from storage test:a x
+data get storage test:a z
+data modify storage test:a y set value "yo"
+data modify storage test:a y set value "yo"
+data remove storage test:a z
+data remove storage test:a z
+data merge storage test:a {x:1}
+execute store result storage test:a r int 1 run data get storage test:a l
+data get storage test:a r
+execute store success storage test:a s byte 1 run data get storage test:a nosuch
+data get storage test:a s
+execute if data storage test:a x
+execute if data storage test:a nosuch
+execute unless data storage test:a nosuch
+execute if data storage test:a l[]
+data get storage test:a {}
+data modify storage test:b m merge value {a:1}
+data get storage test:b
+bossbar list
+bossbar add test:b1 "Hello"
+bossbar add test:b1 "Hello"
+bossbar list
+bossbar get test:b1 max
+bossbar get test:b1 value
+bossbar get test:b1 visible
+bossbar get test:b1 players
+bossbar set test:b1 max 50
+bossbar set test:b1 max 50
+bossbar set test:b1 value 20
+bossbar set test:b1 value 100
+bossbar get test:b1 value
+bossbar set test:b1 color red
+bossbar set test:b1 color red
+bossbar set test:b1 style notched_10
+bossbar set test:b1 name "World"
+bossbar set test:b1 visible false
+bossbar set test:b1 visible false
+bossbar set test:b1 players
+execute store result bossbar test:b1 value run data get storage test:a x
+bossbar get test:b1 value
+bossbar get test:nosuch value
+bossbar remove test:nosuch
+bossbar remove test:b1
+bossbar list
