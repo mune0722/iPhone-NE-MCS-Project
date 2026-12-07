@@ -371,3 +371,18 @@ func (l *Level) Spawn() (x, z int) {
 	})
 	return l.spawnX, l.spawnZ
 }
+
+// LightAt は (x,y,z) の空の光と明かりの光(読み込まれていないチャンクは 0)。
+func (l *Level) LightAt(x, y, z int) (sky, block int) {
+	c := l.Peek(x>>4, z>>4)
+	if c == nil || y < chunk.MinY || y >= chunk.MinY+chunk.Height {
+		return 0, 0
+	}
+	si := (y - chunk.MinY) >> 4
+	sec := c.Sections[si]
+	if sec == nil {
+		return 15, 0
+	}
+	a, b := sec.Light(x&15, y&15, z&15)
+	return int(a), int(b)
+}

@@ -86,3 +86,42 @@ func TestSugarCaneRandomTick(t *testing.T) {
 		t.Fatalf("(0,2,0)=%s", n)
 	}
 }
+
+func randomTickSetup(w *mapWorld) *Engine {
+	e := New(w)
+	e.RandomTickSpeed = 3000
+	e.RandomChunks = func() [][2]int { return [][2]int{{0, 0}} }
+	e.Light = func(x, y, z int) (int, int) { return 15, 0 }
+	e.SkyDarken = func() int { return 0 }
+	return e
+}
+
+// 小麦は明るければ age が進む。
+func TestWheatGrows(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 0, 0, bs(t, "farmland", map[string]string{"moisture": "7"}))
+	w.Set(1, 0, 0, bs(t, "water", map[string]string{"level": "0"}))
+	w.Set(0, 1, 0, bs(t, "wheat", map[string]string{"age": "0"}))
+	run(e, 300)
+	if prop(w.Get(0, 1, 0), "age") != "7" {
+		t.Fatalf("age=%s", prop(w.Get(0, 1, 0), "age"))
+	}
+}
+
+// 草は明るければ隣の土に広がり、覆われると土に戻る。
+func TestGrassSpreads(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 0, 0, bs(t, "grass_block", map[string]string{"snowy": "false"}))
+	w.Set(1, 0, 0, bs(t, "dirt", nil))
+	run(e, 100)
+	if n := blockstate.States[w.Get(1, 0, 0)].Block; n != "minecraft:grass_block" {
+		t.Fatalf("(1,0,0)=%s", n)
+	}
+	w.Set(0, 1, 0, bs(t, "stone", nil))
+	run(e, 100)
+	if n := blockstate.States[w.Get(0, 0, 0)].Block; n != "minecraft:dirt" {
+		t.Fatalf("(0,0,0)=%s", n)
+	}
+}

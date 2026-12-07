@@ -54,6 +54,10 @@ type Engine struct {
 	// OnMoving は、動くピストンのブロックエンティティができたときに呼ばれる(クライアントへ送るのに使う)。
 	OnMoving func(m *placement.MovingPiston)
 	// RandomTickSpeed は gamerule random_tick_speed。RandomChunks はランダムティックを受けるチャンク(プレイヤーの近くで読み込まれているもの)。
+	// Light は (x,y,z) の空の光と明かりの光。SkyDarken は Level.getSkyDarken(夜や雨で暗くなる分)。無ければ光は 0。
+	Light           func(x, y, z int) (sky, block int)
+	SkyDarken       func() int
+	RainingAt       func(x, y, z int) bool
 	RandomTickSpeed int
 	RandomChunks    func() [][2]int
 	randValue       int32 // Level.randValue(getBlockRandomPos の LCG)
@@ -283,6 +287,35 @@ func (e *Engine) Destroy(x, y, z int) {
 type view struct{ e *Engine }
 
 func (v view) Get(x, y, z int) uint16 { return v.e.get(x, y, z) }
+
+// RawBrightness は LevelReader.getRawBrightness(pos, amount) = max(明かりの光, 空の光 − amount)。
+func (v view) RawBrightness(x, y, z, amount int) int {
+	if v.e.Light == nil {
+		return 0
+	}
+	sky, blk := v.e.Light(x, y, z)
+	return max(blk, sky-amount)
+}
+
+// BlockBrightness は Level.getBrightness(LightLayer.BLOCK, pos)。
+func (v view) BlockBrightness(x, y, z int) int {
+	if v.e.Light == nil {
+		return 0
+	}
+	_, b := v.e.Light(x, y, z)
+	return b
+}
+
+// RainingAt は Level.isRainingAt。
+func (v view) RainingAt(x, y, z int) bool { return v.e.RainingAt != nil && v.e.RainingAt(x, y, z) }
+
+// SkyDarken は Level.getSkyDarken。
+func (v view) SkyDarken() int {
+	if v.e.SkyDarken == nil {
+		return 0
+	}
+	return v.e.SkyDarken()
+}
 
 // LevelState は placement がピストンのブロックエンティティなどを引くための、レベルごとの状態。
 func (v view) LevelState() *placement.LevelState { return &v.e.Level }

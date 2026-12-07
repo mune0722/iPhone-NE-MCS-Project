@@ -159,6 +159,12 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.lootSeq = loot.NewSequences(cfg.Seed)
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
 	s.fl.RandomChunks = s.randomTickChunks
+	s.fl.Light = s.level.LightAt
+	s.fl.SkyDarken = func() int { return s.world.skyDarken() }
+	s.fl.RainingAt = func(x, y, z int) bool { // Level.isRainingAt(近似:雨が降っていて、空の光が 15 の場所)
+		sky, _ := s.level.LightAt(x, y, z)
+		return s.world.rainLevel > 0.2 && sky >= 15
+	}
 	s.fl.OnBlockEvent = s.sendBlockEvent
 	s.fl.OnMoving = s.sendMovingPiston
 	s.fl.OnBroken = func(x, y, z int, old uint16) {
