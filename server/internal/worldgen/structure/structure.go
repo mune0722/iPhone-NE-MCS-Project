@@ -16,7 +16,8 @@ type Structure struct {
 	Step   string
 	Adapt  string // terrain_adaptation(なければ none)
 	Jigsaw *JigsawStructure
-	Mesa   bool // mineshaft の mine_shaft_type が mesa
+	Mesa   bool           // mineshaft の mine_shaft_type が mesa
+	Raw    map[string]any // 構造物の JSON 全体(型ごとの設定を読むため)
 }
 
 var (
@@ -48,6 +49,7 @@ func GetStructure(name string) (*Structure, error) {
 	}
 	s := &Structure{Name: name, Type: trimNS(j.Type), Biomes: j.Biomes, Step: j.Step, Adapt: trimNS(j.Adapt)}
 	s.Mesa = j.Mine == "mesa"
+	_ = json.Unmarshal(raw, &s.Raw)
 	if s.Type == "jigsaw" {
 		js, err := parseJigsawStructure(name, raw)
 		if err != nil {
@@ -84,7 +86,7 @@ func (s *Structure) Generate(w World, seed int64, cx, cz int32) *Start {
 		px, py, pz, pieces = mineshaftStub(c, s.Mesa)
 		ok = true
 	case singlePieces[s.Type] != nil:
-		px, py, pz, pieces, ok = scatteredGenerate(c, singlePieces[s.Type])
+		px, py, pz, pieces, ok = scatteredGenerate(c, singlePieces[s.Type], s)
 	default:
 		panic("structure: " + s.Type + " は未対応")
 	}

@@ -15,19 +15,21 @@ import (
 type singlePiece struct {
 	width, depth int32
 	make         func(rnd feature.Random, x, z int32) *Piece
-	multi        func(rnd feature.Random, x, z int32) []*Piece // 複数のピースを作る構造物(make の代わり)
+	multi        func(s *Structure, rnd feature.Random, x, z int32) []*Piece // 複数のピースを作る構造物(make の代わり)
 	afterPlace   func(reg *feature.Region, rnd feature.Random, clip BBox, s *Start)
+	oceanFloor   bool // 開始位置の高さに OCEAN_FLOOR_WG を使う(既定は WORLD_SURFACE_WG)
 }
 
 var singlePieces = map[string]*singlePiece{
-	"desert_pyramid": {21, 21, newDesertPyramid, nil, desertAfterPlace},
-	"jungle_temple":  {12, 15, newJunglePyramid, nil, nil},
-	"igloo":          {0, 0, nil, newIglooPieces, nil},
-	"swamp_hut":      {0, 0, newSwampHut, nil, nil},
+	"desert_pyramid": {21, 21, newDesertPyramid, nil, desertAfterPlace, false},
+	"jungle_temple":  {12, 15, newJunglePyramid, nil, nil, false},
+	"igloo":          {0, 0, nil, newIglooPieces, nil, false},
+	"ocean_ruin":     {0, 0, nil, newOceanRuinPieces, nil, true},
+	"swamp_hut":      {0, 0, newSwampHut, nil, nil, false},
 }
 
 // scatteredGenerate は SinglePieceStructure.findGenerationPoint(+ Structure.onTopOfChunkCenter)。
-func scatteredGenerate(c *GenContext, sp *singlePiece) (px, py, pz int32, pieces []*Piece, ok bool) {
+func scatteredGenerate(c *GenContext, sp *singlePiece, st *Structure) (px, py, pz int32, pieces []*Piece, ok bool) {
 	mx, mz := c.ChunkX*16+8, c.ChunkZ*16+8 // ChunkPos.getMiddleBlockX/Z
 	// couldValidBiomeExistOnTopOfChunkCenter = couldStructureExistInColumn(中央, getMinY()-1, getMaxY())
 	if !c.couldStructureExistInColumn(mx, mz, worldMinY-1, worldMaxY) {
@@ -43,11 +45,15 @@ func scatteredGenerate(c *GenContext, sp *singlePiece) (px, py, pz int32, pieces
 		}
 	}
 	// onTopOfChunkCenterWithoutBiomeCheck: 開始位置は (中央, 中央の getFirstOccupiedHeight)
-	py = c.World.BaseHeight(mx, mz, terrain.WorldSurfaceWG) - 1
+	hm := terrain.WorldSurfaceWG
+	if sp.oceanFloor {
+		hm = terrain.OceanFloorWG
+	}
+	py = c.World.BaseHeight(mx, mz, hm) - 1
 	px, pz = mx, mz
 	rnd := feature.Random(c.Random)
 	if sp.multi != nil {
-		pieces = sp.multi(rnd, x0, z0)
+		pieces = sp.multi(st, rnd, x0, z0)
 	} else {
 		pieces = []*Piece{sp.make(rnd, x0, z0)}
 	}

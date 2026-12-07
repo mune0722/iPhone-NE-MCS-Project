@@ -498,13 +498,22 @@ func placeTemplate(reg *feature.Region, t *Template, origin, pivot [3]int32, set
 	}
 	ctx := &procCtx{reg: reg, pivot: pivot}
 
+	// finalizeProcessing を持つプロセッサー(capped)があるときは、範囲の外のブロックも処理した並びが要る
+	needAll := false
+	for _, p := range set.processors {
+		if _, ok := p.(finalizer); ok {
+			needAll = true
+		}
+	}
+
 	// processBlockInfos
 	infos := make([]*BlockInfo, 0, len(pal))
+	origs := make([]*TemplateBlock, 0, len(pal))
 	for i := range pal {
 		tb := &pal[i]
 		rx, ry, rz := set.rot.Transform(tb.Pos[0], tb.Pos[1], tb.Pos[2])
 		wx, wy, wz := rx+origin[0], ry+origin[1], rz+origin[2]
-		if set.bb != nil && !set.bb.IsInside(wx, wy, wz) {
+		if !needAll && set.bb != nil && !set.bb.IsInside(wx, wy, wz) {
 			continue
 		}
 		var nbt map[string]any
@@ -520,6 +529,12 @@ func placeTemplate(reg *feature.Region, t *Template, origin, pivot [3]int32, set
 		}
 		if cur != nil {
 			infos = append(infos, cur)
+			origs = append(origs, tb)
+		}
+	}
+	for _, p := range set.processors {
+		if f, ok := p.(finalizer); ok {
+			infos = f.finalize(ctx, origin, origs, infos)
 		}
 	}
 
