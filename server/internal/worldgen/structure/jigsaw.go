@@ -24,10 +24,16 @@ type Piece struct {
 	GenDepth         int32
 	Junctions        []Junction
 	Liquid           string // liquid_settings(apply_waterlogging / ignore_waterlogging)
+	// ジグソーでないピース(廃坑など)。Impl が非 nil なら Element は nil。
+	Impl   PieceImpl
+	Orient pieceOrient
 }
 
 func (p *Piece) move(dx, dy, dz int32) {
 	p.BB = p.BB.Moved(dx, dy, dz)
+	if p.Impl != nil {
+		p.Impl.MoveExtra(dx, dy, dz)
+	}
 	p.X += dx
 	p.Y += dy
 	p.Z += dz

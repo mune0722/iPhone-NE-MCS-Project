@@ -189,7 +189,11 @@ func (m *Manager) Beardifier(cx, cz int32) *Beardifier {
 				if !p.BB.IntersectsXZ(minX-12, minZ-12, minX+15+12, minZ+15+12) {
 					continue
 				}
-				if p.Element.Projection == "rigid" {
+				if p.Impl != nil {
+					// ジグソーでないピースは Rigid(bb, adaptation, 0)
+					b.pieces = append(b.pieces, beardRigid{p.BB, adapt, 0})
+					include(p.BB)
+				} else if p.Element.Projection == "rigid" {
 					b.pieces = append(b.pieces, beardRigid{p.BB, adapt, p.GroundLevelDelta})
 					include(p.BB)
 				}

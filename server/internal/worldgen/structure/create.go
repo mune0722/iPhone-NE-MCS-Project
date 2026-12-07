@@ -1,7 +1,9 @@
 package structure
 
 // Supported は構造物の生成(findGenerationPoint)を実装済みか。
-func (s *Structure) Supported() bool { return s.Jigsaw != nil && s.Jigsaw.StartJigsaw == "" }
+func (s *Structure) Supported() bool {
+	return (s.Jigsaw != nil && s.Jigsaw.StartJigsaw == "") || s.Type == "mineshaft"
+}
 
 // CreateStarts は ChunkGenerator.createStructures(STRUCTURE_STARTS の段階)。新しいチャンク (cx, cz) に作られる
 // StructureStart を、構造物名 → Start で返す。StructureSet はレジストリ順(名前の昇順)に見る。

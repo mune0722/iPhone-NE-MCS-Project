@@ -684,6 +684,10 @@ func (e *Element) place(reg *feature.Region, pos, pivot [3]int32, rot Rotation, 
 func (p *Piece) PostProcess(reg *feature.Region, rnd feature.Random, writeBB BBox, pivot [3]int32) {
 	// 未対応のプロセッサー(capped など)に当たったピースは置かない(サーバーを落とさない)
 	defer func() { _ = recover() }()
+	if p.Impl != nil {
+		p.Impl.PostProcess(&pieceEnv{reg: reg, p: p, rnd: rnd, clip: writeBB})
+		return
+	}
 	p.Element.place(reg, [3]int32{p.X, p.Y, p.Z}, pivot, p.Rot, &writeBB, rnd, p.Liquid)
 }
 

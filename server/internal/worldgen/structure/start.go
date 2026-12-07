@@ -42,6 +42,15 @@ func (s *Start) NBT() map[string]any {
 
 // NBT は PoolElementStructurePiece.addAdditionalSaveData + StructurePiece.createTag。
 func (p *Piece) NBT() map[string]any {
+	if p.Impl != nil {
+		id, m := p.Impl.Tag()
+		o := int32(-1)
+		if p.Orient.Has {
+			o = dataValue2D(p.Orient.Dir)
+		}
+		m["id"], m["BB"], m["O"], m["GD"] = id, p.BB.Ints(), o, p.GenDepth
+		return m
+	}
 	j := make([]any, len(p.Junctions))
 	for i, x := range p.Junctions {
 		j[i] = map[string]any{
