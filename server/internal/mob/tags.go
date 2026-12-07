@@ -22,5 +22,8 @@ func isCampfire(b string) bool  { return inTag("block", "campfires", b) }
 // DamageIs はダメージの種類のタグ(is_fire など)。
 func damageIs(tag, typ string) bool { return inTag("damage_type", tag, typ) }
 
+// DamageIs は damageIs の公開版(サーバー側のダメージ計算が使う)。
+func DamageIs(tag, typ string) bool { return inTag("damage_type", tag, typ) }
+
 // ItemIn はアイテムのタグ(sheep_food など)。
 func ItemIn(tag, item string) bool { return inTag("item", tag, item) }

@@ -135,6 +135,18 @@ type modifier struct {
 func (p *Player) attrValue(name string) float64 {
 	v := p.attrBaseValue(name)
 	mods := p.sv.attrs[name]
+	if name == "minecraft:explosion_knockback_resistance" || name == "minecraft:burning_time" { // 防具のエンチャントの修飾子
+		if em := p.enchantMods(name); len(em) > 0 {
+			merged := make(map[string]modifier, len(mods)+len(em))
+			for k, v := range mods {
+				merged[k] = v
+			}
+			for k, v := range em {
+				merged[k] = v
+			}
+			mods = merged
+		}
+	}
 	ids := make([]string, 0, len(mods))
 	for id := range mods {
 		ids = append(ids, id)

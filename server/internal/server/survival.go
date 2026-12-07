@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
 	"math"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
@@ -210,6 +211,14 @@ func (s *Server) hurt(p *Player, damageType string, amount float32) bool {
 	if r := sv.effects["minecraft:resistance"]; r != nil && damageType != "minecraft:starve" && damageType != "minecraft:out_of_world" && damageType != "minecraft:generic_kill" {
 		amount = max(amount*float32(25-(r.amp+1)*5)/25, 0)
 	}
+	// getDamageAfterMagicAbsorb の続き: amount <= 0 なら 0、#bypasses_enchantments でなければ防護エンチャント(CombatRules.getDamageAfterMagicAbsorb)
+	if amount <= 0 {
+		amount = 0
+	} else if !mob.DamageIs("bypasses_enchantments", damageType) {
+		if f := p.damageProtection(damageType); f > 0 {
+			amount *= 1 - min(max(f, 0), 20)/25
+		}
+	}
 	// 衝撃吸収(Player.actuallyHurt)
 	after := max(amount-sv.absorption, 0)
 	p.setAbsorption(sv.absorption - (amount - after))
@@ -248,6 +257,7 @@ var damageTypes = map[string]struct {
 	"minecraft:generic_kill":   {0, "death.attack.genericKill", true, false},
 	"minecraft:magic":          {0, "death.attack.magic", false, false},
 	"minecraft:wither":         {0, "death.attack.wither", false, false},
+	"minecraft:explosion":      {0.1, "death.attack.explosion", false, false},
 }
 
 // die は ServerPlayer.die:死亡画面を出し、持ち物をばらまき、全員に死亡メッセージを出す。

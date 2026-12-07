@@ -8,13 +8,14 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/loot"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
 )
 
 // 着火した TNT(PrimedTnt)と爆発(ServerExplosion)。
-// 未対応: 生き物(mob)へのダメージ・ノックバック、爆風防御のエンチャント、ブロックごとの onExplosionHit の上書き(TNT 以外)、
+// 未対応:ブロックごとの onExplosionHit の上書き(TNT 以外)、
 // 水中の爆発の特例、ワールドボーダー、クライアントへの移動パケット(落下ブロックと同じくクライアントが自分で動かす)。
 
 var (
@@ -236,7 +237,7 @@ type stackCollector struct {
 }
 
 // explode は ServerExplosion(TNT:火なし・ブロックを壊す)の explode() と、ServerLevel.explode の送信。
-func (s *Server) explode(cx, cy, cz float64, radius float32, src *entity.Tnt) {
+func (s *Server) explode(cx, cy, cz float64, radius float32, srcTnt *entity.Tnt) {
 	center := [3]float64{cx, cy, cz}
 	// calculateExplodedPositions
 	set := map[[3]int]bool{}
@@ -295,6 +296,7 @@ func (s *Server) explode(cx, cy, cz float64, radius float32, src *entity.Tnt) {
 			item   *entity.Item
 			tnt    *entity.Tnt
 			fall   *entity.Falling
+			mob    *mob.Mob
 		}
 		var ts []target
 		for _, p := range s.players {
@@ -310,6 +312,16 @@ func (s *Server) explode(cx, cy, cz float64, radius float32, src *entity.Tnt) {
 				ts = append(ts, target{pos: [3]float64{p.x, p.y + p.eyeHeight(), p.z}, box: b, player: p})
 			}
 		}
+		for _, me := range s.mh.ents { // 生き物(Entity.ignoreExplosion は動物では偽)
+			m := me.m
+			if m.Removed {
+				continue
+			}
+			bb := m.Box()
+			if in(bb.MinX, bb.MinY, bb.MinZ, bb.MaxX, bb.MaxY, bb.MaxZ) {
+				ts = append(ts, target{pos: [3]float64{m.X, m.EyeY(), m.Z}, box: [6]float64{bb.MinX, bb.MinY, bb.MinZ, bb.MaxX, bb.MaxY, bb.MaxZ}, mob: m})
+			}
+		}
 		for _, it := range s.items {
 			bb := it.Box()
 			if in(bb.MinX, bb.MinY, bb.MinZ, bb.MaxX, bb.MaxY, bb.MaxZ) {
@@ -317,7 +329,7 @@ func (s *Server) explode(cx, cy, cz float64, radius float32, src *entity.Tnt) {
 			}
 		}
 		for _, t := range s.tnts {
-			if t == src {
+			if t == srcTnt {
 				continue // ignoreExplosion は自分自身(source)を除く
 			}
 			bb := t.Box()
@@ -337,6 +349,8 @@ func (s *Server) explode(cx, cy, cz float64, radius float32, src *entity.Tnt) {
 			switch {
 			case t.player != nil:
 				ex, ey, ez = t.player.x, t.player.y, t.player.z
+			case t.mob != nil:
+				ex, ey, ez = t.mob.X, t.mob.Y, t.mob.Z
 			case t.item != nil:
 				ex, ey, ez = t.item.X, t.item.Y, t.item.Z
 			case t.tnt != nil:
@@ -361,16 +375,33 @@ func (s *Server) explode(cx, cy, cz float64, radius float32, src *entity.Tnt) {
 			switch {
 			case t.player != nil:
 				s.hurt(t.player, "minecraft:explosion", amount)
+			case t.mob != nil:
+				// explosion(ダメージの種類)。直接の原因は爆発の元の TNT。発生源の位置は持たない(sourcePositionRaw なし)
+				src := mob.DamageSource{Type: "minecraft:explosion"}
+				if srcTnt != nil {
+					src.Direct = srcTnt.ID
+				}
+				t.mob.Hurt(src, amount)
 			case t.item != nil:
 				if amount >= 5 { // ItemEntity の体力 5
 					t.item.Removed = true
 				}
 			}
-			k := (1 - dist) * float64(seen) // × knockback 1 × (1 − 爆風耐性 0)
+			// × getKnockbackMultiplier(1) × (1 − explosion_knockback_resistance)。動物の属性は既定の 0(防具・エンチャントを着けない)
+			var resist float64
+			if t.player != nil {
+				resist = t.player.attrValue("minecraft:explosion_knockback_resistance")
+			}
+			k := (1 - dist) * float64(seen) * (1 - resist)
 			push := [3]float64{v[0] * k, v[1] * k, v[2] * k}
 			switch {
 			case t.player != nil:
 				hit[t.player] = push
+			case t.mob != nil: // Entity.push(Vec3): 速度に足して needsSync
+				if !math.IsInf(push[0]+push[1]+push[2], 0) && !math.IsNaN(push[0]+push[1]+push[2]) {
+					t.mob.VX, t.mob.VY, t.mob.VZ = t.mob.VX+push[0], t.mob.VY+push[1], t.mob.VZ+push[2]
+					t.mob.NeedsSync = true
+				}
 			case t.item != nil:
 				t.item.VX, t.item.VY, t.item.VZ = t.item.VX+push[0], t.item.VY+push[1], t.item.VZ+push[2]
 				t.item.HasImpulse = true
