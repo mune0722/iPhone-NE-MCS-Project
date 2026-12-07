@@ -302,12 +302,43 @@ func (s *Server) digAction(p *Player, status int32, x, y, z int) {
 	case 1: // ABORT_DESTROY_BLOCK
 		p.digging = false
 	case 2: // STOP_DESTROY_BLOCK
-		if p.digging && p.digPos == [3]int{x, y, z} && progress()*float32(s.tick-p.digStart+1) >= 0.7 {
-			s.dig(p, x, y, z)
+		if p.digging && p.digPos == [3]int{x, y, z} {
+			if !blockstate.States[s.level.Get(x, y, z)].Air {
+				if progress()*float32(s.tick-p.digStart+1) >= 0.7 {
+					p.digging = false
+					s.dig(p, x, y, z)
+					return
+				}
+				// ServerPlayerGameMode: サーバーの tick が遅れていても、壊し終わるまで待って壊す(hasDelayedDestroy)
+				if !p.delayedDig {
+					p.delayedDig, p.delayedPos, p.delayedStart = true, [3]int{x, y, z}, p.digStart
+				}
+			}
 		} else {
 			s.blockUpdate(x, y, z, nil)
 		}
 		p.digging = false
+	}
+}
+
+// tickDelayedDig は ServerPlayerGameMode.tick の hasDelayedDestroy:進みが 1 に達したら壊す。
+func (s *Server) tickDelayedDig(p *Player) {
+	if !p.delayedDig {
+		return
+	}
+	x, y, z := p.delayedPos[0], p.delayedPos[1], p.delayedPos[2]
+	st := &blockstate.States[s.level.Get(x, y, z)]
+	if st.Air {
+		p.delayedDig = false
+		return
+	}
+	f := float32(1)
+	if !p.onGround {
+		f /= 5
+	}
+	if item.DestroyProgress(itemNames[p.inv[36+p.held].id], st.Block, st.Hardness, st.NeedsTool, f)*float32(s.tick-p.delayedStart+1) >= 1 {
+		p.delayedDig = false
+		s.dig(p, x, y, z)
 	}
 }
 

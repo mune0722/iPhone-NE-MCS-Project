@@ -96,6 +96,7 @@ func (s *Server) tickSurvival(p *Player) {
 		return
 	}
 	sv.tickCount++
+	s.tickDelayedDig(p)
 	if sv.invulnerable > 0 {
 		sv.invulnerable--
 	}

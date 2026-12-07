@@ -22,27 +22,30 @@ type Player struct {
 	eid  int32
 
 	// tick ループの中だけで触る
-	x, y, z    float64
-	yaw, pitch float32
-	sneak      bool
-	onGround   bool
-	sv         survival // 体力・空腹など
-	menu       *menu    // 開いている画面
-	carried    stack    // カーソルで持っているアイテム
-	digging    bool     // 採掘中(サバイバル)
-	digPos     [3]int   // 採掘中のブロック
-	digStart   int64    // 採掘を始めた tick
-	moved      bool
-	joined     bool
-	held       int
-	gamemode   int       // 0 サバイバル / 1 クリエイティブ / 2 アドベンチャー / 3 スペクテイター
-	inv        [46]stack // インベントリ(窓 0 の番号どおり)
-	opLevel    int       // 権限レベル(0〜4)
-	tpID       int32
-	sleepPos   *[3]int        // 寝ているベッド(頭)の場所
-	sleepCount int            // sleepCounter(寝てからの tick。起きた後は 110 まで数える)
-	respawn    *respawnConfig // リスポーン地点
-	keptInv    bool           // 直前の死で持ち物を残した(keep_inventory)
+	x, y, z      float64
+	yaw, pitch   float32
+	sneak        bool
+	onGround     bool
+	delayedDig   bool // hasDelayedDestroy
+	delayedPos   [3]int
+	delayedStart int64
+	sv           survival // 体力・空腹など
+	menu         *menu    // 開いている画面
+	carried      stack    // カーソルで持っているアイテム
+	digging      bool     // 採掘中(サバイバル)
+	digPos       [3]int   // 採掘中のブロック
+	digStart     int64    // 採掘を始めた tick
+	moved        bool
+	joined       bool
+	held         int
+	gamemode     int       // 0 サバイバル / 1 クリエイティブ / 2 アドベンチャー / 3 スペクテイター
+	inv          [46]stack // インベントリ(窓 0 の番号どおり)
+	opLevel      int       // 権限レベル(0〜4)
+	tpID         int32
+	sleepPos     *[3]int        // 寝ているベッド(頭)の場所
+	sleepCount   int            // sleepCounter(寝てからの tick。起きた後は 110 まで数える)
+	respawn      *respawnConfig // リスポーン地点
+	keptInv      bool           // 直前の死で持ち物を残した(keep_inventory)
 
 	// 送ったチャンクと、これから送るチャンク
 	chunks       map[[2]int]bool
