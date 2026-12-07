@@ -652,9 +652,10 @@ func (c *shaftCorridor) placeSupport(e *pieceEnv, x0, y0, z, y1, x1 int32) {
 		e.generateBox(x1, y1, z, x1, y1, z, planks, s.caveAir, false)
 	} else {
 		e.generateBox(x0, y1, z, x1, y1, z, planks, s.caveAir, false)
+		// 松明は else 側だけ(javap: i4==0 の枝は 270 へ goto して戻る)
+		e.maybeGenerateBlock(0.05, x0+1, y1, z-1, s.torchS)
+		e.maybeGenerateBlock(0.05, x0+1, y1, z+1, s.torchN)
 	}
-	e.maybeGenerateBlock(0.05, x0+1, y1, z-1, s.torchS)
-	e.maybeGenerateBlock(0.05, x0+1, y1, z+1, s.torchN)
 }
 
 func (e *pieceEnv) hasSturdyNeighbours(x, y, z, n int32) bool {
