@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/loot"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/placement"
 	"math/rand"
 	"net"
 	"path/filepath"
@@ -71,36 +72,37 @@ type Server struct {
 	events chan func()
 
 	// 以下は tick ループの中だけで触る
-	level      *level.Level
-	fl         *fluid.Engine          // 水と溶岩の流れ
-	world      *worldState            // 時計・天気・難易度
-	items      map[int32]*entity.Item // 落ちているアイテム
-	mh         mobHost                // 動物
-	lootSeq    *loot.Sequences        // ルートテーブルの乱数列(ワールドのシード由来)
-	flChanged  [][3]int               // 液体の計算でブロックが変わった場所(送信待ち)
-	main       lightnet.Engine        // 光の計算(iOS では Core ML / Neural Engine)
-	cpu        lightnet.Engine
-	batch      int
-	useCPU     bool
-	compare    bool
-	players    map[int32]*Player
-	nextEID    int32
-	tick       int64
-	rnd        *rand.Rand
-	stats      *statsAcc
-	snapMu     sync.Mutex
-	snap       Stats
-	engineName string
-	lastLight  level.LightStats
-	ops        []opEntry
-	forced     map[string]map[int64]bool // 強制読み込みチャンク(次元 → ChunkPos.pack)
-	border     *border                   // ワールドボーダー
-	rules      *gamerule.Rules           // ゲームルール
-	sb         *command.Scoreboard       // スコアボード
-	access     *access                   // BAN 一覧とホワイトリスト
-	tags       map[[16]byte][]string     // エンティティのタグ(/tag)
-	noSave     bool                      // /save-off
-	spawn      *worldSpawn               // /setworldspawn で決めたスポーン地点
+	level         *level.Level
+	fl            *fluid.Engine             // 水と溶岩の流れ
+	world         *worldState               // 時計・天気・難易度
+	items         map[int32]*entity.Item    // 落ちているアイテム
+	mh            mobHost                   // 動物
+	lootSeq       *loot.Sequences           // ルートテーブルの乱数列(ワールドのシード由来)
+	flChanged     [][3]int                  // 液体の計算でブロックが変わった場所(送信待ち)
+	pendingMoving []*placement.MovingPiston // 送信待ちの、動くピストンのブロックエンティティ
+	main          lightnet.Engine           // 光の計算(iOS では Core ML / Neural Engine)
+	cpu           lightnet.Engine
+	batch         int
+	useCPU        bool
+	compare       bool
+	players       map[int32]*Player
+	nextEID       int32
+	tick          int64
+	rnd           *rand.Rand
+	stats         *statsAcc
+	snapMu        sync.Mutex
+	snap          Stats
+	engineName    string
+	lastLight     level.LightStats
+	ops           []opEntry
+	forced        map[string]map[int64]bool // 強制読み込みチャンク(次元 → ChunkPos.pack)
+	border        *border                   // ワールドボーダー
+	rules         *gamerule.Rules           // ゲームルール
+	sb            *command.Scoreboard       // スコアボード
+	access        *access                   // BAN 一覧とホワイトリスト
+	tags          map[[16]byte][]string     // エンティティのタグ(/tag)
+	noSave        bool                      // /save-off
+	spawn         *worldSpawn               // /setworldspawn で決めたスポーン地点
 }
 
 // worldSpawn は /setworldspawn のスポーン地点。
@@ -156,6 +158,13 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.loadBorder()
 	s.lootSeq = loot.NewSequences(cfg.Seed)
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
+	s.fl.OnBlockEvent = s.sendBlockEvent
+	s.fl.OnMoving = s.sendMovingPiston
+	s.fl.OnBroken = func(x, y, z int, old uint16) {
+		if s.rules.Bool("block_drops") {
+			s.dropBlockLootNoTool(x, y, z, old) // Block.dropResources(state, level, pos, blockEntity)
+		}
+	}
 	if main == nil {
 		s.main = cpu
 		s.useCPU = true

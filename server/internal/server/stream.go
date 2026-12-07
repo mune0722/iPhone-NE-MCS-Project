@@ -392,6 +392,7 @@ func (w fluidWorld) IsLoaded(cx, cz int) bool  { return w.l.Peek(cx, cz) != nil 
 
 // flushFluid は、液体の計算や設置・破壊でブロックが変わった場所を、チャンクを持っている全員に送る。
 func (s *Server) flushFluid() {
+	defer s.flushMoving()
 	if len(s.flChanged) == 0 {
 		return
 	}
