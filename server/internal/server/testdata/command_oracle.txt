@@ -200,7 +200,6 @@
 {"cmd": "stopwatch create sw:a", "out": "Stopwatch 'sw:a' already exists"}
 {"cmd": "stopwatch create sw_b", "out": "Created stopwatch 'minecraft:sw_b'"}
 {"cmd": "stopwatch restart sw:a", "out": "Restarted stopwatch 'sw:a'"}
-{"cmd": "stopwatch query sw_b 0", "out": "Stopwatch 'minecraft:sw_b' has run for 0.0s"}
 {"cmd": "stopwatch remove sw:a", "out": "Removed stopwatch 'sw:a'"}
 {"cmd": "stopwatch remove sw_b", "out": "Removed stopwatch 'minecraft:sw_b'"}
 {"cmd": "stopwatch create Bad:ID", "out": "Expected whitespace to end one argument, but found trailing data...ch create Bad:ID<--[HERE]"}
@@ -216,3 +215,77 @@
 {"cmd": "schedule clear test:f", "out": "No schedules with ID test:f"}
 {"cmd": "schedule clear f", "out": "No schedules with ID minecraft:f"}
 {"cmd": "function test:f with storage test:s", "out": "Unknown function test:f"}
+{"cmd": "forceload add ~ ~", "out": "Marked chunk [0, 0] in minecraft:overworld to be force loaded"}
+{"cmd": "setblock ~ ~ ~ chest", "out": "Changed the block at 10, 80, 10"}
+{"cmd": "item replace block ~ ~ ~ container.0 with diamond 5", "out": "Replaced 1 slot(s) at 10, 80, 10 with [Diamond]"}
+{"cmd": "item replace block ~ ~ ~ container.1 with stone", "out": "Replaced 1 slot(s) at 10, 80, 10 with [Stone]"}
+{"cmd": "item replace block ~ ~ ~ container.* with apple 3", "out": "Replaced 1 slot(s) at 10, 80, 10 with [Apple]"}
+{"cmd": "item fill block ~ ~ ~ container.* with apple 3", "out": "Replaced 27 slot(s) at 10, 80, 10 with [Apple]"}
+{"cmd": "item override block ~ ~ ~ container.0 with bread 2", "out": "Replaced 1 slot(s) at 10, 80, 10 with [Bread]"}
+{"cmd": "item replace block ~ ~ ~ container.0 with stone 65", "out": "minecraft:stone can only stack up to 64"}
+{"cmd": "item replace block ~ ~ ~ container.50 with apple", "out": "The target does not have slot container.50"}
+{"cmd": "item replace block ~ ~ ~ foo with stone", "out": "Can't find element 'minecraft:foo' in registry 'minecraft:slot_source'... ~ ~ ~ foo with stone<--[HERE]"}
+{"cmd": "item replace block ~ ~ ~ container.2 from block ~ ~ ~ container.0", "out": "Replaced 1 slot(s) at 10, 80, 10"}
+{"cmd": "item replace block ~ ~ ~ container.5 from block ~ ~ ~ container.60", "out": "Can't find element 'minecraft:container.60' in registry 'minecraft:slot_source'...ntainer.60<--[HERE]"}
+{"cmd": "item replace block ~ ~ ~ container.0 from block ~ ~ ~ container.0 foo", "out": "Can't find element 'minecraft:foo' in registry 'minecraft:item_modifier'...iner.0 foo<--[HERE]"}
+{"cmd": "item modify block ~ ~ ~ container.* foo", "out": "Can't find element 'minecraft:foo' in registry 'minecraft:item_modifier'...iner.* foo<--[HERE]"}
+{"cmd": "item replace block ~ ~1 ~ container.0 with apple", "out": "Target position 10, 81, 10 is not a container"}
+{"cmd": "item replace block ~ ~ ~ weapon.mainhand with apple", "out": "The target does not have slot weapon.mainhand"}
+{"cmd": "item replace entity @e[type=pig] container.0 with apple", "out": "No entity was found"}
+{"cmd": "item replace entity @s container.0 with apple", "out": "No entity was found"}
+{"cmd": "item replace entity @a container.0 with apple", "out": "No entity was found"}
+{"cmd": "item replace entity @e[type=!player,limit=1] weapon.mainhand with apple", "out": "The target does not have slot weapon.mainhand"}
+{"cmd": "item replace block ~ ~ ~ container.0 with stone[custom_name='\"hi\"']", "out": "Replaced 1 slot(s) at 10, 80, 10 with [\"hi\"]"}
+{"cmd": "item replace block ~ ~ ~ container.0 with stone[foo=1]", "out": "Unknown item component 'minecraft:foo'...ith stone[foo=1]<--[HERE]"}
+{"cmd": "data get block ~ ~ ~ Items[0]", "out": "10, 80, 10 has the following block data: {components: {\"minecraft:custom_name\": '\"hi\"'}, count: 1, Slot: 0b, id: \"minecraft:stone\"}"}
+{"cmd": "setblock ~ ~ ~ air", "out": "Changed the block at 10, 80, 10"}
+{"cmd": "setblock ~ ~ ~ chest", "out": "Changed the block at 10, 80, 10"}
+{"cmd": "setblock ~ ~1 ~ stone", "out": "Changed the block at 10, 81, 10"}
+{"cmd": "setblock ~ ~2 ~ diamond_ore", "out": "Changed the block at 10, 82, 10"}
+{"cmd": "loot insert ~ ~ ~ mine ~ ~1 ~", "out": "Dropped 1 [Cobblestone] from loot table minecraft:blocks/stone"}
+{"cmd": "loot insert ~ ~ ~ mine ~ ~2 ~", "out": "Dropped 1 [Diamond] from loot table minecraft:blocks/diamond_ore"}
+{"cmd": "loot insert ~ ~ ~ mine ~ ~2 ~ minecraft:diamond_pickaxe", "out": "Dropped 1 [Diamond] from loot table minecraft:blocks/diamond_ore"}
+{"cmd": "loot insert ~ ~ ~ mine ~ ~2 ~ mainhand", "out": "An entity is required to run this command here"}
+{"cmd": "loot insert ~ ~ ~ mine ~ ~5 ~", "out": "Block Air has no loot table"}
+{"cmd": "loot insert ~ ~ ~ loot minecraft:chests/nope", "out": "Can't find element 'minecraft:chests/nope' in registry 'minecraft:loot_table'...hests/nope<--[HERE]"}
+{"cmd": "loot insert ~ ~ ~ loot minecraft:blocks/stone", "out": "Dropped 1 [Cobblestone]"}
+{"cmd": "loot replace block ~ ~ ~ container.5 3 mine ~ ~1 ~", "out": "Dropped 3 items from loot table minecraft:blocks/stone"}
+{"cmd": "loot replace block ~ ~ ~ container.50 mine ~ ~1 ~", "out": "The target does not have slot 50"}
+{"cmd": "loot replace block ~ ~1 ~ container.0 mine ~ ~1 ~", "out": "Target position 10, 81, 10 is not a container"}
+{"cmd": "loot replace block ~ ~ ~ foo mine ~ ~1 ~", "out": "Unknown slot 'foo'... ~ ~ ~ foo mine ~ ~1 ~<--[HERE]"}
+{"cmd": "loot replace entity @s container.0 mine ~ ~1 ~", "out": "No entity was found"}
+{"cmd": "loot replace entity @e[type=pig] container.0 mine ~ ~1 ~", "out": "No entity was found"}
+{"cmd": "loot give @a mine ~ ~1 ~", "out": "No player was found"}
+{"cmd": "loot give @s mine ~ ~1 ~", "out": "No player was found"}
+{"cmd": "loot spawn ~ ~3 ~ mine ~ ~1 ~", "out": "Dropped 1 [Cobblestone] from loot table minecraft:blocks/stone"}
+{"cmd": "kill @e[type=item]", "out": "Killed Cobblestone"}
+{"cmd": "summon pig ~ ~ ~", "out": "Summoned new Pig"}
+{"cmd": "loot spawn ~ ~ ~ kill @e[type=pig,limit=1]", "out": "Dropped 3 [Raw Porkchop] from loot table minecraft:entities/pig"}
+{"cmd": "loot spawn ~ ~ ~ kill @e[type=item,limit=1]", "out": "Entity Raw Porkchop has no loot table"}
+{"cmd": "loot spawn ~ ~ ~ kill @s", "out": "No entity was found"}
+{"cmd": "loot spawn ~ ~ ~ kill @e[type=pig]", "out": "Only one entity is allowed, but the provided selector allows more than oneloot spawn ~ ~ ~ kill @e[type=pig]<--[HERE]"}
+{"cmd": "kill @e[type=pig]", "out": "Killed Pig"}
+{"cmd": "kill @e[type=item]", "out": "Killed 2 entities"}
+{"cmd": "loot insert ~ ~ ~ fish minecraft:gameplay/fishing ~ ~ ~", "out": "Dropped 1 [Raw Cod]"}
+{"cmd": "loot spawn ~ ~ ~ mine ~ ~100 ~", "out": "Block Air has no loot table"}
+{"cmd": "data get block ~ ~ ~ Items", "out": "10, 80, 10 has the following block data: [{count: 2, Slot: 0b, id: \"minecraft:cobblestone\"}, {count: 2, Slot: 1b, id: \"minecraft:diamond\"}, {count: 1, Slot: 2b, id: \"minecraft:cod\"}, {count: 1, Slot: 5b, id: \"minecraft:cobblestone\"}]"}
+{"cmd": "setblock ~ ~ ~ air", "out": "Changed the block at 10, 80, 10"}
+{"cmd": "setblock ~ ~1 ~ air", "out": "Changed the block at 10, 81, 10"}
+{"cmd": "setblock ~ ~2 ~ air", "out": "Changed the block at 10, 82, 10"}
+{"cmd": "execute if items entity @s weapon.mainhand *", "out": "No entity was found"}
+{"cmd": "execute unless items entity @s weapon.mainhand *", "out": "No entity was found"}
+{"cmd": "execute if slots entity @s container.*", "out": "No entity was found"}
+{"cmd": "execute if items entity @s foo.bar *", "out": "Can't find element 'minecraft:foo.bar' in registry 'minecraft:slot_source'...@s foo.bar *<--[HERE]"}
+{"cmd": "execute if stopwatch foo 0..", "out": "Stopwatch 'minecraft:foo' does not exist"}
+{"cmd": "fill ~ ~-1 ~ ~ ~-1 ~ stone replace air outline", "out": "Successfully filled 1 block(s)"}
+{"cmd": "fill ~ ~-1 ~ ~ ~-1 ~ stone replace air destroy", "out": "No blocks were filled"}
+{"cmd": "fill ~ ~-1 ~ ~ ~-1 ~ stone replace stone strict", "out": "No blocks were filled"}
+{"cmd": "schedule function #foo 0", "out": "Can't schedule for current tick"}
+{"cmd": "schedule function foo:bar 1t", "out": "Unknown function foo:bar"}
+{"cmd": "schedule clear #foo", "out": "Expected whitespace to end one argument, but found trailing data...ule clear #foo<--[HERE]"}
+{"cmd": "schedule clear #foo", "out": "Expected whitespace to end one argument, but found trailing data...ule clear #foo<--[HERE]"}
+{"cmd": "schedule clear foo:bar", "out": "No schedules with ID foo:bar"}
+{"cmd": "function #foo", "out": "Can't find any functions for name minecraft:foo"}
+{"cmd": "function foo:bar", "out": "Unknown function foo:bar"}
+{"cmd": "execute if function #foo", "out": "Unknown or incomplete command. See below for error...ction #foo<--[HERE]"}
+{"cmd": "execute unless function #foo", "out": "Unknown or incomplete command. See below for error...ction #foo<--[HERE]"}

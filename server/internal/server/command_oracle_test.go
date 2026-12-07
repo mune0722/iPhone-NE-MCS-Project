@@ -41,6 +41,12 @@ func TestCommandOracle(t *testing.T) {
 		}
 		out = nil
 		command.Run(cmdEnv{s}, nil, rec.Cmd)
+		if strings.HasPrefix(rec.Cmd, "forceload add") {
+			// バニラは次の tick までに読み込む。こちらは裏の生成を待つ。
+			for s.level.Pending() > 0 {
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
 		got := strings.Join(out, "")
 		if rec.Cmd == "say hello world" || rec.Cmd == "me waves" {
 			continue // RCON にはチャットが返らない(放送のみ)
