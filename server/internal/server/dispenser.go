@@ -99,6 +99,21 @@ func (s *Server) dispenseFrom(x, y, z int) {
 			return
 		}
 	}
+	if !dropper {
+		if handled, ok := s.dispenseBehavior(&cur, x+step[0], y+step[1], z+step[2]); handled {
+			if cur.n <= 0 {
+				cur = stack{}
+			}
+			c.items[slot] = cur
+			if ok { // OptionalDispenseItemBehavior.playSound:成功 1000・失敗 1001、アニメーションは既定
+				mobWorld{s}.LevelEvent(1000, x, y, z, 0)
+			} else {
+				mobWorld{s}.LevelEvent(1001, x, y, z, 0)
+			}
+			mobWorld{s}.LevelEvent(2000, x, y, z, int32(dir))
+			return
+		}
+	}
 	// DefaultDispenseItemBehavior.dispense(ドロッパーは DISPENSE_BEHAVIOUR = 同じ既定の動き)
 	one := cur
 	one.n = 1
@@ -215,4 +230,21 @@ func (s *Server) openDispenser(p *Player, x, y, z int) {
 	pk.Write(command.Encode(command.Msg{"translate": title}))
 	p.send(pk.Frame())
 	p.sendMenu()
+}
+
+// dispenseBehavior は DispenserBlock.DISPENSER_REGISTRY の品物ごとの動き。handled=false なら既定の投げ出し。
+// 実装済み: TNT(DispenseItemBehavior$6)。その他の登録分は未実装。
+func (s *Server) dispenseBehavior(cur *stack, fx, fy, fz int) (handled, success bool) {
+	switch item.Name(cur.id) {
+	case "minecraft:tnt":
+		if !s.rules.Bool("tnt_explodes") {
+			return true, false
+		}
+		// 前のマスの中心に着火した TNT を出す(sulfur cube への分配は未対応)
+		t := s.spawnTnt(float64(fx)+0.5, float64(fy), float64(fz)+0.5, entity.DefaultFuse)
+		s.playSound("minecraft:entity.tnt.primed", 4, t.X, t.Y, t.Z, 1, 1)
+		cur.n--
+		return true, true
+	}
+	return false, false
 }
