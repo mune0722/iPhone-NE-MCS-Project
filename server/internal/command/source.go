@@ -250,3 +250,6 @@ func javaFormat6(v float64) string {
 	}
 	return formatFixed(v, 6)
 }
+
+// Translate は翻訳コンポーネントを作る(server パッケージから使う)。
+func Translate(key string, with ...any) Msg { return translate(key, with...) }

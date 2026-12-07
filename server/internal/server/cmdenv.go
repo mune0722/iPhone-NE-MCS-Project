@@ -168,6 +168,8 @@ func (e cmdEnv) World() command.World   { return cmdWorld{e.s} }
 // TestPredicate はデータパックの述語。いまは述語を持たないので常に false。
 func (e cmdEnv) TestPredicate(id string, en command.Entity) bool { return false }
 
+func (e cmdEnv) TickManager() command.TickManager { return e.s.tr }
+
 func (e cmdEnv) Unimplemented(path string) { e.s.Logs.Warn("未実装のコマンド: %s", path) }
 
 func systemChat(m command.Msg) []byte {

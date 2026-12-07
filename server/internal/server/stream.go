@@ -133,6 +133,10 @@ func (s *Server) join(p *Player) {
 	for _, b := range s.world.joinPackets() {
 		p.send(b)
 	}
+	// ServerTickRateManager.updateJoiningPlayer
+	tst, tsp := s.tr.packets()
+	p.send(tst)
+	p.send(tsp)
 	s.sendItems(p)
 	s.sendFallings(p)
 	s.sendTnts(p)
@@ -225,7 +229,7 @@ func (s *Server) sendChunks(p *Player, max int) {
 
 // --- 1 tick ---
 
-func (s *Server) step() {
+func (s *Server) step(run bool) {
 	s.tick++
 	t0 := time.Now()
 	for _, p := range s.players {
@@ -238,16 +242,18 @@ func (s *Server) step() {
 		}
 		s.sendChunks(p, ChunksPerTick)
 	}
-	s.fl.RandomTickSpeed = int(s.rules.Int("random_tick_speed"))
-	s.fl.Tick()
-	s.flushFluid()
-	s.tickWorld()
-	s.tickFurnaces()
-	s.tickFalling()
-	s.tickTnt()
-	s.tickItems()
-	s.tickOrbs()
-	s.tickMobs()
+	if run {
+		s.fl.RandomTickSpeed = int(s.rules.Int("random_tick_speed"))
+		s.fl.Tick()
+		s.flushFluid()
+		s.tickWorld()
+		s.tickFurnaces()
+		s.tickFalling()
+		s.tickTnt()
+		s.tickItems()
+		s.tickOrbs()
+		s.tickMobs()
+	}
 	s.lightStep()
 	if s.tick%UnloadEvery == 0 {
 		r := s.cfg.ViewDistance + 2

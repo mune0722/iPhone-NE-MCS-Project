@@ -1,0 +1,15 @@
+tick step
+tick step stop
+tick sprint stop
+tick rate 20
+tick rate 10000
+tick rate 0.5
+tick freeze
+tick step
+tick step 3
+tick step stop
+tick unfreeze
+tick freeze
+tick sprint 5
+tick unfreeze
+tick rate 20

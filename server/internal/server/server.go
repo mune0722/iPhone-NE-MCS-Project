@@ -69,6 +69,7 @@ type Server struct {
 
 	ln      net.Listener
 	quit    chan struct{}
+	tr      *tickRate
 	running atomic.Bool
 	wg      sync.WaitGroup
 
@@ -167,6 +168,7 @@ func New(cfg Config, main lightnet.Engine, batch int) *Server {
 	s.fl.OnSet = func(x, y, z int, old, new uint16) { s.flChanged = append(s.flChanged, [3]int{x, y, z}) }
 	s.fl.RandomChunks = s.randomTickChunks
 	s.fl.Light = s.level.LightAt
+	s.tr = newTickRate(s)
 	s.fl.SkyDarken = func() int { return s.world.skyDarken() }
 	s.fl.Raining = func() bool { return s.world.rainLevel > 0.2 }
 	s.fl.Difficulty = func() int { return s.world.difficulty }
@@ -321,27 +323,48 @@ func (s *Server) acceptLoop() {
 
 func (s *Server) tickLoop() {
 	defer s.wg.Done()
-	t := time.NewTicker(time.Second / TickRate)
-	defer t.Stop()
+	tr := s.tr
+	next := time.Now()
 	for {
+		// MinecraftServer.runServer: スプリント中は待たない。それ以外は nanosecondsPerTick ごと。
+		if tr.isSprinting() && tr.checkShouldSprintThisTick() {
+			next = time.Now()
+		} else {
+			npt := time.Duration(tr.nanosPerTick)
+			if time.Since(next) > 2*time.Second+20*npt {
+				next = time.Now()
+			}
+			next = next.Add(npt)
+			if d := time.Until(next); d > 0 {
+				select {
+				case <-s.quit:
+					return
+				case <-time.After(d):
+				}
+			}
+		}
 		select {
 		case <-s.quit:
 			return
-		case <-t.C:
-			start := time.Now()
-		drain:
-			for {
-				select {
-				case f := <-s.events:
-					f()
-				default:
-					break drain
-				}
-			}
-			s.step()
-			s.stats.tickDone(time.Since(start))
-			s.publish()
+		default:
 		}
+		start := time.Now()
+	drain:
+		for {
+			select {
+			case f := <-s.events:
+				f()
+			default:
+				break drain
+			}
+		}
+		tr.tick()
+		s.step(tr.runGameElems)
+		tr.endTickWork()
+		d := time.Since(start)
+		tr.record(d)
+		s.stats.tickDone(d)
+		s.publish()
 	}
 }
 
