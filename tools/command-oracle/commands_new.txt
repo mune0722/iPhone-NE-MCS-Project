@@ -18,3 +18,17 @@ setidletimeout 5
 setidletimeout 0
 setidletimeout -1
 setidletimeout x
+return 5
+return 0
+return fail
+return
+return x
+scoreboard objectives add ret dummy
+execute store result score ra ret run return 7
+scoreboard players get ra ret
+execute store success score rb ret run return 0
+scoreboard players get rb ret
+execute store success score rc ret run return fail
+scoreboard players get rc ret
+execute as @e run return 1
+scoreboard objectives remove ret

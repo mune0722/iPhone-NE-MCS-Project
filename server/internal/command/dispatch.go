@@ -201,7 +201,12 @@ type Ctx struct {
 	input string
 	node  *Node
 	nodes []parsedNode
+	// handled はハンドラが結果のコールバックを自分で呼んだ印(return)。
+	handled bool
 }
+
+// frameDiscarded は Frame.discard の印(return が立てる。execute の頭で戻す)。
+var frameDiscarded bool
 
 // Literal は通った節のうち i 番目のリテラルの名前(gamerule のようにリテラルが規則名になるものに使う)。
 func (c *Ctx) Literal(i int) string {
@@ -223,6 +228,7 @@ const maxForks = 65536
 
 // execute は解析結果を実行する(ContextChain.executeAll)。戻り値は最後の結果。
 func execute(pc *pctx, input string) (int, error) {
+	frameDiscarded = false
 	// 文脈の並び
 	var chain []*pctx
 	for c := pc; c != nil; c = c.child {
@@ -241,6 +247,9 @@ func runChain(chain []*pctx, i int, srcs []*Source, input string) (int, error) {
 		var out []*Source
 		mod := modifiers[next.redir.Key]
 		for _, s := range srcs {
+			if frameDiscarded {
+				break
+			}
 			if mod == nil {
 				out = append(out, s)
 				continue
@@ -266,6 +275,9 @@ func runChain(chain []*pctx, i int, srcs []*Source, input string) (int, error) {
 	}
 	h := handlers[c.cmd.Key]
 	for _, s := range srcs {
+		if frameDiscarded {
+			break
+		}
 		s := s
 		var res int
 		var err error
@@ -275,7 +287,16 @@ func runChain(chain []*pctx, i int, srcs []*Source, input string) (int, error) {
 				s.Env.Unimplemented(c.cmd.Key)
 			}
 		} else {
-			res, err = h(&Ctx{Src: s, args: c.args, input: input, node: c.cmd, nodes: c.nodes})
+			hc := &Ctx{Src: s, args: c.args, input: input, node: c.cmd, nodes: c.nodes}
+			res, err = h(hc)
+			if err == nil && hc.handled {
+				// return コマンド: 自分でコールバックを呼んだ(CommandResultCallback.onSuccess / onFailure)
+				total += res
+				if frameDiscarded {
+					break
+				}
+				continue
+			}
 		}
 		if err != nil {
 			s.reportError(err, input)
