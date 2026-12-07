@@ -133,7 +133,7 @@ type modifier struct {
 
 // attrValue は AttributeInstance.calculateValue(加算 → 基本値の倍率 → 全体の倍率、属性の範囲で切る範囲は未対応)。
 func (p *Player) attrValue(name string) float64 {
-	v := attrBase[name].base
+	v := p.attrBaseValue(name)
 	mods := p.sv.attrs[name]
 	ids := make([]string, 0, len(mods))
 	for id := range mods {
@@ -156,6 +156,9 @@ func (p *Player) attrValue(name string) float64 {
 			d *= 1 + m.amount
 		}
 	}
+	if def, ok := attrDefs[name]; ok { // Attribute.sanitizeValue(範囲で切る)
+		d = math.Max(def.min, math.Min(def.max, d))
+	}
 	return d
 }
 
@@ -167,7 +170,7 @@ func (p *Player) sendAttributes(names ...string) {
 	pk.VarInt(p.eid)
 	var list []string
 	for _, n := range names {
-		if attrBase[n].sync {
+		if attrDefs[n].sync {
 			list = append(list, n)
 		}
 	}
@@ -177,7 +180,7 @@ func (p *Player) sendAttributes(names ...string) {
 	pk.VarInt(int32(len(list)))
 	for _, n := range list {
 		pk.VarInt(attributeIDs[n])
-		pk.F64(attrBase[n].base)
+		pk.F64(p.attrBaseValue(n))
 		mods := p.sv.attrs[n]
 		pk.VarInt(int32(len(mods)))
 		for id, m := range mods {

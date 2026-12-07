@@ -49,6 +49,7 @@ type survival struct {
 	lastFlags      int8
 	effects        map[string]*effect
 	attrs          map[string]map[string]modifier // 属性 → 修飾子の id → 値
+	attrBases      map[string]float64             // /attribute base set で変えた基本値
 	absorption     float32
 	lastAbsorption float32
 	tickCount      int
