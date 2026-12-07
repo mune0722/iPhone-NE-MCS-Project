@@ -197,6 +197,65 @@ func init() {
 	registerMod("execute store result score <targets> <objective>", storeScore(true))
 	registerMod("execute store success score <targets> <objective>", storeScore(false))
 
+	// store (result|success) (entity|block|storage) <target> <path> (int|float|short|long|double|byte) <scale>
+	// 木では 6 種の型と <scale> が 1 つの節に畳まれているので、種類は通ったリテラルから読む。
+	registerMod("execute store success storage <target> <path> byte <scale>", func(c *Ctx) ([]*Source, error) {
+		var lits []string
+		for _, p := range c.nodes {
+			if p.node.Kind == 1 {
+				lits = append(lits, p.node.Name)
+			}
+		}
+		// execute store <result|success> <kind> <type>
+		if len(lits) < 5 {
+			return nil, fail("command.unknown.command")
+		}
+		result := lits[2] == "result"
+		k, typ := lits[3], lits[4]
+		a, err := dataAccess(c, k, "target")
+		if err != nil {
+			return nil, err
+		}
+		p := nbtPathArg(c, "path")
+		scale := c.Double("scale")
+		return c.Src.with(func(n *Source) {
+			old := n.Callback
+			n.Callback = func(ok bool, res int) {
+				v := res
+				if !result {
+					v = 0
+					if ok {
+						v = 1
+					}
+				}
+				// 失敗(CommandSyntaxException)は握りつぶされる
+				root := toNode(a.get())
+				d := float64(v) * scale
+				var t any
+				switch typ {
+				case "byte":
+					t = int8(javaD2I(d))
+				case "short":
+					t = int16(javaD2I(d))
+				case "int":
+					t = int32(javaD2I(d))
+				case "long":
+					t = javaD2L(d)
+				case "float":
+					t = float32(d)
+				default:
+					t = d
+				}
+				if _, err := p.Set(root, &nbtNode{val: t}); err == nil {
+					_ = a.set(root.value().(map[string]any))
+				}
+				if old != nil {
+					old(ok, res)
+				}
+			}
+		}), nil
+	})
+
 	// --- if / unless ---
 	for _, neg := range []bool{false, true} {
 		neg := neg
@@ -227,6 +286,9 @@ func init() {
 				es, err := c.OptEntities("entities")
 				return len(es), err
 			}},
+			{path: "data block <source> <path>", count: condData("block")},
+			{path: "data entity <source> <path>", count: condData("entity")},
+			{path: "data storage <source> <path>", count: condData("storage")},
 			{path: "blocks <start> <end> <destination> all", count: condBlocks(false)},
 			{path: "blocks <start> <end> <destination> masked", count: condBlocks(true)},
 		}
@@ -464,4 +526,19 @@ func condBiome(c *Ctx) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// condData は execute if data(NbtPath.countMatching、見つからなければ 0)。
+func condData(kind string) func(c *Ctx) (int, error) {
+	return func(c *Ctx) (int, error) {
+		a, err := dataAccess(c, kind, "source")
+		if err != nil {
+			return 0, err
+		}
+		tags, err := nbtPathArg(c, "path").Get(toNode(a.get()))
+		if err != nil {
+			return 0, nil
+		}
+		return len(tags), nil
+	}
 }
