@@ -124,6 +124,7 @@ func (s *Server) stepFalling(f *entity.Falling, w itemWorld) {
 				if s.fl.FallingLanded(x, y, z, f.State, convert) {
 					f.Removed = true
 					s.flushFluid()
+					s.sendTransientBlock(x, y, z)             // ClientboundAddTransientBlockPacket(着地の見た目)
 					if strings.HasSuffix(st.Block, "anvil") { // AnvilBlock.onLand
 						mobWorld{s}.LevelEvent(1031, x, y, z, 0)
 					}
@@ -140,4 +141,20 @@ func (s *Server) stepFalling(f *entity.Falling, w itemWorld) {
 		}
 	}
 	f.Drag()
+}
+
+var pAddTransientBlock = vanilla.Packet("play", "clientbound", "add_transient_block")
+
+// sendTransientBlock は ClientboundAddTransientBlockPacket(pos, いまのブロックの状態)を、そのチャンクを持つ人へ。
+func (s *Server) sendTransientBlock(x, y, z int) {
+	pk := proto.NewPacket(pAddTransientBlock)
+	pk.Position(x, y, z)
+	pk.VarInt(int32(s.level.Get(x, y, z)))
+	frame := pk.Frame()
+	k := [2]int{x >> 4, z >> 4}
+	for _, p := range s.players {
+		if p.joined && p.chunks[k] {
+			p.send(frame)
+		}
+	}
 }

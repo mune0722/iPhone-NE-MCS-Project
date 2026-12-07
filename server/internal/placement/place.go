@@ -155,6 +155,9 @@ func PlaceResult(w World, c Click) Result {
 	if !ok {
 		return none
 	}
+	if powderConcrete(bname(s)) != "" && cx.concreteShouldSolidify(cx.pos, old) {
+		s, _ = defaultOf(powderConcrete(bname(s))) // ConcretePowderBlock.getStateForPlacement:水に触れていたらコンクリート
+	}
 	if hasProp(s, "waterlogged") && prop(s, "type") != "double" {
 		s = with(s, "waterlogged", boolStr(isWaterSource(old)))
 	}
