@@ -41,3 +41,13 @@ data remove storage ne:t d
 data remove storage ne:t e
 data remove storage ne:t h
 data remove storage ne:t list
+compute default integer {type:"minecraft:add",inputs:[3,4]}
+compute default integer {type:"minecraft:div",left:7,right:0}
+compute default integer {type:"minecraft:add",inputs:[2147483647,1]}
+compute default float 2.5
+compute default float 2.5 10
+compute default float {type:"minecraft:div",left:1,right:0}
+compute default float cooking/fast_speed_multiplier
+compute default float nosuch/id
+compute default integer 7
+compute default integer 7.5

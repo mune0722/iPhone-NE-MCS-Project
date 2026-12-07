@@ -3,6 +3,7 @@ package command
 import (
 	"math"
 	"math/rand/v2"
+	"strconv"
 	"strings"
 )
 
@@ -10,6 +11,9 @@ import (
 // ContextFloatProvider / ContextIntProvider(26.3)の getFloatUnsafe / getIntUnsafe を javap で確認した演算を実装する。
 // 未対応: conditional / number_dispatcher / weighted_list / enchantment_level / environment_attribute / storage / score
 // (ここでは条件・ストレージ・スコアボードの文脈を持たないので、評価できないものは data.modify の失敗として扱う)。
+
+// arithMsg は直前に起きた ArithmeticException の getMessage()。
+var arithMsg string
 
 var errProviderArith = &SyntaxError{Key: "commands.data.modify.expected_value", Cursor: -1}
 
@@ -249,7 +253,24 @@ func javaRound(x float32) int32 {
 	return int32(f)
 }
 
-func toInt32Exact(l int64) (int64, bool) { return l, int64(int32(l)) == l }
+func toInt32Exact(l int64) (int64, bool) {
+	if int64(int32(l)) != l {
+		arithMsg = "Value " + strconv.FormatInt(l, 10) + " can't be safely converted to int"
+		return l, false
+	}
+	return l, true
+}
+
+// exactInt は Math.xxxExact(int)(オーバーフローは "integer overflow")。
+func exactInt(l int64) (int64, bool) {
+	if int64(int32(l)) != l {
+		arithMsg = "integer overflow"
+		return l, false
+	}
+	return l, true
+}
+
+func divZero() (int64, bool) { arithMsg = "/ by zero"; return 0, false }
 
 // evalI は ContextIntProvider.getIntUnsafe(ArithmeticException は ok=false)。
 func evalI(v any) (int64, bool, error) {
@@ -333,41 +354,42 @@ func evalI(v any) (int64, bool, error) {
 			n++
 		}
 		if n == 0 {
+			arithMsg = "/ by zero"
 			return 0, false, nil
 		}
 		r, ok := toInt32Exact(sum / n)
 		return r, ok, nil
 	case "sub":
-		return bin(func(a, b int64) (int64, bool) { return toInt32Exact(a - b) })
+		return bin(func(a, b int64) (int64, bool) { return exactInt(a - b) })
 	case "div":
 		return bin(func(a, b int64) (int64, bool) {
 			if b == 0 {
-				return 0, false
+				return divZero()
 			}
 			return int64(int32(a) / int32(b)), true // idiv(MIN / -1 は MIN のまま)
 		})
 	case "mod":
 		return bin(func(a, b int64) (int64, bool) {
 			if b == 0 {
-				return 0, false
+				return divZero()
 			}
 			return int64(int32(a) % int32(b)), true
 		})
 	case "floor_div":
 		return bin(func(a, b int64) (int64, bool) {
 			if b == 0 {
-				return 0, false
+				return divZero()
 			}
 			q := a / b
 			if (a%b != 0) && ((a < 0) != (b < 0)) {
 				q--
 			}
-			return toInt32Exact(q)
+			return exactInt(q)
 		})
 	case "floor_mod":
 		return bin(func(a, b int64) (int64, bool) {
 			if b == 0 {
-				return 0, false
+				return divZero()
 			}
 			r := a % b
 			if r != 0 && ((r < 0) != (b < 0)) {
@@ -380,7 +402,7 @@ func evalI(v any) (int64, bool, error) {
 		if err != nil || !ok {
 			return 0, ok, err
 		}
-		r, ok := toInt32Exact(-x)
+		r, ok := exactInt(-x)
 		return r, ok, nil
 	case "abs":
 		x, ok, err := in("input")
@@ -390,7 +412,10 @@ func evalI(v any) (int64, bool, error) {
 		if x < 0 {
 			x = -x
 		}
-		r, ok := toInt32Exact(x)
+		r, ok := x, true
+		if x > math.MaxInt32 {
+			arithMsg, ok = "Overflow to represent absolute value of Integer.MIN_VALUE", false
+		}
 		return r, ok, nil
 	case "pow":
 		a, ok, err := in("base")
@@ -401,16 +426,19 @@ func evalI(v any) (int64, bool, error) {
 		if err != nil || !ok {
 			return 0, ok, err
 		}
-		if a == 0 && b == 0 || b < 0 && a != 1 && a != -1 {
-			if b < 0 && a != 0 {
-				return 0, false, nil // powExact(負の指数)は ArithmeticException
-			}
+		if a == 0 && b == 0 {
+			arithMsg = "Result of 0 to the power of 0 is undefined"
+			return 0, false, nil
+		}
+		if b < 0 {
+			arithMsg = "Negative exponent"
 			return 0, false, nil
 		}
 		r := int64(1)
 		for i := int64(0); i < b; i++ {
 			r *= a
 			if r != int64(int32(r)) {
+				arithMsg = "integer overflow"
 				return 0, false, nil
 			}
 		}
@@ -450,6 +478,7 @@ func evalI(v any) (int64, bool, error) {
 			return 0, ok, err
 		}
 		if x != x || math.IsInf(float64(x), 0) {
+			arithMsg = "Value " + javaFloatString(x) + " can't be safely converted to int"
 			return 0, false, nil
 		}
 		r, ok := toInt32Exact(int64(x)) // f2l のあと longToIntSafe
@@ -486,3 +515,88 @@ func computeTag(c *Ctx, ty string) (*nbtNode, error) {
 }
 
 func isFinite32(f float32) bool { return !math.IsNaN(float64(f)) && !math.IsInf(float64(f), 0) }
+
+func javaFloatString(f float32) string {
+	switch {
+	case f != f:
+		return "NaN"
+	case math.IsInf(float64(f), 1):
+		return "Infinity"
+	case math.IsInf(float64(f), -1):
+		return "-Infinity"
+	}
+	return strconv.FormatFloat(float64(f), 'g', -1, 32)
+}
+
+// 最上位の /compute(ComputeCommand)。提供元は default / block / entity。
+func init() {
+	for _, src := range []string{"default", "block <computePos>", "entity <computeTarget>"} {
+		pre := "compute " + src + " "
+		named := func(c *Ctx) (string, bool) {
+			id, ok := c.Arg("provider").(string)
+			return id, ok
+		}
+		translateID := func(id string) Msg {
+			id = normID(id)
+			return Msg{"translate": strings.ReplaceAll(strings.Replace(id, ":", ".", 1), "/", ".")} // Identifier.toLanguageKey
+		}
+		invalid := func(c *Ctx, text string) error {
+			if id, ok := named(c); ok {
+				return fail("command.compute.result.named.invalid", translateID(id), text)
+			}
+			return fail("command.compute.result.unnamed.invalid", text)
+		}
+		exact := func(c *Ctx, v int) {
+			if id, ok := named(c); ok {
+				c.Src.SendSuccess(translate("command.compute.result.named.exact", translateID(id), int32(v)), false)
+				return
+			}
+			c.Src.SendSuccess(translate("command.compute.result.unnamed.exact", int32(v)), false)
+		}
+		register(pre+"integer <provider>", func(c *Ctx) (int, error) {
+			if c.Has("computeTarget") {
+				if _, err := c.Entity("computeTarget"); err != nil {
+					return 0, err
+				}
+			}
+			v, ok, err := evalI(c.Arg("provider"))
+			if err != nil {
+				return 0, err
+			}
+			if !ok {
+				return 0, invalid(c, arithMsg)
+			}
+			exact(c, int(v))
+			return int(v), nil
+		})
+		fl := func(c *Ctx) (int, error) {
+			if c.Has("computeTarget") {
+				if _, err := c.Entity("computeTarget"); err != nil {
+					return 0, err
+				}
+			}
+			scale := float32(1)
+			if c.Has("scale") {
+				scale = c.Float("scale")
+			}
+			v, _, err := evalF(c.Arg("provider"))
+			if err != nil {
+				return 0, err
+			}
+			if !isFinite32(v) {
+				return 0, invalid(c, javaFloatString(v))
+			}
+			r := int(math.Floor(float64(v * scale)))
+			if float32(r) == v {
+				exact(c, r)
+			} else if id, ok := named(c); ok {
+				c.Src.SendSuccess(translate("command.compute.result.named.rounded", translateID(id), v, int32(r)), false)
+			} else {
+				c.Src.SendSuccess(translate("command.compute.result.unnamed.rounded", v, int32(r)), false)
+			}
+			return r, nil
+		}
+		register(pre+"float <provider>", fl)
+		register(pre+"float <provider> <scale>", fl)
+	}
+}
