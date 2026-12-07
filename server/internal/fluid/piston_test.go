@@ -136,7 +136,7 @@ func TestKelpGrows(t *testing.T) {
 		w.Set(0, y, 0, bs(t, "water", map[string]string{"level": "0"}))
 	}
 	w.Set(0, 1, 0, bs(t, "kelp", map[string]string{"age": "0"}))
-	run(e, 100)
+	run(e, 1000) // 1 マスあたりの成長は 1 tick に約 0.034 回(1000/4096×0.14)。100 tick では 2 回伸びない確率が約 15% あった
 	if n := blockstate.States[w.Get(0, 3, 0)].Block; n != "minecraft:kelp" && n != "minecraft:kelp_plant" {
 		t.Fatalf("(0,3,0)=%s", n)
 	}
