@@ -15,13 +15,15 @@ import (
 type singlePiece struct {
 	width, depth int32
 	make         func(rnd feature.Random, x, z int32) *Piece
+	multi        func(rnd feature.Random, x, z int32) []*Piece // 複数のピースを作る構造物(make の代わり)
 	afterPlace   func(reg *feature.Region, rnd feature.Random, clip BBox, s *Start)
 }
 
 var singlePieces = map[string]*singlePiece{
-	"desert_pyramid": {21, 21, newDesertPyramid, desertAfterPlace},
-	"jungle_temple":  {12, 15, newJunglePyramid, nil},
-	"swamp_hut":      {0, 0, newSwampHut, nil},
+	"desert_pyramid": {21, 21, newDesertPyramid, nil, desertAfterPlace},
+	"jungle_temple":  {12, 15, newJunglePyramid, nil, nil},
+	"igloo":          {0, 0, nil, newIglooPieces, nil},
+	"swamp_hut":      {0, 0, newSwampHut, nil, nil},
 }
 
 // scatteredGenerate は SinglePieceStructure.findGenerationPoint(+ Structure.onTopOfChunkCenter)。
@@ -44,7 +46,11 @@ func scatteredGenerate(c *GenContext, sp *singlePiece) (px, py, pz int32, pieces
 	py = c.World.BaseHeight(mx, mz, terrain.WorldSurfaceWG) - 1
 	px, pz = mx, mz
 	rnd := feature.Random(c.Random)
-	pieces = []*Piece{sp.make(rnd, x0, z0)}
+	if sp.multi != nil {
+		pieces = sp.multi(rnd, x0, z0)
+	} else {
+		pieces = []*Piece{sp.make(rnd, x0, z0)}
+	}
 	return px, py, pz, pieces, true
 }
 

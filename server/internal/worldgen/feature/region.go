@@ -396,6 +396,11 @@ func (r *Region) SetBlockEntity(x, y, z int32, d map[string]any) {
 	r.w.bes[[3]int32{x, y, z}] = d
 }
 
+// BlockEntity は地物・構造物が置いたブロックエンティティの保存データ(なければ nil)。
+func (r *Region) BlockEntity(x, y, z int32) map[string]any {
+	return r.w.bes[[3]int32{x, y, z}]
+}
+
 // BlockEntities はチャンク (cx, cz) の地物が置いたブロックエンティティ(バニラの block_entities の 1 件ずつ。id・x・y・z を含む)。
 // 置いた後でブロックが変わった位置は含めない。
 func (w *World) BlockEntities(cx, cz int32) map[[3]int32]map[string]any {
