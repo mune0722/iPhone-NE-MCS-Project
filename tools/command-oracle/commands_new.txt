@@ -69,3 +69,7 @@ locate poi minecraft:nosuch
 setblock ~ ~ ~ minecraft:bell
 locate poi minecraft:meeting
 setblock ~ ~ ~ minecraft:air
+spectate
+spectate @e[type=minecraft:pig,limit=1]
+spectate @e[type=minecraft:pig,limit=1] @a
+spectate @e[type=minecraft:nosuch]

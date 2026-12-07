@@ -634,3 +634,20 @@ func itemEntityName(id string) string {
 	}
 	return "Item"
 }
+
+var pSetCamera = vanilla.Packet("play", "clientbound", "set_camera")
+
+// SetCamera は ServerPlayer.setCamera: 対象の位置へ飛び(自分の向きのまま)、ClientboundSetCameraPacket を送る。
+// 対象が nil のときは自分自身をカメラに戻す。
+func (c cmdPlayer) SetCamera(target command.Entity) {
+	p := c.p
+	id := p.eid
+	if target != nil {
+		pos := target.Pos()
+		c.TeleportTo(pos.X, pos.Y, pos.Z, p.yaw, p.pitch)
+		id = target.ID()
+	}
+	pk := proto.NewPacket(pSetCamera)
+	pk.VarInt(id)
+	p.send(pk.Frame())
+}
