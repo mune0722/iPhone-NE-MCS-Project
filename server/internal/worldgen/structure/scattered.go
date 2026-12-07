@@ -20,6 +20,7 @@ type singlePiece struct {
 
 var singlePieces = map[string]*singlePiece{
 	"desert_pyramid": {21, 21, newDesertPyramid, desertAfterPlace},
+	"jungle_temple":  {12, 15, newJunglePyramid, nil},
 }
 
 // scatteredGenerate は SinglePieceStructure.findGenerationPoint(+ Structure.onTopOfChunkCenter)。
@@ -155,3 +156,5 @@ func structTypeOf(name string) string {
 	}
 	return ""
 }
+
+func blockstate_is(s uint16, block string) bool { return blockstate.States[s].Block == block }
