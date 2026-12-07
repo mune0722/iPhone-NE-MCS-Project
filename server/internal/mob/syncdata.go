@@ -34,6 +34,12 @@ func (m *Mob) UpdateData() {
 	m.Data.Set(DataHealth, SerFloat, m.Health)
 	m.Data.Set(DataBaby, SerBool, m.IsBaby())
 	m.Data.Set(DataAgeLocked, SerBool, m.AgeLocked)
+	if id, sid, vs, ss, ok := m.variantData(); ok {
+		m.Data.Set(id, vs, idxOf(variantNames, m.GetVariant()))
+		if m.SoundVariant != "" {
+			m.Data.Set(sid, ss, idxOf(soundVariantNames[m.speciesKey()], m.SoundVariant))
+		}
+	}
 	if sd, ok := m.Kind.(*SheepData); ok {
 		v := int8(DyeID(sd.Color) & 15)
 		if sd.Sheared {

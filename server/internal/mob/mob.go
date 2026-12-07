@@ -101,6 +101,7 @@ func (m *Mob) Tick() {
 	m.FirstTick = false
 	// LivingEntity.baseTick
 	m.baseTickLiving()
+	m.ambientSoundTick()
 	if !m.Removed {
 		m.AiStep(m.serverAiStep)
 		m.animalAiStep()

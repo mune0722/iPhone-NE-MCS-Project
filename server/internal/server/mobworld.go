@@ -75,3 +75,6 @@ func (w mobWorld) LevelEvent(ev int32, x, y, z int, data int32) {
 func (k mobSink) SendParticle(name string, x, y, z float64, count int, dx, dy, dz, speed float64) {
 	k.s.sendParticle(name, x, y, z, int32(count), dx, dy, dz, speed)
 }
+
+// LevelNextBoolean は mob.LevelRandom(ServerLevel.getRandom().nextBoolean())。
+func (w mobWorld) LevelNextBoolean() bool { return w.s.rnd.Intn(2) == 1 }

@@ -49,15 +49,18 @@ func (m *Mob) ToNBT() map[string]any {
 	if m.AgeLocked {
 		t["AgeLocked"] = int8(1)
 	}
+	if _, _, _, _, ok := m.variantData(); ok {
+		t["variant"] = "minecraft:" + m.GetVariant()
+		if m.SoundVariant != "" {
+			t["sound_variant"] = "minecraft:" + m.SoundVariant
+		}
+	}
 	switch k := m.Kind.(type) {
 	case *SheepData:
 		t["Sheared"] = b(k.Sheared)
 		t["Color"] = int8(DyeID(k.Color))
 	case *ChickenData:
 		t["EggLayTime"] = int32(k.EggTime)
-		if k.Variant != "" {
-			t["variant"] = "minecraft:" + k.Variant
-		}
 	}
 	return t
 }
@@ -150,8 +153,13 @@ func (m *Mob) FromNBT(t map[string]any) {
 		if n, ok := nbtInt(t["EggLayTime"]); ok {
 			k.EggTime = n
 		}
+	}
+	if _, _, _, _, ok := m.variantData(); ok {
 		if s, ok := t["variant"].(string); ok && len(s) > 10 {
-			k.Variant = s[len("minecraft:"):]
+			m.SetVariant(s[len("minecraft:"):])
+		}
+		if s, ok := t["sound_variant"].(string); ok && len(s) > 10 {
+			m.SoundVariant = s[len("minecraft:"):]
 		}
 	}
 	m.FirstTick = true

@@ -222,8 +222,16 @@ func (m *Mob) SpawnChildFromBreeding(o *Mob) {
 	m.finalizeSpawnChildFromBreeding(o, child)
 }
 
-// breedOffspring は getBreedOffspring の種類ごとの味付け(羊の色の混色)。
+// breedOffspring は getBreedOffspring の種類ごとの味付け(羊の色の混色。乱数は ServerLevel.getRandom)。
 func (m *Mob) breedOffspring(child, o *Mob) {
+	// Pig/Cow/Chicken.getBreedOffspring: 変種は this.random.nextBoolean() で親のどちらか(true が this)
+	if _, _, _, _, ok := m.variantData(); ok {
+		if m.R.NextBoolean() {
+			child.SetVariant(m.GetVariant())
+		} else {
+			child.SetVariant(o.GetVariant())
+		}
+	}
 	// Sheep.getBreedOffspring: 親の色を DyeColor.getMixedColor で混ぜる(要確認: 乱数はレベルの乱数)
 	if a, ok := m.Kind.(*SheepData); ok {
 		if b, ok := o.Kind.(*SheepData); ok {
@@ -233,6 +241,9 @@ func (m *Mob) breedOffspring(child, o *Mob) {
 		}
 	}
 }
+
+// LevelRandom は World が実装すると、レベルの乱数(ServerLevel.getRandom)が引ける。
+type LevelRandom interface{ LevelNextBoolean() bool }
 
 // dyeMix は 2 個の染料で作れる染料(レシピの成果物。順序によらない)。
 var dyeMix = map[[2]string]string{
@@ -249,8 +260,12 @@ func (m *Mob) mixedColor(a, b string) string {
 	if c, ok := dyeMix[k]; ok {
 		return c
 	}
-	if m.R.NextBoolean() {
-		return a // 要確認: true がどちらの親かは javap の分岐の読み
+	nb := m.R.NextBoolean
+	if lr, ok := m.W.(LevelRandom); ok {
+		nb = lr.LevelNextBoolean // ServerLevel.getRandom()
+	}
+	if nb() {
+		return a // javap 確認済み: true が 1 つ目(this 側)
 	}
 	return b
 }

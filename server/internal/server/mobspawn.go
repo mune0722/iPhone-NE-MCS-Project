@@ -86,8 +86,14 @@ func (s *Server) biomeAt(x, y, z int) string {
 // finalizeMob は Mob.finalizeSpawn(種類ごとの分を含む)。
 func (s *Server) finalizeMob(m *mob.Mob, lr *rng.Legacy, grp *mob.AgeableGroup) {
 	m.FinalizeSpawnGroup(lr, grp)
+	biome := s.biomeAt(floorI(m.X), floorI(m.Y), floorI(m.Z))
 	if sd, ok := m.Kind.(*mob.SheepData); ok {
-		sd.Color = sheepColorFor(s.biomeAt(floorI(m.X), floorI(m.Y), floorI(m.Z)), lr)
+		sd.Color = sheepColorFor(biome, lr)
+	}
+	if m.T == mob.Pig || m.T == mob.Cow || m.T == mob.Chicken {
+		// Pig/Cow/Chicken.finalizeSpawn: 群系の条件で変種、音の変種はレジストリから一様に
+		m.SetVariant(mob.SelectVariant(inBiomeTag("spawns_cold_variant_farm_animals", biome), inBiomeTag("spawns_warm_variant_farm_animals", biome)))
+		m.SoundVariant = mob.PickSoundVariant(m.T, func(n int) int { return int(lr.NextIntN(int32(n))) })
 	}
 }
 

@@ -2,12 +2,21 @@ package mob
 
 // initKind は種類ごとの初期化(Animal のコンストラクタの通りにくさと、registerGoals)。
 func (m *Mob) initKind() {
+	if id, sid, vs, ss, ok := m.variantData(); ok {
+		m.Data.Define(id, vs, idxOf(variantNames, "temperate"))
+		def := int32(0) // 牛・鶏の既定の音の変種は classic(0)
+		if m.T == Pig {
+			def = idxOf(soundVariantNames["pig"], "classic")
+		}
+		m.Data.Define(sid, ss, def)
+	}
 	// Animal(Animal コンストラクタ)
 	m.SetPathfindingMalus(PathFireInNeighbor, 16.0)
 	m.SetPathfindingMalus(PathFire, -1.0)
 	g := m.Goals
 	switch m.T {
 	case Pig:
+		m.Data.Define(dataPigBoostTime, SerInt, int32(0))
 		g.Add(0, NewFloatGoal(m))
 		g.Add(1, NewPanicGoal(m, 1.25))
 		g.Add(3, NewBreedGoal(m, 1.0))
@@ -67,10 +76,25 @@ func (m *Mob) customServerAiStep() {
 		m.LoveTime = 0
 	}
 }
-func (m *Mob) resetLove()          { m.ResetLove() }
-func (m *Mob) hurtSound() string   { return "" }
-func (m *Mob) deathSound() string  { return "" }
-func (m *Mob) soundPitch() float32 { return 1 }
+func (m *Mob) resetLove() { m.ResetLove() }
+func (m *Mob) hurtSound() string {
+	if m.T == Sheep {
+		return "minecraft:entity.sheep.hurt"
+	}
+	s, _ := m.sounds()
+	return s.Hurt
+}
+
+func (m *Mob) deathSound() string {
+	if m.T == Sheep {
+		return "minecraft:entity.sheep.death"
+	}
+	s, _ := m.sounds()
+	return s.Death
+}
+
+// soundPitch は LivingEntity.getVoicePitch。
+func (m *Mob) soundPitch() float32 { return m.voicePitch() }
 
 // SheepData は羊の状態(色は DyeColor の名前、毛を刈られたか)。
 type SheepData struct {

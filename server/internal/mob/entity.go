@@ -118,7 +118,10 @@ type Mob struct {
 	AgeLockParticleTimer int
 	LoveCause            int32 // 繁殖させたプレイヤーの実体番号
 	PanicRunning         bool
-	Kind                 any // *Sheep, *Chicken, *Pig, *Cow
+	Kind                 any    // *Sheep, *Chicken, *Pig, *Cow
+	Variant              string // 豚・牛の変種(鶏は ChickenData)
+	SoundVariant         string // 豚・牛・鶏の音の変種
+	AmbientSoundTime     int
 }
 
 // Restriction は Mob.restrictTo(行動範囲の制限)。
