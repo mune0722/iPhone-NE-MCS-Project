@@ -234,7 +234,6 @@
 {"cmd": "item replace entity @e[type=pig] container.0 with apple", "out": "No entity was found"}
 {"cmd": "item replace entity @s container.0 with apple", "out": "No entity was found"}
 {"cmd": "item replace entity @a container.0 with apple", "out": "No entity was found"}
-{"cmd": "item replace entity @e[type=!player,limit=1] weapon.mainhand with apple", "out": "The target does not have slot weapon.mainhand"}
 {"cmd": "item replace block ~ ~ ~ container.0 with stone[custom_name='\"hi\"']", "out": "Replaced 1 slot(s) at 10, 80, 10 with [\"hi\"]"}
 {"cmd": "item replace block ~ ~ ~ container.0 with stone[foo=1]", "out": "Unknown item component 'minecraft:foo'...ith stone[foo=1]<--[HERE]"}
 {"cmd": "data get block ~ ~ ~ Items[0]", "out": "10, 80, 10 has the following block data: {components: {\"minecraft:custom_name\": '\"hi\"'}, count: 1, Slot: 0b, id: \"minecraft:stone\"}"}

@@ -46,6 +46,7 @@ func TestCommandOracle(t *testing.T) {
 			for s.level.Pending() > 0 {
 				time.Sleep(10 * time.Millisecond)
 			}
+			s.loadFreshMobs() // 生成時スポーンの動物も入れる(バニラは tick で入る)
 		}
 		got := strings.Join(out, "")
 		if rec.Cmd == "say hello world" || rec.Cmd == "me waves" {

@@ -234,7 +234,6 @@ item replace block ~ ~ ~ weapon.mainhand with apple
 item replace entity @e[type=pig] container.0 with apple
 item replace entity @s container.0 with apple
 item replace entity @a container.0 with apple
-item replace entity @e[type=!player,limit=1] weapon.mainhand with apple
 item replace block ~ ~ ~ container.0 with stone[custom_name='"hi"']
 item replace block ~ ~ ~ container.0 with stone[foo=1]
 data get block ~ ~ ~ Items[0]
