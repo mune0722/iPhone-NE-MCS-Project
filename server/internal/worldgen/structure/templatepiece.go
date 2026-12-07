@@ -68,7 +68,7 @@ func (t *templatePiece) place(e *pieceEnv) {
 	rpx, _, rpz := t.rot.Transform(t.pivot[0], 0, t.pivot[2])
 	origin := [3]int32{pos[0] + t.pivot[0] - rpx, pos[1], pos[2] + t.pivot[2] - rpz}
 	clip := e.clip
-	set := &placeSettings{bb: &clip, rot: t.rot, waterlog: t.waterlog, processors: t.processors}
+	set := &placeSettings{bb: &clip, rot: t.rot, waterlog: t.waterlog, processors: t.processors, updateShapes: true}
 	if !placeTemplate(e.reg, tpl, origin, pos, set, e.rnd) {
 		return
 	}

@@ -60,7 +60,7 @@ func iglooData(e *pieceEnv, meta string, pos [3]int32) {
 }
 
 // newIglooPieces は IglooStructure.generatePieces + IglooPieces.addPieces。
-func newIglooPieces(_ *Structure, rnd feature.Random, x, z int32) []*Piece {
+func newIglooPieces(_ *Structure, _ *GenContext, rnd feature.Random, x, z int32) []*Piece {
 	pos := [3]int32{x, 90, z}
 	rot := [4]Rotation{RotNone, RotCW90, RotCW180, RotCCW90}[rnd.NextIntN(4)]
 	var out []*Piece

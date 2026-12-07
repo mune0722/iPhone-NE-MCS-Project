@@ -158,6 +158,8 @@ type placeSettings struct {
 	rot        Rotation
 	waterlog   bool
 	processors []processor
+	// updateShapes は StructurePlaceSettings.knownShape が false のとき(置いたあとに隣との形を合わせる)
+	updateShapes bool
 }
 
 // processor は StructureProcessor.processBlock。nil を返すとそのブロックを置かない。
@@ -538,7 +540,7 @@ func placeTemplate(reg *feature.Region, t *Template, origin, pivot [3]int32, set
 		}
 	}
 
-	var waterlogged, sources [][3]int32
+	var waterlogged, sources, placed [][3]int32
 	contains := func(l [][3]int32, p [3]int32) bool {
 		for _, q := range l {
 			if q == p {
@@ -560,6 +562,7 @@ func placeTemplate(reg *feature.Region, t *Template, origin, pivot [3]int32, set
 			continue
 		}
 		pos := [3]int32{in.X, in.Y, in.Z}
+		placed = append(placed, pos)
 		if in.NBT != nil && blockstate.States[state].BlockEntity {
 			be := copyMap(in.NBT)
 			delete(be, "x")
@@ -614,6 +617,17 @@ func placeTemplate(reg *feature.Region, t *Template, origin, pivot [3]int32, set
 			kept = append(kept, p)
 		}
 		waterlogged = kept
+	}
+
+	// knownShape でないときは、置いたブロックの縁と、それぞれの隣との形を合わせる
+	if set.updateShapes && len(placed) > 0 {
+		updateShapeAtEdge(reg, placed)
+		for _, p := range placed {
+			st := reg.State(p[0], p[1], p[2])
+			if u := updateFromNeighbourShapes(reg, st, p); u != st {
+				reg.SetBlock(p[0], p[1], p[2], u)
+			}
+		}
 	}
 	return true
 }

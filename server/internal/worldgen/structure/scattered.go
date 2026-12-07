@@ -15,17 +15,18 @@ import (
 type singlePiece struct {
 	width, depth int32
 	make         func(rnd feature.Random, x, z int32) *Piece
-	multi        func(s *Structure, rnd feature.Random, x, z int32) []*Piece // 複数のピースを作る構造物(make の代わり)
+	multi        func(s *Structure, c *GenContext, rnd feature.Random, x, z int32) []*Piece // 複数のピースを作る構造物(make の代わり)
 	afterPlace   func(reg *feature.Region, rnd feature.Random, clip BBox, s *Start)
-	oceanFloor   bool // 開始位置の高さに OCEAN_FLOOR_WG を使う(既定は WORLD_SURFACE_WG)
+	heightmap    func(s *Structure) terrain.Heightmap // 開始位置の高さ(nil なら WORLD_SURFACE_WG)
 }
 
 var singlePieces = map[string]*singlePiece{
-	"desert_pyramid": {21, 21, newDesertPyramid, nil, desertAfterPlace, false},
-	"jungle_temple":  {12, 15, newJunglePyramid, nil, nil, false},
-	"igloo":          {0, 0, nil, newIglooPieces, nil, false},
-	"ocean_ruin":     {0, 0, nil, newOceanRuinPieces, nil, true},
-	"swamp_hut":      {0, 0, newSwampHut, nil, nil, false},
+	"desert_pyramid": {21, 21, newDesertPyramid, nil, desertAfterPlace, nil},
+	"jungle_temple":  {12, 15, newJunglePyramid, nil, nil, nil},
+	"igloo":          {0, 0, nil, newIglooPieces, nil, nil},
+	"ocean_ruin":     {0, 0, nil, newOceanRuinPieces, nil, func(*Structure) terrain.Heightmap { return terrain.OceanFloorWG }},
+	"shipwreck":      {0, 0, nil, newShipwreckPieces, nil, shipwreckHeightmap},
+	"swamp_hut":      {0, 0, newSwampHut, nil, nil, nil},
 }
 
 // scatteredGenerate は SinglePieceStructure.findGenerationPoint(+ Structure.onTopOfChunkCenter)。
@@ -46,14 +47,14 @@ func scatteredGenerate(c *GenContext, sp *singlePiece, st *Structure) (px, py, p
 	}
 	// onTopOfChunkCenterWithoutBiomeCheck: 開始位置は (中央, 中央の getFirstOccupiedHeight)
 	hm := terrain.WorldSurfaceWG
-	if sp.oceanFloor {
-		hm = terrain.OceanFloorWG
+	if sp.heightmap != nil {
+		hm = sp.heightmap(st)
 	}
 	py = c.World.BaseHeight(mx, mz, hm) - 1
 	px, pz = mx, mz
 	rnd := feature.Random(c.Random)
 	if sp.multi != nil {
-		pieces = sp.multi(st, rnd, x0, z0)
+		pieces = sp.multi(st, c, rnd, x0, z0)
 	} else {
 		pieces = []*Piece{sp.make(rnd, x0, z0)}
 	}

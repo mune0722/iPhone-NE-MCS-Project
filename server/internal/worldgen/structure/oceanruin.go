@@ -209,7 +209,7 @@ func (o *oceanRuin) floorHeight(e *pieceEnv, px, py, pz, cx, cz int32) int32 {
 }
 
 // newOceanRuinPieces は OceanRuinStructure.generatePieces + OceanRuinPieces.addPieces。
-func newOceanRuinPieces(s *Structure, rnd feature.Random, x, z int32) []*Piece {
+func newOceanRuinPieces(s *Structure, _ *GenContext, rnd feature.Random, x, z int32) []*Piece {
 	pos := [3]int32{x, 90, z}
 	rot := [4]Rotation{RotNone, RotCW90, RotCW180, RotCCW90}[rnd.NextIntN(4)]
 	cold := s.Raw["biome_temp"] == "cold"
