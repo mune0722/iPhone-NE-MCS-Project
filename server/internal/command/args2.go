@@ -17,9 +17,13 @@ type ProfileArg struct {
 
 func parseProfile(r *Reader, src *Source) (any, *SyntaxError) {
 	if r.CanRead() && r.Peek() == '@' {
-		sel, err := parseSelector(r, false, true, src)
+		// GameProfileArgument.parse: カーソルを戻さずに(セレクタの終わりで)players only のエラーを出す。
+		sel, err := parseSelector(r, false, false, src)
 		if err != nil {
 			return nil, err
+		}
+		if sel.includesEntities {
+			return nil, r.Err("argument.player.entities")
 		}
 		return &ProfileArg{Sel: sel}, nil
 	}
