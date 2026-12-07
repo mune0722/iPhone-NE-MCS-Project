@@ -169,3 +169,41 @@ func TestFireBurnsPlanks(t *testing.T) {
 		t.Fatalf("板が燃えていない")
 	}
 }
+
+// 砂は 2 tick 後に落ちはじめ(ブロックは消えて OnFalling)、着地で置き直される。
+func TestSandFalls(t *testing.T) {
+	w := newMapWorld()
+	e := New(w)
+	var got []uint16
+	e.OnFalling = func(x, y, z int, s uint16) { got = append(got, s) }
+	sand := bs(t, "sand", nil)
+	e.SetBlock(0, 5, 0, sand)
+	run(e, 3)
+	if len(got) != 1 || got[0] != sand {
+		t.Fatalf("OnFalling=%v", got)
+	}
+	if w.Get(0, 5, 0) != idAir {
+		t.Fatalf("元の場所が空いていない")
+	}
+	if !e.FallingLanded(0, 0, 0, sand, false) || w.Get(0, 0, 0) != sand {
+		t.Fatalf("着地で置けない")
+	}
+	// 下が空気の場所には置けない(isFree)
+	if e.FallingLanded(0, 3, 0, sand, false) {
+		t.Fatalf("宙には置けない")
+	}
+}
+
+// コンクリートパウダーは水に着地するとコンクリートになる。
+func TestConcretePowderSolidifies(t *testing.T) {
+	w := newMapWorld()
+	e := New(w)
+	w.Set(0, 0, 0, bs(t, "water", map[string]string{"level": "0"}))
+	p := bs(t, "white_concrete_powder", nil)
+	if !e.FallingLanded(0, 0, 0, p, true) {
+		t.Fatalf("置けない")
+	}
+	if n := blockstate.States[w.Get(0, 0, 0)].Block; n != "minecraft:white_concrete" {
+		t.Fatalf("(0,0,0)=%s", n)
+	}
+}

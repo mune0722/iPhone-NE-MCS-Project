@@ -48,7 +48,7 @@ type Engine struct {
 	// OnBroken は、ティックなどで destroyBlock(drop=true) されたブロック(壊す前の状態)。ドロップを出すのに使う。
 	OnBroken func(x, y, z int, old uint16)
 	// OnFalling は、ブロックが落下するエンティティになるべき位置(FallingBlockEntity.fall)。
-	OnFalling func(x, y, z int)
+	OnFalling func(x, y, z int, state uint16)
 	// OnBlockEvent は、ブロックイベント(ピストンの伸び縮みなど)が成功したときに呼ばれる(クライアントへ ClientboundBlockEventPacket を送るのに使う)。
 	OnBlockEvent func(x, y, z int, block string, typ, data int)
 	// OnMoving は、動くピストンのブロックエンティティができたときに呼ばれる(クライアントへ送るのに使う)。
@@ -459,7 +459,7 @@ func (e *Engine) apply(r placement.Result) bool {
 	}
 	for _, p := range r.Falling {
 		if e.OnFalling != nil {
-			e.OnFalling(p[0], p[1], p[2])
+			e.OnFalling(p.Pos[0], p.Pos[1], p.Pos[2], p.State)
 		}
 	}
 	return changed
@@ -503,4 +503,12 @@ func (e *Engine) FillCommand(x1, y1, z1, x2, y2, z2 int, id uint16) {
 	for _, p := range changed {
 		e.updateNeighborsAt(p[0], p[1], p[2])
 	}
+}
+
+// FallingLanded は落下ブロックの着地(FallingBlockEntity.tick):置けたら true(結果は反映済み)。
+func (e *Engine) FallingLanded(x, y, z int, state uint16, convert bool) bool {
+	o := e.ops()
+	ok := o.FallingLanded([3]int{x, y, z}, state, convert)
+	e.apply(o.Result())
+	return ok
 }

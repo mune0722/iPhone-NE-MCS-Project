@@ -48,6 +48,11 @@ func RunBlockTick(w World, ls *LevelState, pos [3]int, block string) Result {
 func (cx *ctx) blockTick(pos [3]int, s uint16) {
 	name := bname(s)
 	switch {
+	case isA(name, "FallingBlock"):
+		// FallingBlock.tick:下が空いていて(isFree)、最低の高さ以上なら落ちはじめる
+		if fallingIsFree(cx.w.at(rel(pos, Down))) && pos[1] >= worldMinY {
+			cx.fall(pos, s)
+		}
 	case name == "fire":
 		cx.fireTick(pos, s)
 	case isA(name, "RedstoneTorchBlock"):
@@ -243,7 +248,7 @@ func (cx *ctx) scaffoldTick(pos [3]int, s uint16) {
 	t = with(t, "bottom", boolStr(i > 0 && !isAs(cx.w.at(rel(pos, Down)), "ScaffoldingBlock")))
 	if prop(t, "distance") == "7" {
 		if prop(s, "distance") == "7" {
-			cx.falling = append(cx.falling, pos) // FallingBlockEntity.fall
+			cx.fall(pos, s) // FallingBlockEntity.fall
 		} else {
 			cx.destroyBlock(pos, true)
 		}

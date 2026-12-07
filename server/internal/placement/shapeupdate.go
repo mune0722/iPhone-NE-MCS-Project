@@ -93,6 +93,15 @@ func (cx *ctx) shape(s uint16, dir int, n uint16, pos, npos [3]int) ShapeResult 
 		}
 	}
 	switch {
+	case powderConcrete(name) != "":
+		// ConcretePowderBlock.updateShape:水に触れたらコンクリートになる
+		if cx.concreteTouchesLiquid(pos) {
+			c, _ := defaultOf(powderConcrete(name))
+			r.State = c
+			return r
+		}
+		r.BlockTick = 2
+		return r
 	case name == "fire":
 		// FireBlock.updateShape:足場も燃える隣も無ければ消え、あれば周りの燃えるブロックに合わせて向きを決め直す
 		if cx.fireSurvives(pos) {

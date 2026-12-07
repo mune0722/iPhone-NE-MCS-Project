@@ -19,7 +19,7 @@ type ctx struct {
 	blockTicks     []Tick
 	ls             *LevelState // ティック処理のときだけ(レベルごとの状態)
 	broken         []Broken
-	falling        [][3]int
+	falling        []Falling
 	liquidTicks    []FluidTick
 	cmp            map[[3]int]int // コンパレーターの出力(ブロックエンティティ)の、この操作での更新
 	cmpLog         [][3]int
@@ -97,7 +97,7 @@ type Result struct {
 	// Broken は destroyBlock(drop=true) で壊したブロック(壊す前の状態)。呼び出し側がドロップを出す。
 	Broken []Broken
 	// Falling は FallingBlockEntity.fall になる(ブロックはそのまま:エンティティが生まれるときに消える)位置。
-	Falling [][3]int
+	Falling []Falling
 	// LiquidTicks は液体ブロック自身の液体ティックの予約(種類は予約した時点のもの。待ち時間は液体の側が次元で決める)。
 	LiquidTicks []FluidTick
 	// Comparators はコンパレーターのブロックエンティティの出力の更新(変わった順)。

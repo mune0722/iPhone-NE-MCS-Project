@@ -27,6 +27,9 @@ func (cx *ctx) onPlace(pos [3]int, s, old uint16, moved bool) {
 		cx.pistonOnPlace(pos, s, old)
 	case name == "fire":
 		cx.fireOnPlace(pos, s, old)
+	case isA(name, "FallingBlock"):
+		// FallingBlock.onPlace:2 tick 後に落ちるか確かめる(getDelayAfterPlace)
+		cx.blockTicks = append(cx.blockTicks, Tick{X: pos[0], Y: pos[1], Z: pos[2], Delay: 2, Block: name})
 	case isA(name, "ObserverBlock"):
 		if bname(old) != name && isPoweredProp(s) && !cx.hasScheduledTick(pos, name) {
 			t := with(s, "powered", "false")
