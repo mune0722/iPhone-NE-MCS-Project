@@ -1,7 +1,11 @@
 package server
 
 import (
+	"bytes"
 	"path/filepath"
+	"strings"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/nbt"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
 )
@@ -18,8 +22,8 @@ var equipSlots = map[int]string{5: "head", 6: "chest", 7: "legs", 8: "feet", 45:
 
 func itemNBT(st stack) map[string]any {
 	m := map[string]any{"id": item.Name(st.id), "count": st.n}
-	if st.dmg != 0 || st.ench != "" {
-		c := map[string]any{}
+	if st.dmg != 0 || st.ench != "" || st.comp != "" {
+		c := decodeComp(st.comp)
 		if st.dmg != 0 {
 			c["minecraft:damage"] = st.dmg
 		}
@@ -49,6 +53,7 @@ func nbtStack(v any) stack {
 	st := stack{id: id, n: n}
 	if c, ok := m["components"].(map[string]any); ok {
 		st.dmg, _ = c["minecraft:damage"].(int32)
+		st.comp = encodeComp(c)
 		if e, ok := c["minecraft:enchantments"].(map[string]any); ok {
 			var list []enchEntry
 			for k, v := range e {
@@ -315,4 +320,33 @@ func nbtEffect(v any) *effect {
 		e.hidden = nbtEffect(h)
 	}
 	return e
+}
+
+// encodeComp は damage・enchantments 以外の部品を stack.comp の形(NBT のバイト列)にする。
+func encodeComp(c map[string]any) string {
+	rest := map[string]any{}
+	for k, v := range c {
+		if k != "minecraft:damage" && k != "minecraft:enchantments" {
+			rest[k] = v
+		}
+	}
+	if len(rest) == 0 {
+		return ""
+	}
+	var b bytes.Buffer
+	if err := nbt.Write(&b, rest); err != nil {
+		return ""
+	}
+	return b.String()
+}
+
+func decodeComp(s string) map[string]any {
+	if s == "" {
+		return map[string]any{}
+	}
+	m, err := nbt.Read(strings.NewReader(s))
+	if err != nil || m == nil {
+		return map[string]any{}
+	}
+	return m
 }

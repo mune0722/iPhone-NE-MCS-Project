@@ -11,10 +11,15 @@ type stack struct {
 	dmg int32 // minecraft:damage(耐久値の減り。0 なら部品なし)
 	// ench は minecraft:enchantments。"id=level" を id の昇順に "," でつないだもの(空なら部品なし)。
 	ench string
+	// comp は上の 2 つ以外の部品(minecraft:custom_name など)を NBT のバイト列にしたもの(空なら部品なし)。
+	// 通信には載せない(クライアントには damage と enchantments だけ送る)。持ち物・コンテナの保存と /data・/item で使う。
+	comp string
 }
 
 // sameItem は ItemStack.isSameItemSameComponents。
-func sameItem(a, b stack) bool { return a.id == b.id && a.dmg == b.dmg && a.ench == b.ench }
+func sameItem(a, b stack) bool {
+	return a.id == b.id && a.dmg == b.dmg && a.ench == b.ench && a.comp == b.comp
+}
 
 func (s stack) empty() bool { return s.id == 0 || s.n == 0 }
 
@@ -66,7 +71,7 @@ func (p *Player) giveStack(proto stack, maxStack, count int32) int32 {
 		for _, slot := range invOrder {
 			st := &p.inv[slot]
 			if pass == 0 {
-				if st.empty() || st.id != item || st.dmg != proto.dmg || st.ench != proto.ench || st.n >= maxStack {
+				if st.empty() || st.id != item || st.dmg != proto.dmg || st.ench != proto.ench || st.comp != proto.comp || st.n >= maxStack {
 					continue
 				}
 			} else if !st.empty() {
@@ -74,7 +79,7 @@ func (p *Player) giveStack(proto stack, maxStack, count int32) int32 {
 			}
 			add := min(maxStack-st.n, rem)
 			if pass == 1 {
-				st.id, st.dmg, st.ench = item, proto.dmg, proto.ench
+				st.id, st.dmg, st.ench, st.comp = item, proto.dmg, proto.ench, proto.comp
 			}
 			st.n += add
 			rem -= add

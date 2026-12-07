@@ -1,0 +1,24 @@
+setblock ~ ~ ~ chest
+item replace block ~ ~ ~ container.0 with diamond 5
+item replace block ~ ~ ~ container.1 with stone
+item replace block ~ ~ ~ container.* with apple 3
+item fill block ~ ~ ~ container.* with apple 3
+item override block ~ ~ ~ container.0 with bread 2
+item replace block ~ ~ ~ container.0 with stone 65
+item replace block ~ ~ ~ container.50 with apple
+item replace block ~ ~ ~ foo with stone
+item replace block ~ ~ ~ container.2 from block ~ ~ ~ container.0
+item replace block ~ ~ ~ container.5 from block ~ ~ ~ container.60
+item replace block ~ ~ ~ container.0 from block ~ ~ ~ container.0 foo
+item modify block ~ ~ ~ container.* foo
+item modify block ~ ~ ~ container.0 {function:"minecraft:set_count",count:7}
+item replace block ~ ~1 ~ container.0 with apple
+item replace block ~ ~ ~ weapon.mainhand with apple
+item replace entity @e[type=pig] container.0 with apple
+item replace entity @s container.0 with apple
+item replace entity @a container.0 with apple
+item replace entity @e[type=!player,limit=1] weapon.mainhand with apple
+item replace block ~ ~ ~ container.0 with stone[custom_name='"hi"']
+item replace block ~ ~ ~ container.0 with stone[foo=1]
+data get block ~ ~ ~ Items[0]
+setblock ~ ~ ~ air

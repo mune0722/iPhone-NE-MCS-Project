@@ -210,7 +210,7 @@ func parseArgument(n *Node, r *Reader, src *Source) (any, *SyntaxError) {
 	case ArgCtxFloat, ArgCtxInt:
 		return parseNbtTagArg(r)
 	case ArgSlotSource:
-		return parseNbtTagArg(r)
+		return parseSlotSource(r)
 	case ArgUUID:
 		start := r.Pos
 		for r.CanRead() && r.Peek() != ' ' {
