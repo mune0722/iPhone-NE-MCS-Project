@@ -289,6 +289,11 @@ func init() {
 			{path: "data block <source> <path>", count: condData("block")},
 			{path: "data entity <source> <path>", count: condData("entity")},
 			{path: "data storage <source> <path>", count: condData("storage")},
+			{path: "stopwatch <id> <range>", test: condStopwatch},
+			{path: "items entity <source> <slots> <item_predicate>", count: condItems("entity", true)},
+			{path: "items block <source> <slots> <item_predicate>", count: condItems("block", true)},
+			{path: "slots entity <source> <slots>", count: condItems("entity", false)},
+			{path: "slots block <source> <slots>", count: condItems("block", false)},
 			{path: "blocks <start> <end> <destination> all", count: condBlocks(false)},
 			{path: "blocks <start> <end> <destination> masked", count: condBlocks(true)},
 		}
@@ -540,5 +545,54 @@ func condData(kind string) func(c *Ctx) (int, error) {
 			return 0, nil
 		}
 		return len(tags), nil
+	}
+}
+
+// condStopwatch は checkStopwatch(ストップウォッチの経過秒が範囲に入るか)。
+func condStopwatch(c *Ctx) (bool, error) {
+	id := c.Str("id")
+	stopwatchMu.Lock()
+	start, ok := stopwatches[id]
+	stopwatchMu.Unlock()
+	if !ok {
+		return false, fail("commands.stopwatch.does_not_exist", id)
+	}
+	return c.Arg("range").(*floatRange).matches(float64(nowMillis()-start) / 1000.0), nil
+}
+
+// condItems は countItems(条件に合うスタックの数の合計)/ countSlots(スロットの数)。
+// アイテム述語のコンポーネント条件は未対応(アイテムかタグだけ見る)。
+func condItems(kind string, items bool) func(c *Ctx) (int, error) {
+	return func(c *Ctx) (int, error) {
+		acc, err := c.itemAccessor(kind, "source")
+		if err != nil {
+			return 0, err
+		}
+		groups, err := acc.slotsFor(c.Arg("slots").(*SlotSrc), c.Src.Env, false)
+		if err != nil {
+			return 0, err
+		}
+		n := 0
+		pred, _ := c.Arg("item_predicate").(*ItemArg)
+		for _, g := range groups {
+			for _, sl := range g {
+				if !items {
+					n++
+					continue
+				}
+				st := sl.Get()
+				if stEmpty(st) {
+					if pred != nil && pred.Any {
+						continue
+					}
+					continue
+				}
+				if pred.matches(itemIDOf(st)) {
+					cnt, _ := st["count"].(int32)
+					n += int(cnt)
+				}
+			}
+		}
+		return n, nil
 	}
 }

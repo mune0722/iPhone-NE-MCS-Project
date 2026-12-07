@@ -55,3 +55,11 @@ data get block ~ ~ ~ Items
 setblock ~ ~ ~ air
 setblock ~ ~1 ~ air
 setblock ~ ~2 ~ air
+execute if items entity @s weapon.mainhand *
+execute unless items entity @s weapon.mainhand *
+execute if slots entity @s container.*
+execute if items entity @s foo.bar *
+execute if stopwatch foo 0..
+fill ~ ~-1 ~ ~ ~-1 ~ stone replace air outline
+fill ~ ~-1 ~ ~ ~-1 ~ stone replace air destroy
+fill ~ ~-1 ~ ~ ~-1 ~ stone replace stone strict

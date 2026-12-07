@@ -437,6 +437,9 @@ func init() {
 					edge := x == lo[0] || x == hi[0] || y == lo[1] || y == hi[1] || z == lo[2] || z == hi[2]
 					place := b.State
 					old, _ := w.BlockState(x, y, z)
+					if filter != nil && !filter.matchesPred(old) {
+						continue
+					}
 					switch mode {
 					case "outline":
 						if !edge {
@@ -452,12 +455,6 @@ func init() {
 						}
 					case "destroy":
 						w.BreakBlock(x, y, z, true)
-					case "replace":
-						if filter != nil {
-							if !filter.matchesPred(old) {
-								continue
-							}
-						}
 					}
 					if w.SetBlockState(x, y, z, place) {
 						changed++
@@ -480,6 +477,12 @@ func init() {
 	register("fill <from> <to> <block> replace <filter>", func(c *Ctx) (int, error) {
 		return fill(c, "replace", c.Arg("filter").(*BlockArg))
 	})
+	for _, m := range []string{"outline", "hollow", "destroy", "strict"} {
+		m := m
+		register("fill <from> <to> <block> replace <filter> "+m, func(c *Ctx) (int, error) {
+			return fill(c, m, c.Arg("filter").(*BlockArg))
+		})
+	}
 }
 
 func airState() int32 { return blockstate.Blocks["minecraft:air"].Default }
