@@ -246,7 +246,8 @@ func (s *Server) step() {
 	s.lightStep()
 	if s.tick%UnloadEvery == 0 {
 		r := s.cfg.ViewDistance + 2
-		if err := s.level.Unload(func(cx, cz int) bool {
+		dropped := map[[2]int]bool{}
+		err := s.level.Unload(func(cx, cz int) bool {
 			if s.forced["minecraft:overworld"][packChunk(cx, cz)] {
 				return true
 			}
@@ -255,13 +256,19 @@ func (s *Server) step() {
 					return true
 				}
 			}
+			dropped[[2]int{cx, cz}] = true
 			return false
-		}); err != nil {
+		})
+		if len(dropped) > 0 {
+			s.saveMobs(dropped)
+		}
+		if err != nil {
 			s.Logs.Err("チャンクの保存に失敗: %v", err)
 		}
 	}
 	if s.tick%SaveEvery == 0 {
 		s.saveAllPlayers()
+		s.saveMobs(nil)
 		if err := s.world.save(s.cfg.WorldDir); err != nil {
 			s.Logs.Err("時計・天気の保存に失敗: %v", err)
 		}

@@ -185,6 +185,7 @@ func (c cmdAdmin) SaveAll(flush bool) bool {
 		return false
 	}
 	s.saveWorldExtras()
+	s.saveMobs(nil)
 	if _, err := s.level.SaveAll(); err != nil {
 		s.Logs.Err("ワールドの保存に失敗: %v", err)
 		return false

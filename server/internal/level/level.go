@@ -34,6 +34,23 @@ type Level struct {
 
 	decoOnce sync.Once
 	deco     *decorator
+
+	fresh []Fresh // 新しくメモリへ入ったチャンク(サーバーがモブを読み込む・生成時スポーンをするため)
+}
+
+// Fresh は新しくメモリに入ったチャンク。Generated は今生成したもの(false なら保存から読んだ)。
+type Fresh struct {
+	CX, CZ    int
+	Generated bool
+}
+
+// TakeFresh は新しく入ったチャンクの一覧を渡して空にする。
+func (l *Level) TakeFresh() []Fresh {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := l.fresh
+	l.fresh = nil
+	return out
 }
 
 func New(dir string, seed int64) *Level {
@@ -88,6 +105,7 @@ func (l *Level) jobLoop() {
 				l.Generated++
 			}
 			l.markChunkDirty(k[0], k[1])
+			l.fresh = append(l.fresh, Fresh{k[0], k[1], !loaded})
 		}
 		l.mu.Unlock()
 	}
@@ -132,6 +150,7 @@ func (l *Level) column(cx, cz int) *chunk.Column {
 		return c
 	}
 	var c *chunk.Column
+	generated := false
 	if l.Dir != "" {
 		if root, err := anvil.ReadChunkNBT(l.Dir, cx, cz); err == nil && root != nil {
 			if st, _ := root["Status"].(string); st == "minecraft:full" {
@@ -147,8 +166,10 @@ func (l *Level) column(cx, cz int) *chunk.Column {
 		ComputeLight(c)
 		c.Dirty = true
 		l.Generated++
+		generated = true
 	}
 	l.cols[k] = c
+	l.fresh = append(l.fresh, Fresh{cx, cz, generated})
 	l.markChunkDirty(cx, cz) // 境目の光を隣とつなぐ
 	return c
 }

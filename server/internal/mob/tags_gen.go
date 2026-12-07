@@ -1455,6 +1455,12 @@ var tagData = map[string]map[string]map[string]bool{
 			"short_grass":     true,
 			"tall_dry_grass":  true,
 		},
+		"prevent_mob_spawning_inside": {
+			"activator_rail": true,
+			"detector_rail":  true,
+			"powered_rail":   true,
+			"rail":           true,
+		},
 	},
 	"item": {
 		"sheep_food": {

@@ -28,6 +28,8 @@ var (
 type mobHost struct {
 	ents map[int32]*mobEntry
 	atk  map[int32]*attackState // プレイヤーごとの攻撃の状態(実体番号)
+
+	written map[[2]int]bool // entities に中身を書いてあるチャンク(空になったら空で上書きする)
 }
 
 // mobEntry は 1 匹と、その追跡の状態(ServerEntity)。
@@ -136,9 +138,16 @@ func (s *Server) summonMob(kind string, x, y, z float64) *mob.Mob {
 
 // addMob は動物を世界に入れる。finalize なら Mob.finalizeSpawn も行う。
 func (s *Server) addMob(t *mob.Type, x, y, z float64, yaw, pitch float32, finalize bool) *mob.Mob {
-	if s.mh.ents == nil {
-		s.mh.ents = map[int32]*mobEntry{}
+	m := s.newMob(t, x, y, z, yaw, pitch)
+	if finalize {
+		m.FinalizeSpawn(rng.NewLegacy(mrand.Int64()))
 	}
+	s.registerMob(m)
+	return m
+}
+
+// newMob はモブを作る(まだ世界には入れない)。
+func (s *Server) newMob(t *mob.Type, x, y, z float64, yaw, pitch float32) *mob.Mob {
 	id := s.nextEID
 	s.nextEID++
 	m := mob.New(t, mobWorld{s}, id, mrand.Int64())
@@ -147,15 +156,22 @@ func (s *Server) addMob(t *mob.Type, x, y, z float64, yaw, pitch float32, finali
 	m.SetYawPitch(yaw, pitch)
 	m.YHeadRot, m.YBodyRot = yaw, yaw
 	m.OldX, m.OldY, m.OldZ = x, y, z
-	if finalize {
-		m.FinalizeSpawn(rng.NewLegacy(mrand.Int64()))
+	return m
+}
+
+// registerMob はモブを世界に入れる(ServerLevel.addFreshEntity)。
+func (s *Server) registerMob(m *mob.Mob) {
+	if s.mh.ents == nil {
+		s.mh.ents = map[int32]*mobEntry{}
+	}
+	if s.mh.written == nil {
+		s.mh.written = map[[2]int]bool{}
 	}
 	e := &mobEntry{m: m, seen: map[int32]bool{}, wasOnGround: m.OnGround}
-	e.baseX, e.baseY, e.baseZ = x, y, z
+	e.baseX, e.baseY, e.baseZ = m.X, m.Y, m.Z
 	e.lastYRot, e.lastXRot = mob.PackDegrees(m.Yaw), mob.PackDegrees(m.Pitch)
 	e.lastHeadRot = mob.PackDegrees(m.YHeadRot)
-	s.mh.ents[id] = e
-	return m
+	s.mh.ents[m.ID] = e
 }
 
 // mobPlayerRange は ChunkMap.TrackedEntity.updatePlayer の見える範囲(円の半径)。
@@ -166,6 +182,7 @@ func (s *Server) mobRange(m *mob.Mob) float64 {
 
 // tickMobs は追跡(ServerEntity.sendChanges)のあと、モブを 1 tick 進める(ChunkMap.tick は entity の tick より先)。
 func (s *Server) tickMobs() {
+	s.loadFreshMobs()
 	for _, p := range s.players {
 		if p.joined {
 			s.tickAttackState(p)

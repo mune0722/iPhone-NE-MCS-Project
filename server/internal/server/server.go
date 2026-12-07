@@ -217,6 +217,7 @@ func (s *Server) Stop() {
 		s.Logs.Err("時計・天気の保存に失敗: %v", err)
 	}
 	s.saveWorldExtras()
+	s.saveMobs(nil)
 	if n, err := s.level.SaveAll(); err != nil {
 		s.Logs.Err("ワールドの保存に失敗: %v", err)
 	} else {

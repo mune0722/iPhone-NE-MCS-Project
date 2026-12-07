@@ -49,6 +49,22 @@ func (m *Mob) FinalizeSpawn(lr interface {
 	NextDouble() float64
 	NextFloat() float32
 }) {
+	m.FinalizeSpawnGroup(lr, nil)
+}
+
+// FinalizeSpawnGroup は AgeableMob.finalizeSpawn(群れの 2 匹目からは 5% で子ども)のあと Mob.finalizeSpawn。
+// g は群れの情報(nil なら 1 匹目として作る)。
+func (m *Mob) FinalizeSpawnGroup(lr interface {
+	NextDouble() float64
+	NextFloat() float32
+}, g *AgeableGroup) {
+	if g == nil {
+		g = &AgeableGroup{}
+	}
+	if g.Size > 0 && lr.NextFloat() <= 0.05 {
+		m.SetAge(-24000)
+	}
+	g.Size++
 	m.FollowRangeBonus = 0.11485000000000001 * (lr.NextDouble() - lr.NextDouble()) // triangle(0, 0.11485)
 	left := lr.NextFloat() < 0.05
 	f, _ := m.Data.Get(DataMobFlags).(int8)

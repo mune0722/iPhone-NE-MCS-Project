@@ -9,7 +9,7 @@ WANT = {
     'block': ['fences', 'fence_gates', 'walls', 'doors', 'wooden_doors', 'trapdoors', 'leaves', 'rails', 'climbable', 'fire',
               'campfires', 'animals_spawnable_on', 'wool', 'beds', 'wooden_trapdoors', 'wooden_fences', 'dragon_immune',
               'blocks_motion', 'cauldrons', 'bee_attractive', 'inside_step_sound_blocks', 'sword_efficient', 'replaceable',
-              'small_flowers', 'flowers', 'sand', 'icy', 'soul_speed_blocks', 'honey_block', 'fall_damage_resetting', 'suppresses_bounce', 'edible_for_sheep'],
+              'small_flowers', 'flowers', 'sand', 'icy', 'soul_speed_blocks', 'honey_block', 'fall_damage_resetting', 'suppresses_bounce', 'edible_for_sheep', 'prevent_mob_spawning_inside'],
     'item': ['sheep_food', 'pig_food', 'cow_food', 'chicken_food', 'wool', 'wool_carpets', 'wool_slabs', 'wool_stairs'],
     'damage_type': ['is_fire', 'is_fall', 'is_drowning', 'is_freezing', 'is_explosion', 'is_projectile', 'is_player_attack', 'bypasses_armor',
                     'bypasses_cooldown', 'bypasses_invulnerability', 'bypasses_effects', 'bypasses_enchantments', 'bypasses_resistance',
