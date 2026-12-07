@@ -467,6 +467,10 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 			s.flushFluid()
 			return
 		}
+		if bt := blockstate.BlockEntityType(cur0); bt == "minecraft:dispenser" || bt == "minecraft:dropper" {
+			s.openDispenser(p, x, y, z)
+			return
+		}
 		if blockstate.BlockEntityType(cur0) == "minecraft:chest" || blockstate.BlockEntityType(cur0) == "minecraft:trapped_chest" {
 			s.openChest(p, x, y, z)
 			return

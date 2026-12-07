@@ -296,3 +296,18 @@ func TestChorusGrows(t *testing.T) {
 		t.Fatalf("(0,1,0)=%s", n)
 	}
 }
+
+// 動力を受けたディスペンサーは 4 tick 後に dispenseFrom を呼ぶ(一度だけ)。
+func TestDispenserTick(t *testing.T) {
+	w := newMapWorld()
+	e := New(w)
+	n := 0
+	e.OnDispense = func(x, y, z int) { n++ }
+	w.Set(0, 1, 0, bs(t, "dispenser", map[string]string{"facing": "east", "triggered": "false"}))
+	w.Set(0, 1, 1, bs(t, "redstone_block", nil))
+	e.updateNeighborsAt(0, 1, 1)
+	run(e, 10)
+	if n != 1 || prop(w.Get(0, 1, 0), "triggered") != "true" {
+		t.Fatalf("n=%d", n)
+	}
+}

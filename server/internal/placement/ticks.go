@@ -53,6 +53,9 @@ func (cx *ctx) blockTick(pos [3]int, s uint16) {
 		if fallingIsFree(cx.w.at(rel(pos, Down))) && pos[1] >= worldMinY {
 			cx.fall(pos, s)
 		}
+	case isA(name, "DispenserBlock"):
+		// DispenserBlock.tick → dispenseFrom
+		cx.dispenses = append(cx.dispenses, pos)
 	case name == "fire":
 		cx.fireTick(pos, s)
 	case isA(name, "RedstoneTorchBlock"):

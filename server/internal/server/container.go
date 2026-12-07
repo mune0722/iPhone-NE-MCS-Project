@@ -21,6 +21,7 @@ var (
 	pSound            = vanilla.Packet("play", "clientbound", "sound")
 	menuGeneric3      = vanilla.Registries["minecraft:menu"]["minecraft:generic_9x3"]
 	menuGeneric6      = vanilla.Registries["minecraft:menu"]["minecraft:generic_9x6"]
+	menuGeneric3x3    = vanilla.Registries["minecraft:menu"]["minecraft:generic_3x3"]
 )
 
 type container struct {
@@ -160,6 +161,9 @@ func (s *Server) openChest(p *Player, x, y, z int) {
 
 // chestOpenCount は ContainerOpenersCounter:開いている人数をふた(block_event 1)で知らせ、0↔1 で音を出す。
 func (s *Server) chestOpenCount(c *container) {
+	if c.kind == "minecraft:dispenser" || c.kind == "minecraft:dropper" {
+		return // DispenserBlockEntity は開閉の通知も音もない
+	}
 	n := len(c.viewers)
 	x, y, z := c.pos[0], c.pos[1], c.pos[2]
 	v := s.level.Get(x, y, z)

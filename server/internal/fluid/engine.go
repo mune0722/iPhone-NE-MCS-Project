@@ -64,7 +64,9 @@ type Engine struct {
 	// OnPrimeTnt は火で TNT が点いた位置(ブロックはもう置き換わっている)。
 	OnPrimeTnt func(x, y, z int)
 	// OnLevelEvent は Level.levelEvent(type, pos, data)(クライアントへ送る音や粒子)。
-	OnLevelEvent    func(typ int32, x, y, z int, data int32)
+	OnLevelEvent func(typ int32, x, y, z int, data int32)
+	// OnDispense は DispenserBlock.dispenseFrom(ディスペンサー・ドロッパー)。
+	OnDispense      func(x, y, z int)
 	RandomTickSpeed int
 	RandomChunks    func() [][2]int
 	randValue       int32 // Level.randValue(getBlockRandomPos の LCG)
@@ -457,6 +459,11 @@ func (e *Engine) apply(r placement.Result) bool {
 	for _, p := range r.PrimedTnt {
 		if e.OnPrimeTnt != nil {
 			e.OnPrimeTnt(p[0], p[1], p[2])
+		}
+	}
+	for _, p := range r.Dispenses {
+		if e.OnDispense != nil {
+			e.OnDispense(p[0], p[1], p[2])
 		}
 	}
 	for _, le := range r.LevelEvents {

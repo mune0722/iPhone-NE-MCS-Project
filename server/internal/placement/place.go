@@ -26,6 +26,7 @@ type ctx struct {
 	newMoving      []*MovingPiston
 	primed         [][3]int
 	levelEvents    []LevelEvent
+	dispenses      [][3]int
 	events         []BlockEvent // Level.blockEvent で積んだブロックイベント
 	scratch        *LevelState  // ls が無い操作(プレイヤーの設置など)で、World も持っていないときの空の状態
 }
@@ -111,6 +112,8 @@ type Result struct {
 	PrimedTnt [][3]int
 	// LevelEvents は Level.levelEvent(type, pos, data) で送る効果(積んだ順)。
 	LevelEvents []LevelEvent
+	// Dispenses は DispenserBlock.tick で呼ばれた dispenseFrom(中身の処理は呼び出し側。ドロッパーも同じ)。
+	Dispenses [][3]int
 }
 
 // LevelEvent は Level.levelEvent の引数。
@@ -186,7 +189,7 @@ func (cx *ctx) result() Result {
 	for _, k := range cx.w.log {
 		out = append(out, Change{k[0], k[1], k[2], cx.w.m[k]})
 	}
-	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks, Broken: cx.broken, Falling: cx.falling, LiquidTicks: cx.liquidTicks, Comparators: cx.cmpResult(), BlockEvents: cx.events, NewMoving: cx.newMoving, PrimedTnt: cx.primed, LevelEvents: cx.levelEvents}
+	return Result{Changes: out, FluidTicks: cx.fluidTicks, BlockTicks: cx.blockTicks, Broken: cx.broken, Falling: cx.falling, LiquidTicks: cx.liquidTicks, Comparators: cx.cmpResult(), BlockEvents: cx.events, NewMoving: cx.newMoving, PrimedTnt: cx.primed, LevelEvents: cx.levelEvents, Dispenses: cx.dispenses}
 }
 
 // Settle は、pos のブロックが(プレイヤーの破壊・コマンド・流体などで)変わったあとの、まわりの形の更新。
