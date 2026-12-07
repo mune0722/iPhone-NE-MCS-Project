@@ -75,7 +75,7 @@ func tntDataPacket(t *entity.Tnt, full bool) []byte {
 	pk.VarInt(int32(t.Fuse))
 	if full {
 		pk.U8(9)
-		pk.VarInt(8) // EntityDataSerializers.BLOCK_STATE
+		pk.VarInt(14) // EntityDataSerializers.BLOCK_STATE(登録順 14 番、javap で確認)
 		pk.VarInt(int32(tntBlockStateID))
 	}
 	pk.U8(0xff)
