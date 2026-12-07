@@ -116,6 +116,9 @@ func (s *Server) savePlayer(p *Player) error {
 		"XpTotal":             sv.xpTotal,
 		"SleepTimer":          int16(p.sleepCount),
 	}
+	if a := attributesNBT(sv); len(a) > 0 {
+		data["attributes"] = a
+	}
 	if p.respawn != nil {
 		data["respawn"] = p.respawn.nbt()
 	}
@@ -213,6 +216,7 @@ func (s *Server) loadPlayer(p *Player) bool {
 	if v, ok := d["AbsorptionAmount"].(float32); ok {
 		sv.absorption = v
 	}
+	loadAttributesNBT(&sv, d["attributes"])
 	sv.dead = sv.health <= 0 // 死んだまま抜けた(クライアントは体力 0 を受け取ると死亡画面を出す)
 	p.sv = sv
 	p.inv = [46]stack{}

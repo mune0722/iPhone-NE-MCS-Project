@@ -66,7 +66,7 @@ func (p *Player) giveStack(proto stack, maxStack, count int32) int32 {
 		for _, slot := range invOrder {
 			st := &p.inv[slot]
 			if pass == 0 {
-				if st.empty() || st.id != item || st.dmg != proto.dmg || st.n >= maxStack {
+				if st.empty() || st.id != item || st.dmg != proto.dmg || st.ench != proto.ench || st.n >= maxStack {
 					continue
 				}
 			} else if !st.empty() {
@@ -74,7 +74,7 @@ func (p *Player) giveStack(proto stack, maxStack, count int32) int32 {
 			}
 			add := min(maxStack-st.n, rem)
 			if pass == 1 {
-				st.id, st.dmg = item, proto.dmg
+				st.id, st.dmg, st.ench = item, proto.dmg, proto.ench
 			}
 			st.n += add
 			rem -= add

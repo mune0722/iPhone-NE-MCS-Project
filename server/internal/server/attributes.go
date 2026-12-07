@@ -1,5 +1,10 @@
 package server
 
+import (
+	"sort"
+	"strings"
+)
+
 // プレイヤーがもつ属性(LivingEntity.createLivingAttributes と Player.createAttributes を javap で確認)。
 var playerAttrs = map[string]bool{}
 
@@ -90,4 +95,86 @@ func (c cmdPlayer) RemoveAttrModifier(name, id string) bool {
 	delete(c.p.sv.attrs[name], id)
 	c.p.attrChanged(name)
 	return true
+}
+
+var attrOpNames = [...]string{"add_value", "add_multiplied_base", "add_multiplied_total"}
+
+// attributesNBT は Player の attributes(AttributeMap.save: id, base, modifiers)。
+// 基本値を変えたものと、コマンドで付けた修飾子だけを書く(効果由来の修飾子は active_effects から付け直す)。
+func attributesNBT(sv *survival) []any {
+	names := map[string]bool{}
+	for n := range sv.attrBases {
+		names[n] = true
+	}
+	for n, m := range sv.attrs {
+		for id := range m {
+			if !strings.HasPrefix(id, "minecraft:effect.") {
+				names[n] = true
+			}
+		}
+	}
+	sorted := make([]string, 0, len(names))
+	for n := range names {
+		sorted = append(sorted, n)
+	}
+	sort.Strings(sorted)
+	var out []any
+	for _, n := range sorted {
+		base := attrDefault(n)
+		if v, ok := sv.attrBases[n]; ok {
+			base = v
+		}
+		mods := []any{}
+		ids := make([]string, 0)
+		for id := range sv.attrs[n] {
+			if !strings.HasPrefix(id, "minecraft:effect.") {
+				ids = append(ids, id)
+			}
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			m := sv.attrs[n][id]
+			mods = append(mods, map[string]any{"id": id, "amount": m.amount, "operation": attrOpNames[m.op]})
+		}
+		e := map[string]any{"id": n, "base": base}
+		if len(mods) > 0 {
+			e["modifiers"] = mods
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+func loadAttributesNBT(sv *survival, v any) {
+	list, _ := v.([]any)
+	for _, e := range list {
+		m, _ := e.(map[string]any)
+		n, _ := m["id"].(string)
+		if !playerAttrs[n] {
+			continue
+		}
+		if b, ok := m["base"].(float64); ok && b != attrDefault(n) {
+			if sv.attrBases == nil {
+				sv.attrBases = map[string]float64{}
+			}
+			sv.attrBases[n] = b
+		}
+		for _, x := range listOf(m["modifiers"]) {
+			mm, _ := x.(map[string]any)
+			id, _ := mm["id"].(string)
+			amt, _ := mm["amount"].(float64)
+			opName, _ := mm["operation"].(string)
+			for op, name := range attrOpNames {
+				if name == opName && id != "" {
+					if sv.attrs == nil {
+						sv.attrs = map[string]map[string]modifier{}
+					}
+					if sv.attrs[n] == nil {
+						sv.attrs[n] = map[string]modifier{}
+					}
+					sv.attrs[n][id] = modifier{amt, int8(op)}
+				}
+			}
+		}
+	}
 }

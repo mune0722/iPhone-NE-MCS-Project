@@ -430,7 +430,7 @@ func (p *Player) readLoop() {
 				s.enqueue(func() {
 					p.setSlot(slot, st.id, st.n)
 					if slot >= 0 && slot < 46 {
-						p.inv[slot].dmg = st.dmg
+						p.inv[slot].dmg, p.inv[slot].ench = st.dmg, st.ench
 					}
 					if slot >= 1 && slot <= 4 && !p.cur().table {
 						p.updateResult()

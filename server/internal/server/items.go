@@ -168,7 +168,7 @@ func itemDataPacket(it *entity.Item) []byte {
 	pk.VarInt(it.ID)
 	pk.U8(8)     // ItemEntity.DATA_ITEM
 	pk.VarInt(7) // EntityDataSerializers.ITEM_STACK
-	writeStack(pk, stack{id: vanilla.Registries["minecraft:item"][it.Stack.Item], n: int32(it.Stack.Count), dmg: int32(it.Stack.Damage)})
+	writeStack(pk, stack{id: vanilla.Registries["minecraft:item"][it.Stack.Item], n: int32(it.Stack.Count), dmg: int32(it.Stack.Damage), ench: it.Stack.Ench})
 	pk.U8(0xff)
 	return pk.Frame()
 }
@@ -188,7 +188,7 @@ func (s *Server) tickItems() {
 		if it.Tick(w) {
 			bb := it.Box().Inflate(0.5, 0, 0.5)
 			for _, o := range s.items {
-				if o != it && !o.Removed && o.Stack.Item == it.Stack.Item && o.Stack.Damage == it.Stack.Damage && o.Mergable() && it.Mergable() && bb.Intersects(o.Box()) {
+				if o != it && !o.Removed && o.Stack.Item == it.Stack.Item && o.Stack.Damage == it.Stack.Damage && o.Stack.Ench == it.Stack.Ench && o.Mergable() && it.Mergable() && bb.Intersects(o.Box()) {
 					it.TryMerge(o)
 					if o.Removed {
 						gone = append(gone, o.ID)
@@ -219,7 +219,7 @@ func (s *Server) tickItems() {
 					continue
 				}
 				id := vanilla.Registries["minecraft:item"][it.Stack.Item]
-				n := p.giveStack(stack{id: id, dmg: int32(it.Stack.Damage)}, int32(it.MaxStack), int32(it.Stack.Count))
+				n := p.giveStack(stack{id: id, dmg: int32(it.Stack.Damage), ench: it.Stack.Ench}, int32(it.MaxStack), int32(it.Stack.Count))
 				if n <= 0 {
 					continue
 				}
