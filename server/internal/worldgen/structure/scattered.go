@@ -21,6 +21,7 @@ type singlePiece struct {
 var singlePieces = map[string]*singlePiece{
 	"desert_pyramid": {21, 21, newDesertPyramid, desertAfterPlace},
 	"jungle_temple":  {12, 15, newJunglePyramid, nil},
+	"swamp_hut":      {0, 0, newSwampHut, nil},
 }
 
 // scatteredGenerate は SinglePieceStructure.findGenerationPoint(+ Structure.onTopOfChunkCenter)。
@@ -33,9 +34,11 @@ func scatteredGenerate(c *GenContext, sp *singlePiece) (px, py, pz int32, pieces
 	// getLowestY(width, depth) = 4 隅(最小ブロック座標から)の WORLD_SURFACE_WG の getFirstOccupiedHeight の最小
 	x0, z0 := c.ChunkX*16, c.ChunkZ*16
 	h := func(x, z int32) int32 { return c.World.BaseHeight(x, z, terrain.WorldSurfaceWG) - 1 }
-	low := min(min(h(x0, z0), h(x0, z0+sp.depth)), min(h(x0+sp.width, z0), h(x0+sp.width, z0+sp.depth)))
-	if low < 63 { // ChunkGenerator.getSeaLevel
-		return
+	if sp.width != 0 { // SwampHutStructure は onTopOfChunkCenter(getLowestY の検査なし)
+		low := min(min(h(x0, z0), h(x0, z0+sp.depth)), min(h(x0+sp.width, z0), h(x0+sp.width, z0+sp.depth)))
+		if low < 63 { // ChunkGenerator.getSeaLevel
+			return
+		}
 	}
 	// onTopOfChunkCenterWithoutBiomeCheck: 開始位置は (中央, 中央の getFirstOccupiedHeight)
 	py = c.World.BaseHeight(mx, mz, terrain.WorldSurfaceWG) - 1
