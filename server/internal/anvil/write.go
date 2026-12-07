@@ -123,6 +123,19 @@ func compressChunk(root map[string]any) ([]byte, error) {
 
 func writeRegion(worldDir string, rk [2]int, cols []*chunk.Column, biome string) error {
 	path := RegionPath(worldDir, rk[0]<<5, rk[1]<<5)
+	upd := map[int][]byte{}
+	for _, c := range cols {
+		b, err := compressChunk(FromColumn(c, biome))
+		if err != nil {
+			return fmt.Errorf("チャンク (%d,%d): %w", c.X, c.Z, err)
+		}
+		upd[(c.X&31)+(c.Z&31)*32] = b
+	}
+	return mergeRegion(path, upd)
+}
+
+// mergeRegion はリージョンファイルの既存のチャンクを生のまま残し、upd の分(圧縮済み)を入れ替えて書く。
+func mergeRegion(path string, upd map[int][]byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -142,12 +155,8 @@ func writeRegion(worldDir string, rk [2]int, cols []*chunk.Column, biome string)
 			entries[i] = append([]byte(nil), old[off*4096:off*4096+4+n]...)
 		}
 	}
-	for _, c := range cols {
-		b, err := compressChunk(FromColumn(c, biome))
-		if err != nil {
-			return fmt.Errorf("チャンク (%d,%d): %w", c.X, c.Z, err)
-		}
-		entries[(c.X&31)+(c.Z&31)*32] = b
+	for i, b := range upd {
+		entries[i] = b
 	}
 	idx := make([]int, 0, len(entries))
 	for i := range entries {

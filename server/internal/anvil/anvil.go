@@ -19,14 +19,25 @@ import (
 )
 
 // RegionPath はチャンク座標を含むリージョンファイルのパス。
-func RegionPath(worldDir string, cx, cz int) string {
-	return filepath.Join(worldDir, "dimensions", "minecraft", "overworld", "region",
+func RegionPath(worldDir string, cx, cz int) string { return regionPathIn(worldDir, "region", cx, cz) }
+
+// EntitiesPath は entities フォルダの側のパス(26.x の world/dimensions/minecraft/overworld/entities/)。
+func EntitiesPath(worldDir string, cx, cz int) string {
+	return regionPathIn(worldDir, "entities", cx, cz)
+}
+
+func regionPathIn(worldDir, dir string, cx, cz int) string {
+	return filepath.Join(worldDir, "dimensions", "minecraft", "overworld", dir,
 		fmt.Sprintf("r.%d.%d.mca", cx>>5, cz>>5))
 }
 
 // ReadChunkNBT はリージョンファイルから1チャンク分の NBT を読む。無ければ nil。
 func ReadChunkNBT(worldDir string, cx, cz int) (map[string]any, error) {
-	f, err := os.Open(RegionPath(worldDir, cx, cz))
+	return readChunkAt(RegionPath(worldDir, cx, cz), cx, cz)
+}
+
+func readChunkAt(path string, cx, cz int) (map[string]any, error) {
+	f, err := os.Open(path)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
