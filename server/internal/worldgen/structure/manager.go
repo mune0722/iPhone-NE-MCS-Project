@@ -90,6 +90,25 @@ func (m *Manager) Referencing(cx, cz int32) map[string][]*Start {
 			}
 		}
 	}
+	// バニラの参照は LongOpenHashSet。startsForStructure はその反復順に返す。
+	for name, list := range out {
+		if len(list) < 2 {
+			continue
+		}
+		keys := make([]int64, len(list))
+		byKey := map[int64]*Start{}
+		for i, st := range list {
+			k := int64(uint32(st.ChunkX)) | int64(uint32(st.ChunkZ))<<32
+			keys[i] = k
+			byKey[k] = st
+		}
+		ord := longOpenHashOrder(keys)
+		sorted := make([]*Start, 0, len(ord))
+		for _, k := range ord {
+			sorted = append(sorted, byKey[k])
+		}
+		out[name] = sorted
+	}
 	return out
 }
 

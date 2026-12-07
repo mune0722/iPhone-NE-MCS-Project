@@ -206,6 +206,9 @@ func (e *pieceEnv) placeBlock(s uint16, x, y, z int32) {
 		s = uint16(RotateState(int32(s), e.p.Orient.Rot))
 	}
 	e.reg.SetBlock(p[0], p[1], p[2], s)
+	if s != shaft().caveAir && feature.IsShapeCheckBlock(s) {
+		e.reg.MarkShape(p[0], p[1], p[2]) // SHAPE_CHECK_BLOCKS は完成時に隣に合わせて更新される
+	}
 }
 
 // isInterior は StructurePiece.isInterior((x, y+1, z) が clip の中で、OCEAN_FLOOR_WG の高さより下)。

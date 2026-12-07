@@ -54,6 +54,8 @@ type Chunk struct {
 	nonAir [Sections]int32
 	// Post は後処理に回す位置(ProtoChunk.markPosForPostProcessing。States の添字)。
 	Post []int32
+	// PostShape は構造物が置いた SHAPE_CHECK_BLOCKS(フェンス・松明など)の位置。完成時に隣に合わせて状態を更新する。
+	PostShape []int32
 }
 
 var (

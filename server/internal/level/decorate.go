@@ -88,6 +88,7 @@ func (d *decorator) finish(g *gen.Generator, cx, cz int32) ([]uint16, map[[3]int
 			}
 		}
 	}
+	d.w.ApplyShapePost(cx, cz)
 	out := append([]uint16(nil), d.w.Chunk(cx, cz).States...)
 	bes := d.w.BlockEntities(cx, cz)
 	postProcessBubbles(out, d.w.Chunk(cx, cz).Post)
