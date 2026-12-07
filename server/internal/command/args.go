@@ -226,6 +226,26 @@ func parseArgument(n *Node, r *Reader, src *Source) (any, *SyntaxError) {
 	case ArgDialog, ArgFeature:
 		return parseResourceOrInline(r)
 	case ArgCtxFloat, ArgCtxInt:
+		// ResourceOrIdArgument: 文字で始まる語(true/false 以外)は登録 id、それ以外はインライン値(SNBT)。
+		if r.CanRead() {
+			if c := r.Peek(); c >= 'a' && c <= 'z' || c == '_' {
+				rest := r.In[r.Pos:]
+				if !strings.HasPrefix(rest, "true") && !strings.HasPrefix(rest, "false") {
+					id, err := readResourceLocation(r)
+					if err != nil {
+						return nil, err
+					}
+					set, reg := builtinCtxFloatIds, "minecraft:context_float_provider"
+					if n.Parser == ArgCtxInt {
+						set, reg = builtinCtxIntIds, "minecraft:context_int_provider"
+					}
+					if !set[id] {
+						return nil, r.Err("argument.resource_or_id.no_such_element", id, reg)
+					}
+					return id, nil
+				}
+			}
+		}
 		return parseNbtTagArg(r)
 	case ArgSlotSource:
 		return parseSlotSource(r)

@@ -6,3 +6,38 @@ forceload remove ~32 ~32
 forceload remove ~ ~
 forceload remove all
 forceload query
+return run say hi
+return run scoreboard objectives list
+scoreboard objectives add retest dummy
+scoreboard players set rx retest 5
+return run scoreboard players get rx retest
+execute store result score ry retest run return run scoreboard players get rx retest
+scoreboard players get ry retest
+return run execute if score rx retest matches 9 run say no
+return run execute as @e[type=minecraft:marker,limit=1] run say none
+return run foo
+scoreboard objectives remove retest
+data modify storage ne:t a set compute default integer {type:"minecraft:add",inputs:[3,4]}
+data get storage ne:t a
+data modify storage ne:t b set compute default float {type:"minecraft:mul",inputs:[1.5,2]}
+data get storage ne:t b
+data modify storage ne:t c set compute default integer {type:"minecraft:div",left:7,right:0}
+data get storage ne:t c
+data modify storage ne:t d set compute default integer {type:"minecraft:floor_div",left:-7,right:2}
+data get storage ne:t d
+data modify storage ne:t e set compute default float 2.5
+data get storage ne:t e
+data modify storage ne:t f set compute default integer 2.5
+data modify storage ne:t g set compute default float nosuch/id
+data modify storage ne:t h set compute default float cooking/fast_speed_multiplier
+data get storage ne:t h
+data modify storage ne:t list set value []
+data modify storage ne:t list append compute default integer {type:"minecraft:pow",base:2,exponent:10}
+data get storage ne:t list
+data remove storage ne:t a
+data remove storage ne:t b
+data remove storage ne:t c
+data remove storage ne:t d
+data remove storage ne:t e
+data remove storage ne:t h
+data remove storage ne:t list

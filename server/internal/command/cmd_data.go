@@ -10,7 +10,7 @@ import (
 
 // /data(DataCommands・DataAccessor を javap で確認して移植)。
 // 対象は entity(プレイヤーなど EntityNBT を実装する実体)・block(ブロックエンティティ)・storage(コマンドストレージ)。
-// 未対応: modify ... compute(値の提供元が要る)。
+// modify ... compute は cmd_compute.go(一部の提供元のみ)。
 
 // EntityNBT は NBT を持つ実体(Entity.saveWithoutId 相当)。
 type EntityNBT interface {
@@ -364,6 +364,18 @@ func init() {
 				}
 				c.Src.SendSuccess(a.modified(), true)
 				return n, nil
+			}
+			for _, csrc := range []string{"default", "block <computePos>", "entity <computeTarget>"} {
+				for _, ty := range []string{"float", "integer"} {
+					ty := ty
+					register(base+"compute "+csrc+" "+ty+" <provider>", func(c *Ctx) (int, error) {
+						t, err := computeTag(c, ty)
+						if err != nil {
+							return 0, err
+						}
+						return run(c, []*nbtNode{t})
+					})
+				}
 			}
 			register(base+"value <value>", func(c *Ctx) (int, error) {
 				return run(c, []*nbtNode{toNode(c.Arg("value"))})

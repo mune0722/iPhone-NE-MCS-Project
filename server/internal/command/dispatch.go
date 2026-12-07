@@ -234,10 +234,11 @@ func execute(pc *pctx, input string) (int, error) {
 	for c := pc; c != nil; c = c.child {
 		chain = append(chain, c)
 	}
-	return runChain(chain, 0, []*Source{pc.src}, input)
+	return runChain(chain, 0, []*Source{pc.src}, input, false)
 }
 
-func runChain(chain []*pctx, i int, srcs []*Source, input string) (int, error) {
+// runChain の isReturn は ChainModifiers.isReturn(return run で立つ)。
+func runChain(chain []*pctx, i int, srcs []*Source, input string, isReturn bool) (int, error) {
 	total := 0
 	c := chain[i]
 	last := i == len(chain)-1
@@ -246,6 +247,13 @@ func runChain(chain []*pctx, i int, srcs []*Source, input string) (int, error) {
 		// next.redir が、次の文脈へ移る redirect の節(c の最後の節)
 		var out []*Source
 		mod := modifiers[next.redir.Key]
+		if next.redir.Key == "return run" {
+			// ReturnFromCommandCustomModifier: frame.discard() して、最初の実行元だけを return 付きで続ける。
+			// (残りの実行元の続きは discard で捨てられる)
+			srcs = srcs[:1]
+			isReturn = true
+			defer func() { frameDiscarded = true }()
+		}
 		for _, s := range srcs {
 			if frameDiscarded {
 				break
@@ -269,11 +277,17 @@ func runChain(chain []*pctx, i int, srcs []*Source, input string) (int, error) {
 			}
 		}
 		if len(out) == 0 {
+			if isReturn { // FallthroughTask: frame.returnFailure(); frame.discard()
+				frameDiscarded = true
+			}
 			return 0, nil
 		}
-		return runChain(chain, i+1, out, input)
+		return runChain(chain, i+1, out, input, isReturn)
 	}
 	h := handlers[c.cmd.Key]
+	if isReturn && len(srcs) > 1 { // BuildContexts: isReturn のときは最初の実行元だけ
+		srcs = srcs[:1]
+	}
 	for _, s := range srcs {
 		if frameDiscarded {
 			break

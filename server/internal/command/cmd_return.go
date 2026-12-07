@@ -2,7 +2,7 @@ package command
 
 // /return(ReturnCommand の ReturnValueCustomExecutor / ReturnFailCustomExecutor を javap で確認)。
 // 関数がないので、フレームは 1 回の実行全体(Frame.returnSuccess は関数の外では何もせず、discard で残りの実行を捨てる)。
-// return run <command> はコマンド木の redirect 側(未対応)。
+// return run <command> は dispatch.go の runChain(ReturnFromCommandCustomModifier + ChainModifiers.isReturn)。
 func init() {
 	register("return <value>", func(c *Ctx) (int, error) {
 		v := c.Int("value")
