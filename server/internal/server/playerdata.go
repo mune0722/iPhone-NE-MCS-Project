@@ -340,11 +340,11 @@ func nbtEffect(v any) *effect {
 	return e
 }
 
-// encodeComp は damage・enchantments 以外の部品を stack.comp の形(NBT のバイト列)にする。
+// encodeComp は damage・enchantments・charged_projectiles(stack.chg)以外の部品を stack.comp の形(NBT のバイト列)にする。
 func encodeComp(c map[string]any) string {
 	rest := map[string]any{}
 	for k, v := range c {
-		if k != "minecraft:damage" && k != "minecraft:enchantments" {
+		if k != "minecraft:damage" && k != "minecraft:enchantments" && k != "minecraft:charged_projectiles" {
 			rest[k] = v
 		}
 	}
