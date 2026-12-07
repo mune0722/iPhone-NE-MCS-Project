@@ -67,11 +67,13 @@ type Server struct {
 	orbs       map[int32]*entity.Orb     // 経験値オーブ
 	Logs       *LogBuf
 
-	ln      net.Listener
-	quit    chan struct{}
-	tr      *tickRate
-	running atomic.Bool
-	wg      sync.WaitGroup
+	ln   net.Listener
+	quit chan struct{}
+	tr   *tickRate
+	// playerIdleTimeout は /setidletimeout の値(分。0 は無効)。
+	playerIdleTimeout int
+	running           atomic.Bool
+	wg                sync.WaitGroup
 
 	events chan func()
 

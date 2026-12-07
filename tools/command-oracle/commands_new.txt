@@ -13,3 +13,8 @@ tick freeze
 tick sprint 5
 tick unfreeze
 tick rate 20
+version
+setidletimeout 5
+setidletimeout 0
+setidletimeout -1
+setidletimeout x

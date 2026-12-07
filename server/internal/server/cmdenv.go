@@ -170,6 +170,8 @@ func (e cmdEnv) TestPredicate(id string, en command.Entity) bool { return false 
 
 func (e cmdEnv) TickManager() command.TickManager { return e.s.tr }
 
+func (e cmdEnv) SetPlayerIdleTimeout(m int) { e.s.playerIdleTimeout = m }
+
 func (e cmdEnv) Unimplemented(path string) { e.s.Logs.Warn("未実装のコマンド: %s", path) }
 
 func systemChat(m command.Msg) []byte {
