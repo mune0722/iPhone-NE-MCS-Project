@@ -74,6 +74,11 @@ func (s *Server) savePlayer(p *Player) error {
 	if s.cfg.WorldDir == "" {
 		return nil
 	}
+	return writeRoot(s.playerPath(p), s.playerNBT(p))
+}
+
+// playerNBT はプレイヤーデータ(playerdata ファイルと /data get entity の中身)。
+func (s *Server) playerNBT(p *Player) map[string]any {
 	inv := []any{}
 	for i := 0; i < 36; i++ {
 		if st := p.inv[menuSlot(i)]; !st.empty() {
@@ -132,7 +137,7 @@ func (s *Server) savePlayer(p *Player) error {
 	if p.sleepPos != nil {
 		data["sleeping_pos"] = []int32{int32(p.sleepPos[0]), int32(p.sleepPos[1]), int32(p.sleepPos[2])}
 	}
-	return writeRoot(s.playerPath(p), data)
+	return data
 }
 
 func boolByte(b bool) int8 {

@@ -884,6 +884,7 @@ type pathNode struct {
 	key    string
 	filter map[string]any
 	index  int
+	end    int // 解析したあとの位置(見つからないときのエラーに出す、ここまでのパス)
 }
 
 func parseNbtPath(r *Reader) (any, *SyntaxError) {
@@ -962,6 +963,7 @@ func parseNbtPath(r *Reader) (any, *SyntaxError) {
 				p.Nodes = append(p.Nodes, pathNode{kind: 1, key: key})
 			}
 		}
+		p.Nodes[len(p.Nodes)-1].end = r.Pos - start
 		first = false
 	}
 	p.Raw = r.In[start:r.Pos]

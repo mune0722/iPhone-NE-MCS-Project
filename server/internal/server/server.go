@@ -58,10 +58,11 @@ type Config struct {
 
 type Server struct {
 	cfg        Config
-	sleep      sleepStatus           // SleepStatus
-	containers map[[3]int]*container // 開いているチェストなど(かまどは動いている間ずっと)
-	furnaces   map[[3]int]*furnace   // メモリにあるチャンクのかまど・燻製器・溶鉱炉
-	orbs       map[int32]*entity.Orb // 経験値オーブ
+	sleep      sleepStatus               // SleepStatus
+	containers map[[3]int]*container     // 開いているチェストなど(かまどは動いている間ずっと)
+	cmdStorage map[string]map[string]any // コマンドストレージ(名前空間 → パス → コンパウンド)
+	furnaces   map[[3]int]*furnace       // メモリにあるチャンクのかまど・燻製器・溶鉱炉
+	orbs       map[int32]*entity.Orb     // 経験値オーブ
 	Logs       *LogBuf
 
 	ln      net.Listener
