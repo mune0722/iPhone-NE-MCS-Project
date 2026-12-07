@@ -25,6 +25,9 @@ func (cx *ctx) onPlace(pos [3]int, s, old uint16, moved bool) {
 		cx.diodeUpdateNeighborsInFront(pos, s)
 	case isA(name, "PistonBaseBlock"):
 		cx.pistonOnPlace(pos, s, old)
+	case name == "frosted_ice":
+		// FrostedIceBlock.onPlace:60〜120 tick 後に tick
+		cx.scheduleTick(pos, randInt(61)+60, 0)
 	case name == "fire":
 		cx.fireOnPlace(pos, s, old)
 	case isA(name, "FallingBlock"):
@@ -116,6 +119,11 @@ func (cx *ctx) neighborChanged(pos, from [3]int, block string) {
 		cx.pistonCheckIfExtend(pos, s)
 	case isA(name, "PistonHeadBlock"):
 		cx.pistonHeadNeighborChanged(pos, s)
+	case name == "frosted_ice":
+		// FrostedIceBlock.neighborChanged:変わったのが frosted_ice で、同じ隣が 2 個未満なら melt
+		if block == "frosted_ice" && cx.frostedFewerNeighbours(pos, 2) {
+			cx.iceMelt(pos)
+		}
 	}
 }
 

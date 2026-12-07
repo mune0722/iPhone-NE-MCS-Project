@@ -77,6 +77,8 @@ func (cx *ctx) blockTick(pos [3]int, s uint16) {
 		if i := cx.ownSignal(s, pos); i > 0 {
 			cx.plateCheckPressed(pos, s, i)
 		}
+	case name == "frosted_ice":
+		cx.frostedTick(pos, s)
 	case isA(name, "LeavesBlock"):
 		cx.setBlockAndUpdate(pos, with(s, "distance", itoa(cx.leafDistance(pos))))
 	case isA(name, "ScaffoldingBlock"):
@@ -139,7 +141,7 @@ func (cx *ctx) torchTick(pos [3]int, s uint16) {
 		if has {
 			cx.setBlockAndUpdate(pos, with(s, "lit", "false"))
 			if cx.torchToggledTooFrequently(pos, true) {
-				// levelEvent(1502):火花と音(焼き切れ)
+				cx.levelEvent(1502, pos, 0) // 火花と音(焼き切れ)
 				cx.scheduleTick(pos, 160, 0)
 			}
 		}

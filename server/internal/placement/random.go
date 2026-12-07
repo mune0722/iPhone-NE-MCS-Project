@@ -89,11 +89,15 @@ func (cx *ctx) randomTick(pos [3]int, s uint16) {
 			cx.broken = append(cx.broken, Broken{pos, s})
 			cx.removeBlock(pos, false)
 		}
-	case name == "ice":
-		// IceBlock.randomTick:明かりの光 > 11 − 光の減衰 なら melt(オーバーワールドでは水になる)
+	case isA(name, "IceBlock"):
+		// IceBlock.randomTick(frosted_ice も継承):明かりの光 > 11 − 光の減衰 なら melt
 		if cx.blockBrightness(pos) > 11-st(s).Damp {
-			cx.setBlockAndUpdate(pos, waterBlock)
-			cx.neighborChangedAt(pos, pos, "water")
+			cx.iceMelt(pos)
+		}
+	case isA(name, "NyliumBlock"):
+		// NyliumBlock.randomTick:上が光を通さなくなったらネザーラックに戻る
+		if !cx.canBeNylium(s, pos) {
+			cx.setBlockAndUpdate(pos, s0("netherrack"))
 		}
 	case name == "kelp" || name == "weeping_vines" || name == "twisting_vines" || name == "cave_vines":
 		cx.growingHeadRandomTick(pos, s)
@@ -123,6 +127,14 @@ func (cx *ctx) randomTick(pos [3]int, s uint16) {
 		}
 	case name == "lava":
 		cx.lavaRandomTick(pos)
+	case name == "melon_stem" || name == "pumpkin_stem":
+		cx.stemRandomTick(pos, s)
+	case isA(name, "MushroomBlock"):
+		cx.mushroomRandomTick(pos, s)
+	case isA(name, "VineBlock"):
+		cx.vineRandomTick(pos, s)
+	case isA(name, "ChorusFlowerBlock"):
+		cx.chorusRandomTick(pos, s)
 	case isA(name, "CactusBlock"):
 		cx.cactusRandomTick(pos, s)
 	case isA(name, "BambooStalkBlock"):
@@ -237,12 +249,67 @@ func (cx *ctx) spreadCanStayAlive(s uint16, pos [3]int) bool {
 	if f := st(above).Fluid; f != nil && f.Amount == 8 {
 		return false
 	}
-	// LightEngine.getLightDampeningInto(state, above, UP, above の減衰)
+	return cx.lightDampeningUp(s, above) < 15
+}
+
+// lightDampeningUp は LightEngine.getLightDampeningInto(state, above, UP, above の減衰)。
+func (cx *ctx) lightDampeningUp(s, above uint16) int {
 	d := st(above).Damp
 	if !(blockstate.ShapeFree(s) && blockstate.ShapeFree(above)) && blockstate.EdgeBlocked(s, above, 1) {
 		d = 15
 	}
-	return d < 15
+	return d
+}
+
+// canBeNylium は NyliumBlock.canBeNylium。
+func (cx *ctx) canBeNylium(s uint16, pos [3]int) bool {
+	return cx.lightDampeningUp(s, cx.w.at(rel(pos, Up))) < 15
+}
+
+// iceMelt は IceBlock.melt(オーバーワールドでは water_evaporates でないので水になる)。
+func (cx *ctx) iceMelt(pos [3]int) {
+	cx.setBlockAndUpdate(pos, waterBlock)
+	cx.neighborChangedAt(pos, pos, "water")
+}
+
+// frostedFewerNeighbours は FrostedIceBlock.fewerNeigboursThan:同じ frosted_ice の隣が max 個未満。
+func (cx *ctx) frostedFewerNeighbours(pos [3]int, max int) bool {
+	n := 0
+	for d := 0; d < 6; d++ {
+		if bname(cx.w.at(rel(pos, d))) == "frosted_ice" {
+			n++
+			if n >= max {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// frostedSlightlyMelt は FrostedIceBlock.slightlyMelt:age < 3 なら age+1(flags 2)で false、そうでなければ melt して true。
+func (cx *ctx) frostedSlightlyMelt(s uint16, pos [3]int) bool {
+	if age := atoi(prop(s, "age")); age < 3 {
+		cx.setBlock(pos, with(s, "age", itoa(age+1)), 2, maxRecursion)
+		return false
+	}
+	cx.iceMelt(pos)
+	return true
+}
+
+// frostedTick は FrostedIceBlock.tick(オーバーワールドとして、明るさは getMaxLocalRawBrightness)。
+func (cx *ctx) frostedTick(pos [3]int, s uint16) {
+	if (randInt(3) == 0 || cx.frostedFewerNeighbours(pos, 4)) &&
+		cx.maxLocalRawBrightness(pos) > 11-atoi(prop(s, "age"))-st(s).Damp && cx.frostedSlightlyMelt(s, pos) {
+		for d := 0; d < 6; d++ {
+			np := rel(pos, d)
+			n := cx.w.at(np)
+			if bname(n) == "frosted_ice" && !cx.frostedSlightlyMelt(n, np) {
+				cx.scheduleTick(np, randInt(21)+20, 0)
+			}
+		}
+		return
+	}
+	cx.scheduleTick(pos, randInt(21)+20, 0)
 }
 
 // spreadingRandomTick は SpreadingSnowyBlock.randomTick(草・菌糸):覆われたら土に戻り、明るければ周りの土に広がる。
@@ -518,4 +585,278 @@ func (cx *ctx) growBamboo(s uint16, pos [3]int, height int) {
 	}
 	n := with(with(with(s0("bamboo"), "age", age), "leaves", leaves), "stage", stage)
 	cx.setBlockAndUpdate(rel(pos, Up), n)
+}
+
+// stemRandomTick は StemBlock.randomTick:明るさ 9 以上で、成長の速さに応じた確率で age が進み、
+// 最大(7)なら水平のランダムな向きの隣に実(空気で、下が fruitSupportBlocks)を置いて自分を attached_*_stem(facing = その向き)にする。
+func (cx *ctx) stemRandomTick(pos [3]int, s uint16) {
+	if cx.rawBrightness(pos, 0) < 9 {
+		return
+	}
+	name := bname(s)
+	f := cx.cropGrowthSpeed(name, pos)
+	if randInt(int(25/f)+1) != 0 {
+		return
+	}
+	age := atoi(prop(s, "age"))
+	if age < 7 {
+		cx.setBlock(pos, with(s, "age", itoa(age+1)), 2, maxRecursion)
+		return
+	}
+	d := horizDirs4[randInt(4)] // Direction.Plane.HORIZONTAL.getRandomDirection
+	target := rel(pos, d)
+	below := cx.w.at(rel(target, Down))
+	fruit, attached := "melon", "attached_melon_stem"
+	if name == "pumpkin_stem" {
+		fruit, attached = "pumpkin", "attached_pumpkin_stem"
+	}
+	if isAir(cx.w.at(target)) && tag("supports_"+name+"_fruit", bname(below)) {
+		cx.setBlockAndUpdate(target, s0(fruit))
+		cx.setBlockAndUpdate(pos, withDir(s0(attached), "facing", d))
+	}
+}
+
+// mushroomRandomTick は MushroomBlock.randomTick:1/25 で、周囲 9x3x9 の同じキノコが 4 個以下なら、
+// 4 回ランダムに (±1, 縦 nextInt(2)-nextInt(2), ±1) ずらして生き残れる空きマスへ移ってから、最後の位置に置く(flags 2)。
+func (cx *ctx) mushroomRandomTick(pos [3]int, s uint16) {
+	if randInt(25) != 0 {
+		return
+	}
+	n := 0
+	for x := pos[0] - 4; x <= pos[0]+4; x++ {
+		for y := pos[1] - 1; y <= pos[1]+1; y++ {
+			for z := pos[2] - 4; z <= pos[2]+4; z++ {
+				if bname(cx.w.at([3]int{x, y, z})) == bname(s) {
+					n++
+				}
+			}
+		}
+	}
+	if n > 4 {
+		return
+	}
+	off := func(p [3]int) [3]int {
+		dx := randInt(3) - 1
+		dy := randInt(2) - randInt(2)
+		dz := randInt(3) - 1
+		return [3]int{p[0] + dx, p[1] + dy, p[2] + dz}
+	}
+	p := off(pos)
+	for i := 0; i < 4; i++ {
+		if isAir(cx.w.at(p)) && cx.canSurvive(s, p) {
+			pos = p
+		}
+		p = off(pos)
+	}
+	if isAir(cx.w.at(p)) && cx.canSurvive(s, p) {
+		cx.setBlock(p, s, 2, maxRecursion)
+	}
+}
+
+// vineAccept は VineBlock.isAcceptableNeighbour(level, p, d)。
+func (cx *ctx) vineAccept(p [3]int, d int) bool { return multifaceAttach(cx.w.at(p), d) }
+
+// vineCanSpread は VineBlock.canSpread:周囲 9x3x9 のツタが 4 個以下。
+func (cx *ctx) vineCanSpread(pos [3]int) bool {
+	n := 0
+	for x := pos[0] - 4; x <= pos[0]+4; x++ {
+		for y := pos[1] - 1; y <= pos[1]+1; y++ {
+			for z := pos[2] - 4; z <= pos[2]+4; z++ {
+				if isAs(cx.w.at([3]int{x, y, z}), "VineBlock") && bname(cx.w.at([3]int{x, y, z})) == "vine" {
+					n++
+				}
+			}
+		}
+	}
+	return n <= 4
+}
+
+func vineHasHorizontal(s uint16) bool {
+	for _, d := range horizDirs {
+		if prop(s, dirNames[d]) == "true" {
+			return true
+		}
+	}
+	return false
+}
+
+// vineRandomTick は VineBlock.randomTick(spreadVines ゲームルールは既定の true として扱う)。
+// 1/4 で、Direction.getRandom(nextInt(6))の向きに広がる。
+func (cx *ctx) vineRandomTick(pos [3]int, s uint16) {
+	if randInt(4) != 0 {
+		return
+	}
+	dir := [6]int{Down, Up, North, South, West, East}[randInt(6)]
+	above := rel(pos, Up)
+	vine := s0("vine")
+	if isHorizontal(dir) && prop(s, dirNames[dir]) != "true" {
+		if !cx.vineCanSpread(pos) {
+			return
+		}
+		p7 := rel(pos, dir)
+		if isAir(cx.w.at(p7)) {
+			cw, ccw := clockwise(dir), counterClockwise(dir)
+			b11, b12 := prop(s, dirNames[cw]) == "true", prop(s, dirNames[ccw]) == "true"
+			p13, p14 := rel(p7, cw), rel(p7, ccw)
+			opp := Opposite(dir)
+			switch {
+			case b11 && cx.vineAccept(p13, cw):
+				cx.setBlock(p7, with(vine, dirNames[cw], "true"), 2, maxRecursion)
+			case b12 && cx.vineAccept(p14, ccw):
+				cx.setBlock(p7, with(vine, dirNames[ccw], "true"), 2, maxRecursion)
+			case b11 && isAir(cx.w.at(p13)) && cx.vineAccept(rel(pos, cw), opp):
+				cx.setBlock(p13, with(vine, dirNames[opp], "true"), 2, maxRecursion)
+			case b12 && isAir(cx.w.at(p14)) && cx.vineAccept(rel(pos, ccw), opp):
+				cx.setBlock(p14, with(vine, dirNames[opp], "true"), 2, maxRecursion)
+			case rand.Float32() < 0.05 && cx.vineAccept(rel(p7, Up), Up):
+				cx.setBlock(p7, with(vine, "up", "true"), 2, maxRecursion)
+			}
+		} else if cx.vineAccept(p7, dir) {
+			cx.setBlock(pos, with(s, dirNames[dir], "true"), 2, maxRecursion)
+		}
+		return
+	}
+	if dir == Up && pos[1] < worldMaxY {
+		if cx.vineSupport(pos, Up) {
+			cx.setBlock(pos, with(s, "up", "true"), 2, maxRecursion)
+			return
+		}
+		if isAir(cx.w.at(above)) {
+			if !cx.vineCanSpread(pos) {
+				return
+			}
+			n := s
+			for _, d := range horizDirs {
+				if rand.IntN(2) == 0 || !cx.vineAccept(rel(above, d), d) {
+					n = with(n, dirNames[d], "false")
+				}
+			}
+			if vineHasHorizontal(n) {
+				cx.setBlock(above, n, 2, maxRecursion)
+			}
+		}
+		return
+	}
+	if pos[1] > worldMinY {
+		pb := rel(pos, Down)
+		b := cx.w.at(pb)
+		if isAir(b) || bname(b) == "vine" {
+			base := b
+			if isAir(b) {
+				base = vine
+			}
+			n := base
+			for _, d := range horizDirs {
+				if rand.IntN(2) == 0 && prop(s, dirNames[d]) == "true" {
+					n = with(n, dirNames[d], "true")
+				}
+			}
+			if base != n && vineHasHorizontal(n) {
+				cx.setBlock(pb, n, 2, maxRecursion)
+			}
+		}
+	}
+}
+
+// levelEvent は Level.levelEvent(type, pos, data)。
+func (cx *ctx) levelEvent(typ int32, pos [3]int, data int32) {
+	cx.levelEvents = append(cx.levelEvents, LevelEvent{typ, pos, data})
+}
+
+// chorusConnections は ChorusPlantBlock.getStateWithConnections(下は end_stone にもつながる)。
+func (cx *ctx) chorusConnections(pos [3]int) uint16 {
+	s := s0("chorus_plant")
+	for i := 0; i < 6; i++ {
+		n := bname(cx.w.at(rel(pos, i)))
+		s = with(s, dirNames[i], boolStr(n == "chorus_plant" || n == "chorus_flower" || (i == Down && n == "end_stone")))
+	}
+	return s
+}
+
+// chorusAllNeighborsEmpty は ChorusFlowerBlock.allNeighborsEmpty(except 以外の水平 4 方向が空気)。
+func (cx *ctx) chorusAllNeighborsEmpty(pos [3]int, except int) bool {
+	for _, d := range horizDirs {
+		if d != except && !isAir(cx.w.at(rel(pos, d))) {
+			return false
+		}
+	}
+	return true
+}
+
+func (cx *ctx) chorusPlaceGrown(pos [3]int, age int) {
+	cx.setBlock(pos, with(s0("chorus_flower"), "age", itoa(age)), 2, maxRecursion)
+	cx.levelEvent(1033, pos, 0)
+}
+
+func (cx *ctx) chorusPlaceDead(pos [3]int) {
+	cx.setBlock(pos, with(s0("chorus_flower"), "age", "5"), 2, maxRecursion)
+	cx.levelEvent(1034, pos, 0)
+}
+
+// chorusRandomTick は ChorusFlowerBlock.randomTick。
+func (cx *ctx) chorusRandomTick(pos [3]int, s uint16) {
+	above := rel(pos, Up)
+	if !isAir(cx.w.at(above)) || above[1] > worldMaxY {
+		return
+	}
+	age := atoi(prop(s, "age"))
+	if age >= 5 {
+		return
+	}
+	grow, onEndStone := false, false
+	below := cx.w.at(rel(pos, Down))
+	if inTag("supports_chorus_flower", below) {
+		grow = true
+	} else if bname(below) == "chorus_plant" {
+		h := 1
+		for i := 0; i < 4; i++ {
+			b := cx.w.at([3]int{pos[0], pos[1] - (h + 1), pos[2]})
+			if bname(b) == "chorus_plant" {
+				h++
+			} else {
+				if inTag("supports_chorus_flower", b) {
+					onEndStone = true
+				}
+				break
+			}
+		}
+		if h < 2 {
+			grow = true
+		} else {
+			bound := 4
+			if onEndStone {
+				bound = 5
+			}
+			if h <= randInt(bound) {
+				grow = true
+			}
+		}
+	} else if isAir(below) {
+		grow = true
+	}
+	if grow && cx.chorusAllNeighborsEmpty(above, -1) && isAir(cx.w.at(rel(above, Up))) {
+		cx.setBlock(pos, cx.chorusConnections(pos), 2, maxRecursion)
+		cx.chorusPlaceGrown(above, age)
+	} else if age < 4 {
+		n := randInt(4)
+		if onEndStone {
+			n++
+		}
+		spread := false
+		for i := 0; i < n; i++ {
+			d := horizDirs4[randInt(4)] // Direction.Plane.HORIZONTAL.getRandomDirection
+			p := rel(pos, d)
+			if isAir(cx.w.at(p)) && isAir(cx.w.at(rel(p, Down))) && cx.chorusAllNeighborsEmpty(p, Opposite(d)) {
+				cx.chorusPlaceGrown(p, age+1)
+				spread = true
+			}
+		}
+		if spread {
+			cx.setBlock(pos, cx.chorusConnections(pos), 2, maxRecursion)
+		} else {
+			cx.chorusPlaceDead(pos)
+		}
+	} else {
+		cx.chorusPlaceDead(pos)
+	}
 }

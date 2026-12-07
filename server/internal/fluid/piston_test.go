@@ -231,3 +231,68 @@ func TestBambooGrows(t *testing.T) {
 		t.Fatalf("(0,2,0)=%s", n)
 	}
 }
+
+// 実のなる茎は age 7 になると隣に実をつけ、自分は attached になる。
+func TestMelonStemFruit(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 0, 0, bs(t, "farmland", map[string]string{"moisture": "7"}))
+	w.Set(0, 1, 0, bs(t, "melon_stem", map[string]string{"age": "7"}))
+	for _, d := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+		w.Set(d[0], 0, d[1], bs(t, "dirt", nil))
+	}
+	run(e, 600)
+	if n := blockstate.States[w.Get(0, 1, 0)].Block; n != "minecraft:attached_melon_stem" {
+		t.Fatalf("stem=%s", n)
+	}
+}
+
+// ツタは広がる。
+func TestVineSpreads(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	for y := 0; y < 6; y++ {
+		w.Set(1, y, 0, bs(t, "stone", nil))
+	}
+	w.Set(0, 5, 0, bs(t, "vine", map[string]string{"east": "true", "north": "false", "south": "false", "west": "false", "up": "false"}))
+	run(e, 2000)
+	if n := blockstate.States[w.Get(0, 4, 0)].Block; n != "minecraft:vine" {
+		t.Fatalf("(0,4,0)=%s", n)
+	}
+}
+
+// ネザーラックの上が埋まったニリウムはネザーラックに戻る。
+func TestNyliumReverts(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 0, 0, bs(t, "crimson_nylium", nil))
+	w.Set(0, 1, 0, bs(t, "stone", nil))
+	run(e, 200)
+	if n := blockstate.States[w.Get(0, 0, 0)].Block; n != "minecraft:netherrack" {
+		t.Fatalf("nylium=%s", n)
+	}
+}
+
+// 周りが明るければ氷は融けて水になる。
+func TestIceMelts(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	e.Light = func(x, y, z int) (int, int) { return 0, 15 }
+	w.Set(0, 0, 0, bs(t, "ice", nil))
+	run(e, 200)
+	if n := blockstate.States[w.Get(0, 0, 0)].Block; n != "minecraft:water" {
+		t.Fatalf("ice=%s", n)
+	}
+}
+
+// コーラスフラワーは育つ。
+func TestChorusGrows(t *testing.T) {
+	w := newMapWorld()
+	e := randomTickSetup(w)
+	w.Set(0, 0, 0, bs(t, "end_stone", nil))
+	w.Set(0, 1, 0, bs(t, "chorus_flower", map[string]string{"age": "0"}))
+	run(e, 300)
+	if n := blockstate.States[w.Get(0, 1, 0)].Block; n != "minecraft:chorus_plant" {
+		t.Fatalf("(0,1,0)=%s", n)
+	}
+}

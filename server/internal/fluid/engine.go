@@ -62,7 +62,9 @@ type Engine struct {
 	Difficulty          func() int
 	CanSpreadFireAround func(x, y, z int) bool
 	// OnPrimeTnt は火で TNT が点いた位置(ブロックはもう置き換わっている)。
-	OnPrimeTnt      func(x, y, z int)
+	OnPrimeTnt func(x, y, z int)
+	// OnLevelEvent は Level.levelEvent(type, pos, data)(クライアントへ送る音や粒子)。
+	OnLevelEvent    func(typ int32, x, y, z int, data int32)
 	RandomTickSpeed int
 	RandomChunks    func() [][2]int
 	randValue       int32 // Level.randValue(getBlockRandomPos の LCG)
@@ -455,6 +457,11 @@ func (e *Engine) apply(r placement.Result) bool {
 	for _, p := range r.PrimedTnt {
 		if e.OnPrimeTnt != nil {
 			e.OnPrimeTnt(p[0], p[1], p[2])
+		}
+	}
+	for _, le := range r.LevelEvents {
+		if e.OnLevelEvent != nil {
+			e.OnLevelEvent(le.Type, le.Pos[0], le.Pos[1], le.Pos[2], le.Data)
 		}
 	}
 	for _, p := range r.Falling {
