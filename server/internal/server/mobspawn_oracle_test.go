@@ -28,7 +28,7 @@ func TestMobSpawnVsVanilla(t *testing.T) {
 					continue // 構造物が出すもの
 				}
 				p := m["Pos"].([]any)
-				van = append(van, fmt.Sprintf("%s %.2f %.2f %.2f", id, p[0], p[1], p[2]))
+				van = append(van, fmt.Sprintf("%s %.2f %.2f %.2f %v", id, p[0], p[1], p[2], m["variant"]))
 			}
 			s.level.Column(cx, cz)
 		}
@@ -45,7 +45,7 @@ func TestMobSpawnVsVanilla(t *testing.T) {
 		if cx < -12 || cx > -6 || cz < -55 || cz > -48 {
 			continue
 		}
-		ours = append(ours, fmt.Sprintf("%s %.2f %.2f %.2f", e.m.T.Name, e.m.X, e.m.Y, e.m.Z))
+		ours = append(ours, fmt.Sprintf("%s %.2f %.2f %.2f %v", e.m.T.Name, e.m.X, e.m.Y, e.m.Z, e.m.ToNBT()["variant"]))
 	}
 	sort.Strings(van)
 	sort.Strings(ours)
