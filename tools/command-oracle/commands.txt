@@ -363,3 +363,94 @@ spectate
 spectate @e[type=minecraft:pig,limit=1]
 spectate @e[type=minecraft:pig,limit=1] @a
 spectate @e[type=minecraft:nosuch]
+forceload add ~ ~
+kill @e[type=minecraft:pig]
+kill @e[type=minecraft:cow]
+ride @e[type=minecraft:pig,limit=1] dismount
+ride @e[type=minecraft:pig,limit=1] mount @e[type=minecraft:cow,limit=1]
+summon minecraft:pig ~ ~ ~ {NoAI:1b,Tags:["rA"]}
+summon minecraft:pig ~ ~ ~ {NoAI:1b,Tags:["rB"]}
+summon minecraft:cow ~ ~ ~ {NoAI:1b,Tags:["rC"]}
+ride @e[tag=rA,limit=1] dismount
+ride @e[tag=rA,limit=1] mount @e[tag=rA,limit=1]
+ride @e[tag=rA,limit=1] mount @e[tag=rB,limit=1]
+ride @e[tag=rA,limit=1] mount @e[tag=rC,limit=1]
+ride @e[tag=rB,limit=1] mount @e[tag=rA,limit=1]
+ride @e[tag=rC,limit=1] mount @e[tag=rB,limit=1]
+ride @e[tag=rA,limit=1] dismount
+ride @e[tag=rA,limit=1] dismount
+ride @e[tag=rA,limit=1] mount @e[tag=rB,limit=1]
+ride @e[tag=rA,limit=1] mount @e[tag=rA,limit=1]
+ride @e[tag=nosuch] mount @e[tag=rA,limit=1]
+ride @e[tag=rA,limit=1] mount @e[tag=nosuch]
+ride @e[tag=rA,limit=1] mount @a
+ride @e[tag=rA] mount @e[tag=rB,limit=1]
+ride @e[tag=rA,limit=1] mount
+ride @e[tag=rA,limit=1]
+ride
+kill @e[type=minecraft:pig]
+kill @e[type=minecraft:cow]
+forceload remove all
+advancement grant @a everything
+advancement grant @a everything
+advancement revoke @a everything
+advancement revoke @a everything
+advancement grant @a only minecraft:story/root
+advancement grant @a only minecraft:story/root
+advancement revoke @a only minecraft:story/root
+advancement revoke @a only minecraft:story/root
+advancement grant @a only minecraft:story/root crafting_table
+advancement grant @a only minecraft:story/root crafting_table
+advancement revoke @a only minecraft:story/root crafting_table
+advancement revoke @a only minecraft:story/root crafting_table
+advancement grant @a only minecraft:story/root nosuch
+advancement grant @a only minecraft:nosuch/adv
+advancement grant @a from minecraft:story/root
+advancement grant @a from minecraft:story/root
+advancement grant @a until minecraft:story/mine_stone
+advancement grant @a through minecraft:story/upgrade_tools
+advancement revoke @a through minecraft:story/upgrade_tools
+advancement revoke @a from minecraft:story/root
+advancement revoke @a until minecraft:story/mine_stone
+advancement grant @a only minecraft:recipes/tools/iron_pickaxe
+advancement revoke @a only minecraft:recipes/tools/iron_pickaxe
+advancement grant @a only minecraft:adventure/root
+advancement grant @a from minecraft:adventure/root
+advancement revoke @a from minecraft:adventure/root
+advancement grant @a until minecraft:nether/root
+advancement grant @e[type=minecraft:pig] everything
+advancement grant @a[advancements={minecraft:story/root=true}] only minecraft:story/root
+advancement grant @a[advancements={minecraft:story/root=false}] only minecraft:story/root
+advancement revoke @a[advancements={minecraft:story/root={crafting_table=true}}] only minecraft:story/root
+advancement grant @a[advancements={minecraft:story/root={crafting_table=false}}] only minecraft:story/root
+advancement revoke @a everything
+execute if entity @a[advancements={minecraft:story/root=true}]
+execute if entity @a[advancements={minecraft:story/root=false}]
+execute if entity @a[advancements={minecraft:story/root={crafting_table=true}}]
+execute if entity @a[advancements={minecraft:nosuch/x=true}]
+execute if entity @a[advancements={minecraft:story/root=maybe}]
+execute if entity @a[advancements={minecraft:story/root={nosuch=true}}]
+execute if entity @a[advancements={minecraft:story/root=true]
+advancement
+advancement grant
+advancement grant @a
+advancement grant @a only
+advancement grant @a only minecraft:story/root crafting_table extra
+
+# --- /recipe ---
+recipe give @a minecraft:crafting_table
+recipe give @a minecraft:crafting_table
+recipe take @a minecraft:crafting_table
+recipe take @a minecraft:crafting_table
+recipe give @a minecraft:no_such_recipe
+recipe give @a minecraft:iron_pickaxe
+recipe take @a *
+
+# --- /datapack ---
+datapack list
+datapack list enabled
+datapack list available
+datapack enable vanilla
+datapack enable trade_rebalance
+datapack enable nope
+datapack disable trade_rebalance
