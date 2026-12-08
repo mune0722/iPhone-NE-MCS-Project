@@ -63,6 +63,8 @@ type survival struct {
 	xpLevel        int32
 	xpProgress     float32
 	xpTotal        int32
+	xpSeed         int32 // Player.enchantmentSeed(エンチャント台の抽選の種。XpSeed)
+	xpSeedOK       bool
 	takeXpDelay    int
 	lastLevelUp    int64
 	known          [3]float64     // ServerPlayer.lastKnownClientMovement(最後の移動パケットの差)

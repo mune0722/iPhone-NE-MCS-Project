@@ -83,14 +83,19 @@ func (s *Server) join(p *Player) {
 	lg.Bool(false)
 	lg.Bool(false)
 	p.send(lg.Frame())
-	p.send(command.CommandsPacket(p.opLevel)) // コマンドの一覧と入力補完(権限に合わせた木)
-	p.sendEntityEvent(24 + p.opLevel)
-
+	// PlayerList.placeNewPlayer の順: ログイン → 難易度 → 能力 → 持っているスロット → レシピ → 権限レベル → コマンド
+	p.send(s.world.difficultyPacket())
 	ab := proto.NewPacket(proto.PAbilities)
 	ab.I8(abilitiesFor(p.gamemode))
 	ab.F32(0.05)
 	ab.F32(0.1)
 	p.send(ab.Frame())
+	hs := proto.NewPacket(proto.PHeldSlot)
+	hs.VarInt(int32(p.held))
+	p.send(hs.Frame())
+	p.send(updateRecipesPacket())
+	p.sendEntityEvent(24 + p.opLevel)
+	p.send(command.CommandsPacket(p.opLevel)) // sendPlayerPermissionLevel → Commands.sendCommands
 
 	sp := proto.NewPacket(proto.PSpawnPosition)
 	sp.String("minecraft:overworld")
@@ -128,8 +133,6 @@ func (s *Server) join(p *Player) {
 			}
 		}
 	}
-	p.send(s.world.difficultyPacket())
-	p.send(updateRecipesPacket())
 	p.send(s.border.initPacket(s.world.gameTime))
 	for _, b := range s.world.joinPackets() {
 		p.send(b)
@@ -473,6 +476,18 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 			return
 		case "stonecutter":
 			s.openStonecutter(p, x, y, z)
+			return
+		case "smithing_table":
+			s.openSmithingTable(p, x, y, z)
+			return
+		case "enchanting_table":
+			s.openEnchantingTable(p, x, y, z)
+			return
+		case "grindstone":
+			s.openGrindstone(p, x, y, z)
+			return
+		case "anvil", "chipped_anvil", "damaged_anvil":
+			s.openAnvil(p, x, y, z)
 			return
 		}
 		if _, ok := furnaceKinds[blockstate.BlockEntityType(cur0)]; ok {

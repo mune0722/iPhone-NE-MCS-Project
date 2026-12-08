@@ -142,6 +142,7 @@ func (s *Server) playerNBT(p *Player) map[string]any {
 		"active_effects":      effectsNBT(sv.effects),
 		"XpP":                 sv.xpProgress,
 		"XpTotal":             sv.xpTotal,
+		"XpSeed":              p.enchantSeed(),
 		"SleepTimer":          int16(p.sleepCount),
 	}
 	if a := attributesNBT(sv); len(a) > 0 {
@@ -225,6 +226,9 @@ func (s *Server) loadPlayer(p *Player) bool {
 	}
 	if v, ok := d["XpTotal"].(int32); ok {
 		sv.xpTotal = v
+	}
+	if v, ok := d["XpSeed"].(int32); ok {
+		sv.xpSeed, sv.xpSeedOK = v, true
 	}
 	if list, ok := d["active_effects"].([]any); ok {
 		for _, v := range list {

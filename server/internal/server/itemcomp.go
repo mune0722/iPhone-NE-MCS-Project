@@ -477,6 +477,38 @@ func init() {
 		w.Write(b.Bytes())
 		return true
 	})
+	// ArmorTrim.STREAM_CODEC: Holder<TrimMaterial>, Holder<TrimPattern>(登録済みなら 番号+1)
+	regComp("trim", func(r *proto.R) (any, bool) {
+		m := map[string]any{}
+		for _, f := range [][2]string{{"material", "minecraft:trim_material"}, {"pattern", "minecraft:trim_pattern"}} {
+			h := r.VarInt()
+			if h <= 0 {
+				return nil, false
+			}
+			name, ok := regName(f[1], h-1)
+			if !ok {
+				return nil, false
+			}
+			m[f[0]] = name
+		}
+		return m, r.Err == nil
+	}, func(w *proto.W, v any) bool {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return false
+		}
+		var b proto.W
+		for _, f := range [][2]string{{"material", "minecraft:trim_material"}, {"pattern", "minecraft:trim_pattern"}} {
+			name, _ := m[f[0]].(string)
+			id, ok := registry.Entries[f[1]][name]
+			if !ok {
+				return false
+			}
+			b.VarInt(id + 1)
+		}
+		w.Write(b.Bytes())
+		return true
+	})
 	// BannerPatternLayers: List<(Holder<BannerPattern>, DyeColor)>。登録済みの模様は 番号+1。
 	regComp("banner_patterns", func(r *proto.R) (any, bool) {
 		var l []any

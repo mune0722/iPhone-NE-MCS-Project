@@ -46,7 +46,16 @@ func stonecutAccepts(id int32) bool {
 // itemSets(smithing_base など)はまだ送らない。
 func updateRecipesPacket() []byte {
 	pk := proto.NewPacket(pUpdateRecipes)
-	pk.VarInt(0)
+	// itemSets: Map<ResourceKey<RecipePropertySet>, RecipePropertySet>(キーは名前、値は Item の番号の並び)
+	sets := recipePropertySets()
+	pk.VarInt(int32(len(sets)))
+	for _, st := range sets {
+		pk.String(st.key)
+		pk.VarInt(int32(len(st.ids)))
+		for _, id := range st.ids {
+			pk.VarInt(id)
+		}
+	}
 	pk.VarInt(int32(len(stonecutRecipes)))
 	for _, r := range stonecutRecipes {
 		pk.VarInt(2) // Ingredient(HolderSet): 個数 + 1
@@ -134,4 +143,46 @@ func (s *Server) openStonecutter(p *Player, bx, by, bz int) {
 	}
 	x.removed = func(p *Player) { x.slots[1] = stack{}; p.returnSlots(x, 0) }
 	p.openX(x)
+}
+
+type propSet struct {
+	key string
+	ids []int32
+}
+
+// recipePropertySets は RecipeManager.getSynchronizedItemProperties(鍛冶台の 3 つの入力と、かまど類の材料)。
+// 要確認: campfire_input は焚き火のレシピの持ち方が未対応なので送らない。
+func recipePropertySets() []propSet {
+	collect := func(names func(*item.Smithing) []string) []int32 {
+		seen := map[int32]bool{}
+		for _, r := range item.SmithingRecipes() {
+			for _, n := range names(r) {
+				if id := item.ID(n); id != 0 {
+					seen[id] = true
+				}
+			}
+		}
+		out := make([]int32, 0, len(seen))
+		for id := range seen {
+			out = append(out, id)
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+		return out
+	}
+	sets := []propSet{
+		{"minecraft:smithing_base", collect(func(r *item.Smithing) []string { return r.Base })},
+		{"minecraft:smithing_template", collect(func(r *item.Smithing) []string { return r.Template })},
+		{"minecraft:smithing_addition", collect(func(r *item.Smithing) []string { return r.Addition })},
+	}
+	n := int32(len(vanilla.Registries["minecraft:item"]))
+	for _, k := range [][2]string{{"minecraft:furnace_input", "minecraft:furnace"}, {"minecraft:blast_furnace_input", "minecraft:blast_furnace"}, {"minecraft:smoker_input", "minecraft:smoker"}} {
+		var ids []int32
+		for id := int32(1); id < n; id++ {
+			if item.IsCookInput(k[1], id) {
+				ids = append(ids, id)
+			}
+		}
+		sets = append(sets, propSet{k[0], ids})
+	}
+	return sets
 }
