@@ -25,6 +25,11 @@ func (cx *ctx) onPlace(pos [3]int, s, old uint16, moved bool) {
 		cx.diodeUpdateNeighborsInFront(pos, s)
 	case isA(name, "PistonBaseBlock"):
 		cx.pistonOnPlace(pos, s, old)
+	case isA(name, "HopperBlock"):
+		// HopperBlock.onPlace:別のブロックから置き換わったときだけ checkPoweredState
+		if bname(old) != name {
+			cx.hopperCheckPowered(pos, s)
+		}
 	case name == "tnt":
 		// TntBlock.onPlace:別のブロックから置き換わったとき、動力を受けていれば着火して消える
 		if bname(old) != name && cx.hasNeighborSignal(pos) && cx.tntPrime(pos) {
@@ -120,6 +125,8 @@ func (cx *ctx) neighborChanged(pos, from [3]int, block string) {
 		cx.noteNeighborChanged(pos, s)
 	case isA(name, "DispenserBlock"):
 		cx.dispenserNeighborChanged(pos, s)
+	case isA(name, "HopperBlock"):
+		cx.hopperCheckPowered(pos, s)
 	case isA(name, "PistonBaseBlock"):
 		cx.pistonCheckIfExtend(pos, s)
 	case isA(name, "PistonHeadBlock"):

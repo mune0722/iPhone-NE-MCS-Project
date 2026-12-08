@@ -206,6 +206,7 @@ func (s *Server) tickItems() {
 			continue
 		}
 		ox, oy, oz := it.X, it.Y, it.Z
+		moves := !it.OnGround || it.VX*it.VX+it.VZ*it.VZ > float64(float32(1.0e-5)) || (it.TickCount+1+int(it.ID))%4 == 0 // Entity.move が呼ばれる(checkInsideBlocks)
 		if it.Tick(w) {
 			bb := it.Box().Inflate(0.5, 0, 0.5)
 			for _, o := range s.items {
@@ -218,6 +219,12 @@ func (s *Server) tickItems() {
 					}
 					s.broadcastJoined(itemDataPacket(it))
 				}
+			}
+		}
+		if moves && !it.Removed {
+			s.hopperEntityInside(it)
+			if it.Removed {
+				continue
 			}
 		}
 		if it.HasImpulse {

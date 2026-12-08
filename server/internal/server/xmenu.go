@@ -27,7 +27,9 @@ type xmenu struct {
 	data     []int32 // DataSlot
 	dataSent []int32
 	dataOK   bool
-	pos      [3]int // 開いたブロック(離れたら閉じる判定に使う)
+	pos      [3]int     // 開いたブロック(離れたら閉じる判定に使う)
+	owner    *container // slots がコンテナの items そのもの(醸造台)のとき、そのコンテナ
+	refresh  func()     // data をブロックエンティティの今の値にする(送る前に呼ぶ)
 }
 
 func (x *xmenu) slotsChanged(p *Player) {
@@ -59,6 +61,9 @@ func (p *Player) sendXData() {
 	x := m.x
 	if x == nil {
 		return
+	}
+	if x.refresh != nil {
+		x.refresh()
 	}
 	if len(x.dataSent) != len(x.data) {
 		x.dataSent, x.dataOK = make([]int32, len(x.data)), false

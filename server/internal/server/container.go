@@ -29,8 +29,23 @@ type container struct {
 	kind    string // ブロックエンティティの種類
 	items   []stack
 	viewers map[*Player]bool
-	opened  int      // 前に知らせた人数
-	f       *furnace // かまど・燻製器・溶鉱炉なら、その状態(items は共有)
+	opened  int        // 前に知らせた人数
+	f       *furnace   // かまど・燻製器・溶鉱炉なら、その状態(items は共有)
+	bs      *brewStand // 醸造台ならその状態(items は共有)
+	hp      *hopper    // ホッパーならその状態(items は共有)
+	seen    int64      // 最後に tick したときの s.tick(bs・hp が動き続けるかの判定)
+}
+
+// beKind はその位置のブロックエンティティの種類(ブロックが消えたあとは、保存データの id)。
+func (s *Server) beKind(x, y, z int) string {
+	if k := blockstate.BlockEntityType(s.level.Get(x, y, z)); k != "" {
+		return k
+	}
+	if d := s.beData(x, y, z); d != nil {
+		id, _ := d["id"].(string)
+		return id
+	}
+	return ""
 }
 
 func (s *Server) beData(x, y, z int) map[string]any {
@@ -46,7 +61,13 @@ func (s *Server) openContainer(x, y, z int, size int) *container {
 	if f := s.furnaceAt(x, y, z); f != nil {
 		return f.c
 	}
-	c := &container{pos: k, kind: blockstate.BlockEntityType(s.level.Get(x, y, z)), items: make([]stack, size), viewers: map[*Player]bool{}}
+	switch s.beKind(x, y, z) {
+	case "minecraft:brewing_stand":
+		return s.brewStandAt(x, y, z).c
+	case "minecraft:hopper":
+		return s.hopperAt(x, y, z).c
+	}
+	c := &container{pos: k, kind: s.beKind(x, y, z), items: make([]stack, size), viewers: map[*Player]bool{}}
 	if d := s.beData(x, y, z); d != nil {
 		if list, ok := d["Items"].([]any); ok {
 			for _, e := range list {
@@ -85,6 +106,12 @@ func (s *Server) saveContainer(c *container) {
 	}
 	if c.f != nil {
 		c.f.writeNBT(d)
+	}
+	if c.bs != nil {
+		c.bs.writeNBT(d)
+	}
+	if c.hp != nil {
+		c.hp.writeNBT(d)
 	}
 	col.SetBlockEntity(x, y, z, d)
 }
@@ -161,8 +188,8 @@ func (s *Server) openChest(p *Player, x, y, z int) {
 
 // chestOpenCount は ContainerOpenersCounter:開いている人数をふた(block_event 1)で知らせ、0↔1 で音を出す。
 func (s *Server) chestOpenCount(c *container) {
-	if c.kind == "minecraft:dispenser" || c.kind == "minecraft:dropper" {
-		return // DispenserBlockEntity は開閉の通知も音もない
+	if c.kind == "minecraft:dispenser" || c.kind == "minecraft:dropper" || c.kind == "minecraft:hopper" {
+		return // DispenserBlockEntity・HopperBlockEntity は開閉の通知も音もない
 	}
 	n := len(c.viewers)
 	x, y, z := c.pos[0], c.pos[1], c.pos[2]
@@ -228,12 +255,12 @@ func (s *Server) containerChanged(p *Player) {
 func (s *Server) closeContainers(p *Player, m *menu) {
 	for _, c := range m.conts {
 		delete(c.viewers, p)
-		if c.f == nil {
+		if !c.persistent() || c.hp != nil {
 			s.chestOpenCount(c)
 		}
 		if len(c.viewers) == 0 {
 			s.saveContainer(c)
-			if c.f == nil { // かまどは開いていなくても動くので残す
+			if !c.persistent() { // かまど・醸造台・ホッパーは開いていなくても動くので残す
 				delete(s.containers, c.pos)
 			}
 		}
@@ -249,7 +276,12 @@ func (s *Server) dropContainer(x, y, z int) {
 		if d == nil {
 			return
 		}
-		c = s.openContainer(x, y, z, 27)
+		kind, _ := d["id"].(string)
+		size := containerSize(kind)
+		if size == 0 {
+			size = 27
+		}
+		c = s.openContainer(x, y, z, size)
 	}
 	for v := range c.viewers {
 		id := v.cur().id

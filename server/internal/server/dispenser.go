@@ -84,10 +84,12 @@ func (s *Server) dispenseFrom(x, y, z int) {
 	step := [6][3]int{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}[dir]
 	cur := c.items[slot]
 	if dropper {
-		if dst := s.containersAt(x+step[0], y+step[1], z+step[2]); dst != nil {
+		if dst := s.viewAt(x+step[0], y+step[1], z+step[2]); dst != nil {
+			// HopperBlockEntity.addItem(dropper, container, stack.copy().split(1), facing.getOpposite())
 			one := cur
 			one.n = 1
-			rest := s.addItemTo(dst, one)
+			rest := s.hopperAddItem(&cview{s: s, cs: []*container{c}}, dst, one, dir^1)
+			dst.release()
 			cur.n--
 			if !rest.empty() {
 				cur.n++ // 入らなかったら減らさない(copy のまま)
@@ -181,55 +183,15 @@ func (s *Server) containersAt(x, y, z int) []*container {
 		return []*container{s.openContainer(x, y, z, 27)}
 	case st.Block == "minecraft:dispenser" || st.Block == "minecraft:dropper":
 		return []*container{s.openContainer(x, y, z, 9)}
+	case st.Block == "minecraft:hopper":
+		return []*container{s.openContainer(x, y, z, hopperSize)}
+	case st.Block == "minecraft:brewing_stand":
+		return []*container{s.openContainer(x, y, z, 5)}
+	}
+	if _, ok := furnaceKinds[blockstate.BlockEntityType(state)]; ok {
+		return []*container{s.openContainer(x, y, z, 3)}
 	}
 	return nil
-}
-
-// addItemTo は HopperBlockEntity.addItem(src, dst, stack, direction) の、サイドなしのコンテナ版:
-// 前のスロットから順に、空きなら入れ、同じ物なら最大スタックまで足す。入りきらなかった分を返す。
-func (s *Server) addItemTo(dst []*container, st stack) stack {
-	shulker := len(dst) == 1 && strings.HasSuffix(blockstate.States[s.level.Get(dst[0].pos[0], dst[0].pos[1], dst[0].pos[2])].Block, "shulker_box")
-	if shulker && strings.HasSuffix(item.Name(st.id), "shulker_box") {
-		return st // ShulkerBoxBlockEntity.canPlaceItem:シュルカーボックスは入れられない
-	}
-	maxs := item.MaxStack(st.id)
-	changed := map[*container]bool{}
-	for _, c := range dst {
-		for i := range c.items {
-			if st.empty() {
-				break
-			}
-			cur := c.items[i]
-			if cur.empty() {
-				put := st
-				if put.n > 64 {
-					put.n = 64
-				}
-				c.items[i] = put
-				st.n -= put.n
-				changed[c] = true
-			} else if sameItem(cur, st) && cur.n < maxs && cur.n < 64 {
-				n := min(st.n, min(maxs, 64)-cur.n)
-				cur.n += n
-				st.n -= n
-				c.items[i] = cur
-				changed[c] = true
-			}
-		}
-	}
-	for c := range changed {
-		s.saveContainer(c)
-		for v := range c.viewers {
-			v.sendMenu()
-		}
-		if len(c.viewers) == 0 {
-			delete(s.containers, c.pos)
-		}
-	}
-	if st.n <= 0 {
-		return stack{}
-	}
-	return st
 }
 
 // openDispenser は DispenserBlock.useWithoutItem(中身を見る generic_3x3)。

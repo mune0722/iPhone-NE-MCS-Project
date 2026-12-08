@@ -263,6 +263,7 @@ func (s *Server) step(run bool) {
 		s.tickArrows()
 		s.tickArrowPickup()
 		s.tickItems()
+		s.tickBlockEntities()
 		s.tickOrbs()
 		s.tickMobs()
 	}
@@ -433,6 +434,7 @@ func (s *Server) flushFluid() {
 			continue
 		}
 		seen[p] = true
+		s.ensureBlockEntity(p[0], p[1], p[2])
 		s.blockUpdate(p[0], p[1], p[2], nil)
 	}
 	s.flChanged = s.flChanged[:0]
@@ -489,6 +491,12 @@ func (s *Server) place(p *Player, x, y, z, face int, cur [3]float64) {
 			return
 		case "grindstone":
 			s.openGrindstone(p, x, y, z)
+			return
+		case "brewing_stand":
+			s.openBrewStand(p, x, y, z)
+			return
+		case "hopper":
+			s.openHopper(p, x, y, z)
 			return
 		case "anvil", "chipped_anvil", "damaged_anvil":
 			s.openAnvil(p, x, y, z)
