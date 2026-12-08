@@ -150,6 +150,7 @@ func (s *Server) join(p *Player) {
 	p.sendAllEffects()
 	p.sendHealth()
 	p.joined = true
+	s.restoreRootVehicle(p)
 	s.bossBarsOnJoin(p)
 	s.updateSleepingPlayerList() // onTrackingStart
 	s.Logs.Info("%s が参加しました(%s)", p.name, p.addr)

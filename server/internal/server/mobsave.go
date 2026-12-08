@@ -39,15 +39,48 @@ func (s *Server) loadFreshMobs() {
 			if mt == nil {
 				continue // 未対応の種類は読み捨てる(要確認: バニラは Entity ごと保持する)
 			}
-			m := s.addMob(mt, 0, 0, 0, 0, 0, false)
-			m.FromNBT(t)
-			e := s.mh.ents[m.ID]
-			e.baseX, e.baseY, e.baseZ = m.X, m.Y, m.Z
-			e.lastYRot, e.lastXRot = mob.PackDegrees(m.Yaw), mob.PackDegrees(m.Pitch)
-			e.lastHeadRot = mob.PackDegrees(m.YHeadRot)
-			e.wasOnGround = m.OnGround
+			s.loadMobRecursive(t, mt)
 		}
 	}
+}
+
+// loadMobRecursive は EntityType.loadEntityRecursive(Passengers を作って startRiding(vehicle, true, false))。
+func (s *Server) loadMobRecursive(t map[string]any, mt *mob.Type) *mob.Mob {
+	m := s.addMob(mt, 0, 0, 0, 0, 0, false)
+	m.FromNBT(t)
+	e := s.mh.ents[m.ID]
+	e.baseX, e.baseY, e.baseZ = m.X, m.Y, m.Z
+	e.lastYRot, e.lastXRot = mob.PackDegrees(m.Yaw), mob.PackDegrees(m.Pitch)
+	e.lastHeadRot = mob.PackDegrees(m.YHeadRot)
+	e.wasOnGround = m.OnGround
+	ps, _ := t["Passengers"].([]any)
+	for _, v := range ps {
+		pt, _ := v.(map[string]any)
+		id, _ := pt["id"].(string)
+		pmt := mob.Types[id]
+		if pmt == nil {
+			continue
+		}
+		pm := s.loadMobRecursive(pt, pmt)
+		s.ride.init()
+		s.startRiding(cmdMob{s, pm}, cmdMob{s, m}, true, false)
+	}
+	return m
+}
+
+// mobToNBT は Entity.saveWithoutId(乗っているモブは Passengers に入れる)。
+func (s *Server) mobToNBT(m *mob.Mob) map[string]any {
+	t := m.ToNBT()
+	var ps []any
+	for _, id := range s.ride.pas[m.ID] {
+		if me := s.mh.ents[id]; me != nil && !me.m.Removed && !me.m.Dead {
+			ps = append(ps, s.mobToNBT(me.m))
+		}
+	}
+	if len(ps) > 0 {
+		t["Passengers"] = ps
+	}
+	return t
 }
 
 // saveMobs はモブを entities へ書く。drop が nil なら全部、あればそのチャンクの分だけ(アンロード。書いたモブは世界から外す)。
@@ -66,11 +99,14 @@ func (s *Server) saveMobs(drop map[[2]int]bool) {
 		if m.Removed || m.Dead {
 			continue
 		}
+		if v, ok := s.ride.veh[m.ID]; ok && s.mh.ents[v] != nil { // 乗り物の Passengers に入る
+			continue
+		}
 		k := [2]int{floorI(m.X) >> 4, floorI(m.Z) >> 4}
 		if drop != nil && !drop[k] {
 			continue
 		}
-		out[k] = append(out[k], m.ToNBT())
+		out[k] = append(out[k], s.mobToNBT(m))
 	}
 	// 前に書いたが今は空のチャンクは、空で上書きして消す
 	for k := range s.mh.written {

@@ -158,6 +158,9 @@ func (s *Server) playerNBT(p *Player) map[string]any {
 		}
 		data["Tags"] = l
 	}
+	if rv := s.rootVehicleNBT(p); rv != nil {
+		data["RootVehicle"] = rv
+	}
 	if p.sleepPos != nil {
 		data["sleeping_pos"] = []int32{int32(p.sleepPos[0]), int32(p.sleepPos[1]), int32(p.sleepPos[2])}
 	}
@@ -192,6 +195,9 @@ func (s *Server) loadPlayer(p *Player) bool {
 	}
 	if g, ok := d["OnGround"].(int8); ok {
 		p.onGround = g != 0
+	}
+	if rv, ok := d["RootVehicle"].(map[string]any); ok {
+		p.rootVehicle = rv
 	}
 	if m, ok := d["playerGameType"].(int32); ok && m >= 0 && m <= 3 {
 		p.gamemode = int(m)

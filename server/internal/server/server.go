@@ -86,6 +86,7 @@ type Server struct {
 	tnts          map[int32]*entity.Tnt     // 着火した TNT
 	arrows        map[int32]*entity.Arrow   // 矢・光る矢・三叉槍
 	mh            mobHost                   // 動物
+	ride          rideState                 // 乗り物と乗客
 	lootSeq       *loot.Sequences           // ルートテーブルの乱数列(ワールドのシード由来)
 	flChanged     [][3]int                  // 液体の計算でブロックが変わった場所(送信待ち)
 	pendingMoving []*placement.MovingPiston // 送信待ちの、動くピストンのブロックエンティティ
@@ -556,6 +557,7 @@ func (s *Server) leave(p *Player) {
 		if err := s.savePlayer(p); err != nil {
 			s.Logs.Err("%s のデータの保存に失敗: %v", p.name, err)
 		}
+		s.leaveVehicle(p)
 	}
 	rm := proto.NewPacket(proto.PPlayerRemove)
 	rm.VarInt(1)

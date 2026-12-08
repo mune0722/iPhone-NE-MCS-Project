@@ -1,0 +1,28 @@
+forceload add ~ ~
+kill @e[type=minecraft:pig]
+kill @e[type=minecraft:cow]
+ride @e[type=minecraft:pig,limit=1] dismount
+ride @e[type=minecraft:pig,limit=1] mount @e[type=minecraft:cow,limit=1]
+summon minecraft:pig ~ ~ ~ {NoAI:1b,Tags:["rA"]}
+summon minecraft:pig ~ ~ ~ {NoAI:1b,Tags:["rB"]}
+summon minecraft:cow ~ ~ ~ {NoAI:1b,Tags:["rC"]}
+ride @e[tag=rA,limit=1] dismount
+ride @e[tag=rA,limit=1] mount @e[tag=rA,limit=1]
+ride @e[tag=rA,limit=1] mount @e[tag=rB,limit=1]
+ride @e[tag=rA,limit=1] mount @e[tag=rC,limit=1]
+ride @e[tag=rB,limit=1] mount @e[tag=rA,limit=1]
+ride @e[tag=rC,limit=1] mount @e[tag=rB,limit=1]
+ride @e[tag=rA,limit=1] dismount
+ride @e[tag=rA,limit=1] dismount
+ride @e[tag=rA,limit=1] mount @e[tag=rB,limit=1]
+ride @e[tag=rA,limit=1] mount @e[tag=rA,limit=1]
+ride @e[tag=nosuch] mount @e[tag=rA,limit=1]
+ride @e[tag=rA,limit=1] mount @e[tag=nosuch]
+ride @e[tag=rA,limit=1] mount @a
+ride @e[tag=rA] mount @e[tag=rB,limit=1]
+ride @e[tag=rA,limit=1] mount
+ride @e[tag=rA,limit=1]
+ride
+kill @e[type=minecraft:pig]
+kill @e[type=minecraft:cow]
+forceload remove all

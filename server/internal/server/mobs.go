@@ -230,6 +230,9 @@ func (s *Server) tickMobs() {
 		}
 		m.Difficulty = s.world.difficulty
 		if _, loaded := (mobWorld{s}).State(floorI(m.X), 0, floorI(m.Z)); loaded {
+			if s.isPassenger(m.ID) { // Entity.rideTick: 速度を 0 にしてから tick
+				m.VX, m.VY, m.VZ = 0, 0, 0
+			}
 			m.Tick()
 		}
 		if m.Removed {
@@ -237,6 +240,7 @@ func (s *Server) tickMobs() {
 			delete(s.mh.ents, id)
 		}
 	}
+	s.tickRiding()
 }
 
 func floorI(v float64) int { return int(math.Floor(v)) }
@@ -268,6 +272,7 @@ func (s *Server) updateMobTracking(e *mobEntry) {
 }
 
 func (s *Server) removeMob(e *mobEntry) {
+	s.rideRemoved(e.m.ID)
 	pk := proto.NewPacket(proto.PEntityDestroy)
 	pk.VarInt(1)
 	pk.VarInt(e.m.ID)
@@ -338,6 +343,12 @@ func (s *Server) sendMobPairing(e *mobEntry, p *Player) {
 	if len(sl) > 0 {
 		p.send(s.equipmentPacket(m, sl))
 	}
+	if len(s.ride.pas[m.ID]) > 0 {
+		p.send(s.passengersPacket(m.ID))
+	}
+	if v, ok := s.ride.veh[m.ID]; ok {
+		p.send(s.passengersPacket(v))
+	}
 }
 
 // mobDataPacket は set_entity_data(ids の分)。
@@ -382,6 +393,22 @@ func (s *Server) sendMobChanges(e *mobEntry) {
 	if m.NeedsSync || e.tickCount%period == 0 || m.Data.IsDirty() {
 		yRot, xRot := mob.PackDegrees(m.Yaw), mob.PackDegrees(m.Pitch)
 		rot := absI(int(yRot)-int(e.lastYRot)) >= 1 || absI(int(xRot)-int(e.lastXRot)) >= 1
+		if s.isPassenger(m.ID) { // ServerEntity.sendChanges: 乗っている間は向きだけ送る
+			if rot {
+				rp := proto.NewPacket(pMoveEntityRot)
+				rp.VarInt(m.ID)
+				rp.Bool(m.OnGround)
+				rp.I8(yRot)
+				rp.I8(xRot)
+				s.sendToSeen(e, rp.Frame())
+				e.lastYRot, e.lastXRot = yRot, xRot
+			}
+			e.baseX, e.baseY, e.baseZ = m.X, m.Y, m.Z
+			s.sendMobData(e)
+			m.NeedsSync = false
+			e.tickCount++
+			return
+		}
 		e.teleportDelay++
 		dx, dy, dz := m.X-e.baseX, m.Y-e.baseY, m.Z-e.baseZ
 		posChanged := dx*dx+dy*dy+dz*dz >= 7.62939453125e-6

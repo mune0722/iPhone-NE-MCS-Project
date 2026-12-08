@@ -363,3 +363,31 @@
 {"cmd": "spectate @e[type=minecraft:pig,limit=1]", "out": "No entity was found"}
 {"cmd": "spectate @e[type=minecraft:pig,limit=1] @a", "out": "Only one player is allowed, but the provided selector allows more than onespectate @e[type=minecraft:pig,limit=1] @a<--[HERE]"}
 {"cmd": "spectate @e[type=minecraft:nosuch]", "out": "Invalid or unknown entity type 'minecraft:nosuch'...e @e[type=minecraft:nosuch]<--[HERE]"}
+{"cmd": "forceload add ~ ~", "out": "Marked chunk [0, 0] in minecraft:overworld to be force loaded"}
+{"cmd": "kill @e[type=minecraft:pig]", "out": "No entity was found"}
+{"cmd": "kill @e[type=minecraft:cow]", "out": "No entity was found"}
+{"cmd": "ride @e[type=minecraft:pig,limit=1] dismount", "out": "No entity was found"}
+{"cmd": "ride @e[type=minecraft:pig,limit=1] mount @e[type=minecraft:cow,limit=1]", "out": "No entity was found"}
+{"cmd": "summon minecraft:pig ~ ~ ~ {NoAI:1b,Tags:[\"rA\"]}", "out": "Summoned new Pig"}
+{"cmd": "summon minecraft:pig ~ ~ ~ {NoAI:1b,Tags:[\"rB\"]}", "out": "Summoned new Pig"}
+{"cmd": "summon minecraft:cow ~ ~ ~ {NoAI:1b,Tags:[\"rC\"]}", "out": "Summoned new Cow"}
+{"cmd": "ride @e[tag=rA,limit=1] dismount", "out": "Pig is not riding any vehicle"}
+{"cmd": "ride @e[tag=rA,limit=1] mount @e[tag=rA,limit=1]", "out": "Can't mount entity on itself or any of its passengers"}
+{"cmd": "ride @e[tag=rA,limit=1] mount @e[tag=rB,limit=1]", "out": "Pig started riding Pig"}
+{"cmd": "ride @e[tag=rA,limit=1] mount @e[tag=rC,limit=1]", "out": "Pig is already riding Pig"}
+{"cmd": "ride @e[tag=rB,limit=1] mount @e[tag=rA,limit=1]", "out": "Can't mount entity on itself or any of its passengers"}
+{"cmd": "ride @e[tag=rC,limit=1] mount @e[tag=rB,limit=1]", "out": "Cow started riding Pig"}
+{"cmd": "ride @e[tag=rA,limit=1] dismount", "out": "Pig stopped riding Pig"}
+{"cmd": "ride @e[tag=rA,limit=1] dismount", "out": "Pig is not riding any vehicle"}
+{"cmd": "ride @e[tag=rA,limit=1] mount @e[tag=rB,limit=1]", "out": "Pig started riding Pig"}
+{"cmd": "ride @e[tag=rA,limit=1] mount @e[tag=rA,limit=1]", "out": "Pig is already riding Pig"}
+{"cmd": "ride @e[tag=nosuch] mount @e[tag=rA,limit=1]", "out": "Only one entity is allowed, but the provided selector allows more than oneride @e[tag=nosuch] mount @e[tag=rA,limit=1]<--[HERE]"}
+{"cmd": "ride @e[tag=rA,limit=1] mount @e[tag=nosuch]", "out": "Only one entity is allowed, but the provided selector allows more than oneride @e[tag=rA,limit=1] mount @e[tag=nosuch]<--[HERE]"}
+{"cmd": "ride @e[tag=rA,limit=1] mount @a", "out": "Only one entity is allowed, but the provided selector allows more than oneride @e[tag=rA,limit=1] mount @a<--[HERE]"}
+{"cmd": "ride @e[tag=rA] mount @e[tag=rB,limit=1]", "out": "Only one entity is allowed, but the provided selector allows more than oneride @e[tag=rA] mount @e[tag=rB,limit=1]<--[HERE]"}
+{"cmd": "ride @e[tag=rA,limit=1] mount", "out": "Unknown or incomplete command. See below for error...t=1] mount<--[HERE]"}
+{"cmd": "ride @e[tag=rA,limit=1]", "out": "Unknown or incomplete command. See below for error...A,limit=1]<--[HERE]"}
+{"cmd": "ride", "out": "Unknown or incomplete command. See below for errorride<--[HERE]"}
+{"cmd": "kill @e[type=minecraft:pig]", "out": "Killed 2 entities"}
+{"cmd": "kill @e[type=minecraft:cow]", "out": "Killed Cow"}
+{"cmd": "forceload remove all", "out": "Unmarked all force loaded chunks in minecraft:overworld"}

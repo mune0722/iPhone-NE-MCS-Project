@@ -30,6 +30,7 @@ type Player struct {
 	x, y, z      float64
 	yaw, pitch   float32
 	sneak        bool
+	rootVehicle  map[string]any // 読み込んだ RootVehicle(参加後に乗せ直す)
 	onGround     bool
 	delayedDig   bool // hasDelayedDestroy
 	delayedPos   [3]int
@@ -390,7 +391,7 @@ func (p *Player) readLoop() {
 			yaw, pitch := r.F32(), r.F32()
 			g := r.U8()&1 != 0
 			s.enqueue(func() {
-				if p.sleeping() {
+				if p.sleeping() || s.isPassenger(p.eid) { // 乗っている間は位置は乗り物が決める
 					p.yaw, p.pitch, p.moved = yaw, pitch, true
 					return
 				}
