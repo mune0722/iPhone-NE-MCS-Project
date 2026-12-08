@@ -149,6 +149,7 @@ func (s *Server) join(p *Player) {
 	s.sendMobs(p)
 	p.sendAllEffects()
 	p.sendHealth()
+	s.initAdvancements(p)
 	p.joined = true
 	s.restoreRootVehicle(p)
 	s.bossBarsOnJoin(p)
@@ -247,6 +248,7 @@ func (s *Server) step(run bool) {
 			s.recenter(p)
 		}
 		s.sendChunks(p, ChunksPerTick)
+		s.tickAdvancements(p)
 	}
 	s.ensureForcedLoaded()
 	if run {

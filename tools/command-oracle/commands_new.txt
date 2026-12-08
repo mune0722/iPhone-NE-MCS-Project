@@ -26,3 +26,48 @@ ride
 kill @e[type=minecraft:pig]
 kill @e[type=minecraft:cow]
 forceload remove all
+advancement grant @a everything
+advancement grant @a everything
+advancement revoke @a everything
+advancement revoke @a everything
+advancement grant @a only minecraft:story/root
+advancement grant @a only minecraft:story/root
+advancement revoke @a only minecraft:story/root
+advancement revoke @a only minecraft:story/root
+advancement grant @a only minecraft:story/root crafting_table
+advancement grant @a only minecraft:story/root crafting_table
+advancement revoke @a only minecraft:story/root crafting_table
+advancement revoke @a only minecraft:story/root crafting_table
+advancement grant @a only minecraft:story/root nosuch
+advancement grant @a only minecraft:nosuch/adv
+advancement grant @a from minecraft:story/root
+advancement grant @a from minecraft:story/root
+advancement grant @a until minecraft:story/mine_stone
+advancement grant @a through minecraft:story/upgrade_tools
+advancement revoke @a through minecraft:story/upgrade_tools
+advancement revoke @a from minecraft:story/root
+advancement revoke @a until minecraft:story/mine_stone
+advancement grant @a only minecraft:recipes/tools/iron_pickaxe
+advancement revoke @a only minecraft:recipes/tools/iron_pickaxe
+advancement grant @a only minecraft:adventure/root
+advancement grant @a from minecraft:adventure/root
+advancement revoke @a from minecraft:adventure/root
+advancement grant @a until minecraft:nether/root
+advancement grant @e[type=minecraft:pig] everything
+advancement grant @a[advancements={minecraft:story/root=true}] only minecraft:story/root
+advancement grant @a[advancements={minecraft:story/root=false}] only minecraft:story/root
+advancement revoke @a[advancements={minecraft:story/root={crafting_table=true}}] only minecraft:story/root
+advancement grant @a[advancements={minecraft:story/root={crafting_table=false}}] only minecraft:story/root
+advancement revoke @a everything
+execute if entity @a[advancements={minecraft:story/root=true}]
+execute if entity @a[advancements={minecraft:story/root=false}]
+execute if entity @a[advancements={minecraft:story/root={crafting_table=true}}]
+execute if entity @a[advancements={minecraft:nosuch/x=true}]
+execute if entity @a[advancements={minecraft:story/root=maybe}]
+execute if entity @a[advancements={minecraft:story/root={nosuch=true}}]
+execute if entity @a[advancements={minecraft:story/root=true]
+advancement
+advancement grant
+advancement grant @a
+advancement grant @a only
+advancement grant @a only minecraft:story/root crafting_table extra

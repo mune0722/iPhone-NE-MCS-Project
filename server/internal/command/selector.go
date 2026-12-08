@@ -1,6 +1,7 @@
 package command
 
 import (
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/advancement"
 	"math"
 	"math/rand/v2"
 	"sort"
@@ -551,23 +552,112 @@ func init() {
 			return nil
 		}},
 		"advancements": {func(s *Selector) bool { return !s.hasAdv }, func(p *selParser) *SyntaxError {
-			// 進捗(advancement)はまだないので、中身を読み飛ばして「何も達成していない」として扱う
+			// EntitySelectorOptions の advancements={id=true|false, id={criterion=true|false}}
 			r := p.r
+			type crit map[string]bool
+			type want struct {
+				done  *bool
+				crits crit
+			}
+			needs := map[string]*want{}
+			var order []string
 			if err := r.Expect('{'); err != nil {
 				return err
 			}
-			depth := 1
-			for r.CanRead() && depth > 0 {
-				switch r.Read() {
-				case '{':
-					depth++
-				case '}':
-					depth--
+			r.SkipWhitespace()
+			for r.CanRead() && r.Peek() != '}' {
+				r.SkipWhitespace()
+				id, err := readResourceLocation(r)
+				if err != nil {
+					return err
+				}
+				r.SkipWhitespace()
+				if err := r.Expect('='); err != nil {
+					return err
+				}
+				r.SkipWhitespace()
+				w := &want{}
+				if r.CanRead() && r.Peek() == '{' {
+					w.crits = crit{}
+					r.SkipWhitespace()
+					if err := r.Expect('{'); err != nil {
+						return err
+					}
+					r.SkipWhitespace()
+					for r.CanRead() && r.Peek() != '}' {
+						r.SkipWhitespace()
+						name := r.ReadUnquoted()
+						r.SkipWhitespace()
+						if err := r.Expect('='); err != nil {
+							return err
+						}
+						r.SkipWhitespace()
+						v, err := r.ReadBool()
+						if err != nil {
+							return err
+						}
+						w.crits[name] = v
+						r.SkipWhitespace()
+						if r.CanRead() && r.Peek() == ',' {
+							r.Skip()
+						}
+					}
+					r.SkipWhitespace()
+					if err := r.Expect('}'); err != nil {
+						return err
+					}
+					r.SkipWhitespace()
+				} else {
+					v, err := r.ReadBool()
+					if err != nil {
+						return err
+					}
+					w.done = &v
+				}
+				if _, ok := needs[id]; !ok {
+					order = append(order, id)
+				}
+				needs[id] = w
+				r.SkipWhitespace()
+				if r.CanRead() && r.Peek() == ',' {
+					r.Skip()
 				}
 			}
+			if err := r.Expect('}'); err != nil {
+				return err
+			}
+			if len(needs) > 0 {
+				p.sel.filters = append(p.sel.filters, func(e Entity, s *Source, pos Vec3) bool {
+					pl := e.AsPlayer()
+					ap, ok := pl.(AdvPlayer)
+					if !ok {
+						return false
+					}
+					adv := ap.Advancements()
+					for _, id := range order {
+						n := advancement.Default().Nodes[id]
+						if n == nil {
+							return false
+						}
+						w := needs[id]
+						pr := adv.GetOrStart(n.Adv)
+						if w.crits == nil {
+							if pr.IsDone() != *w.done {
+								return false
+							}
+							continue
+						}
+						for name, v := range w.crits {
+							if _, has := pr.Criteria[name]; !has || pr.Done(name) != v {
+								return false
+							}
+						}
+					}
+					return true
+				})
+				p.sel.includesEntities = false
+			}
 			p.sel.hasAdv = true
-			p.sel.includesEntities = false
-			p.sel.filters = append(p.sel.filters, func(e Entity, s *Source, pos Vec3) bool { return false })
 			return nil
 		}},
 		"predicate": {always, func(p *selParser) *SyntaxError {

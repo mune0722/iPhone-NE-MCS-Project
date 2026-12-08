@@ -97,6 +97,7 @@ func (s *Server) savePlayer(p *Player) error {
 	if s.cfg.WorldDir == "" {
 		return nil
 	}
+	s.saveAdvancements(p)
 	return writeRoot(s.playerPath(p), s.playerNBT(p))
 }
 

@@ -3,6 +3,7 @@ package server
 import (
 	"bufio"
 	"fmt"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/advancement"
 	"net"
 	"sort"
 	"strconv"
@@ -30,7 +31,9 @@ type Player struct {
 	x, y, z      float64
 	yaw, pitch   float32
 	sneak        bool
-	rootVehicle  map[string]any // 読み込んだ RootVehicle(参加後に乗せ直す)
+	adv          *advancement.Player // 進捗
+	advSig       []invSlot           // 前回の持ち物(inventory_changed の差分用)
+	rootVehicle  map[string]any      // 読み込んだ RootVehicle(参加後に乗せ直す)
 	onGround     bool
 	delayedDig   bool // hasDelayedDestroy
 	delayedPos   [3]int
