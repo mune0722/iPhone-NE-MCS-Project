@@ -144,3 +144,14 @@ func (s *GoalSelector) Running() int {
 	}
 	return n
 }
+
+// Remove は GoalSelector.removeGoal(動いていれば止める)。
+func (s *GoalSelector) Remove(g Goal) {
+	for i, w := range s.goals {
+		if w.g == g {
+			w.stop()
+			s.goals = append(s.goals[:i], s.goals[i+1:]...)
+			return
+		}
+	}
+}

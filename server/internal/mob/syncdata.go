@@ -24,16 +24,21 @@ func (m *Mob) defineData() {
 	m.Data.Define(DataAir, SerInt, int32(300))
 	m.Data.Define(DataHealth, SerFloat, float32(1))
 	m.Data.Define(DataMobFlags, SerByte, int8(0))
-	m.Data.Define(DataBaby, SerBool, false)
-	m.Data.Define(DataAgeLocked, SerBool, false)
+	if m.T.Cat == CatCreature { // AgeableMob(ゾンビなどは自分の番号 16 以降を持つ)
+		m.Data.Define(DataBaby, SerBool, false)
+		m.Data.Define(DataAgeLocked, SerBool, false)
+	}
 }
 
 // UpdateData は同期する値を今の状態に合わせる(追跡の送信の直前に呼ぶ。Entity.updateDataBeforeSync)。
 func (m *Mob) UpdateData() {
 	m.Data.Set(DataAir, SerInt, int32(m.AirSupply))
 	m.Data.Set(DataHealth, SerFloat, m.Health)
-	m.Data.Set(DataBaby, SerBool, m.IsBaby())
-	m.Data.Set(DataAgeLocked, SerBool, m.AgeLocked)
+	if m.T.Cat == CatCreature {
+		m.Data.Set(DataBaby, SerBool, m.IsBaby())
+		m.Data.Set(DataAgeLocked, SerBool, m.AgeLocked)
+	}
+	m.updateHostileData()
 	if id, sid, vs, ss, ok := m.variantData(); ok {
 		m.Data.Set(id, vs, idxOf(variantNames, m.GetVariant()))
 		if m.SoundVariant != "" {

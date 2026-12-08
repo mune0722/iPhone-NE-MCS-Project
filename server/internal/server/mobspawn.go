@@ -85,6 +85,10 @@ func (s *Server) biomeAt(x, y, z int) string {
 
 // finalizeMob は Mob.finalizeSpawn(種類ごとの分を含む)。
 func (s *Server) finalizeMob(m *mob.Mob, lr *rng.Legacy, grp *mob.AgeableGroup) {
+	if m.T.Cat == mob.CatMonster {
+		s.finalizeHostile(m, lr, true)
+		return
+	}
 	m.FinalizeSpawnGroup(lr, grp)
 	biome := s.biomeAt(floorI(m.X), floorI(m.Y), floorI(m.Z))
 	if sd, ok := m.Kind.(*mob.SheepData); ok {

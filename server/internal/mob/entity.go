@@ -22,6 +22,13 @@ type Type struct {
 	TrackRange int      // clientTrackingRange(チャンク)
 	Interval   int      // updateInterval(tick)
 	Cat        Category // MobCategory(動物は CatCreature。ゼロ値は CatMonster)
+	// 敵対モブの属性(DefaultAttributes。0 はなし。FollowRange 0 は Mob の既定 16)
+	AttackDamage   float64
+	FollowRange    float64
+	Armor          float64
+	XP             int  // Mob.xpReward(Monster は 5)
+	FireImmune     bool // EntityType.fireImmune
+	BurnInDaylight bool // entity_type タグ burn_in_daylight
 }
 
 // Mob はエンティティ・LivingEntity・Mob・PathfinderMob・Animal を 1 つにまとめたもの。
@@ -97,6 +104,7 @@ type Mob struct {
 	Persistent             bool // PersistenceRequired
 	Difficulty             int  // Difficulty.getId(0 平和〜3 ハード。標的を追う歩数にだけ効く)
 	AttackAnim             float32
+	ZombieBaby             bool // Zombie.isBaby(DATA_BABY_ID)
 
 	// Mob
 	Goals            *GoalSelector
@@ -119,9 +127,20 @@ type Mob struct {
 	AgeLockParticleTimer int
 	LoveCause            int32 // 繁殖させたプレイヤーの実体番号
 	PanicRunning         bool
-	Kind                 any    // *Sheep, *Chicken, *Pig, *Cow
-	Variant              string // 豚・牛の変種(鶏は ChickenData)
-	SoundVariant         string // 豚・牛・鶏の音の変種
+	RemainingFire        int     // Entity.remainingFireTicks
+	FollowRangeTotal     float64 // follow_range の ADD_MULTIPLIED_TOTAL の合計(ゾンビの ZOMBIE_RANDOM_SPAWN_BONUS)
+	CanPickUpLoot        bool
+	KnockbackResist      float64 // minecraft:knockback_resistance
+	UsingItem            bool    // LivingEntity.isUsingItem(弓を引いている)
+	TicksUsingItem       int
+	TargetPlayer         int32     // Mob.getTarget(プレイヤー。0 なし)
+	Aggressive           bool      // Mob.isAggressive(mob flags の 4)
+	Equip                [6]string // 装備(EquipmentSlot の id 順: 主手・副手・足・脚・胸・頭)。空は ""
+	EquipDirty           [6]bool   // 送り直す(ClientboundSetEquipmentPacket)
+	Swing                int       // 腕を振るアニメ(送信待ち。0 なし、1 主手)
+	Kind                 any       // *Sheep, *Chicken, *Pig, *Cow
+	Variant              string    // 豚・牛の変種(鶏は ChickenData)
+	SoundVariant         string    // 豚・牛・鶏の音の変種
 	AmbientSoundTime     int
 	MoveDist, FlyDist    float32
 	NextStep             float32
@@ -220,7 +239,7 @@ func (m *Mob) SetDimensions(w, h, eye float32) {
 }
 
 // IsBaby は AgeableMob.isBaby(age < 0)。
-func (m *Mob) IsBaby() bool { return m.Age < 0 }
+func (m *Mob) IsBaby() bool { return m.Age < 0 || m.ZombieBaby }
 
 // EyeY は目の高さ(Entity.getEyeY)。
 func (m *Mob) EyeY() float64 { return m.Y + float64(m.Dims[2]) }

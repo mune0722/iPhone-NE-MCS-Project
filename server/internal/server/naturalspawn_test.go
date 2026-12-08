@@ -3,6 +3,8 @@ package server
 import (
 	"math"
 	"testing"
+
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
 )
 
 // 400 tick ごとに、プレイヤーの周りへ動物が自然に湧く。24 ブロック以内には湧かず、上限(10 × 289 / 289 に群れの分)を超えない。
@@ -24,7 +26,12 @@ func TestNaturalSpawnAnimals(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		s.tickNaturalSpawning()
 	}
-	n := len(s.mh.ents) - n0
+	n := -n0
+	for _, e := range s.mh.ents {
+		if e.m.T.Cat == mob.CatCreature {
+			n++
+		}
+	}
 	if n == 0 {
 		t.Skip("この種では湧かなかった")
 	}

@@ -55,6 +55,9 @@ func (m *Mob) moveRelative(speed float32, in Vec3) {
 
 // OnClimbable は LivingEntity.onClimbable(はしごなど)。
 func (m *Mob) OnClimbable() bool {
+	if k, ok := m.Kind.(*SpiderData); ok { // Spider.onClimbable = isClimbing
+		return k.Climbing
+	}
 	x, y, z := m.BlockPos()
 	s := st(m.W, x, y, z)
 	if isClimbable(s.Block) {

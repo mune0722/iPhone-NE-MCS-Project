@@ -416,6 +416,12 @@ func (s *Server) explode(cx, cy, cz float64, radius float32, srcTnt *entity.Tnt)
 	mrand.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
 	var drops []stackCollector
 	decay := s.rules.Bool("tnt_explosion_drop_decay")
+	if s.mh.exMob { // ExplosionInteraction.MOB: mob_griefing が偽ならブロックは壊れない。減衰は mob_explosion_drop_decay
+		decay = s.rules.Bool("mob_explosion_drop_decay")
+		if !s.rules.Bool("mob_griefing") {
+			order = nil
+		}
+	}
 	for _, p := range order {
 		old := s.level.Get(p[0], p[1], p[2])
 		st := &blockstate.States[old]

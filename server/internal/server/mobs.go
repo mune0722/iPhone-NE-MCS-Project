@@ -26,9 +26,10 @@ var (
 
 // mobHost は動物(モブ)の置き場。tick ループの中だけで触る。
 type mobHost struct {
-	ents map[int32]*mobEntry
-	atk  map[int32]*attackState // プレイヤーごとの攻撃の状態(実体番号)
-	rnd  *rng.Legacy            // 自然スポーンの乱数
+	ents  map[int32]*mobEntry
+	atk   map[int32]*attackState // プレイヤーごとの攻撃の状態(実体番号)
+	rnd   *rng.Legacy            // 自然スポーンの乱数
+	exMob bool                   // いまの爆発はモブ(クリーパー)のもの
 
 	written map[[2]int]bool // entities に中身を書いてあるチャンク(空になったら空で上書きする)
 }
@@ -328,6 +329,15 @@ func (s *Server) sendMobPairing(e *mobEntry, p *Player) {
 	if ids := m.Data.NonDefault(); len(ids) > 0 {
 		p.send(mobDataPacket(m, ids))
 	}
+	var sl []int
+	for i, n := range m.Equip {
+		if n != "" {
+			sl = append(sl, i)
+		}
+	}
+	if len(sl) > 0 {
+		p.send(s.equipmentPacket(m, sl))
+	}
 }
 
 // mobDataPacket は set_entity_data(ids の分)。
@@ -388,6 +398,7 @@ func (s *Server) sendMobChanges(e *mobEntry) {
 			s.sendToSeen(e, pk)
 		}
 		s.sendMobData(e)
+		s.sendMobEquipment(e)
 		if hasPos {
 			e.baseX, e.baseY, e.baseZ = m.X, m.Y, m.Z
 		}

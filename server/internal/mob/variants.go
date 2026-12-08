@@ -111,6 +111,9 @@ func PickSoundVariant(t *Type, nextInt func(n int) int) string {
 
 // sounds は今の音の変種と年齢に合った音(豚・牛・鶏)。
 func (m *Mob) sounds() (Sounds, bool) {
+	if hs, ok := hostileSounds[m.T.Name]; ok {
+		return hs, true
+	}
 	key := m.speciesKey()
 	if key == "" {
 		return Sounds{}, false

@@ -12,6 +12,7 @@ type PlayerInfo struct {
 	// Holding は主手・副手のアイテム名(空なら ""。TemptGoal・繁殖・毛刈りが見る)。
 	Main, Off  string
 	XRot, YRot float32
+	Box        AABB // 当たり判定(姿勢ごと)
 }
 
 // PlayerSource は World が実装すると、モブがプレイヤーを探せる(ServerLevel.players)。参加順。
@@ -31,6 +32,7 @@ type TargetingConditions struct {
 	Range             float64 // 負なら距離を見ない
 	CheckLineOfSight  bool
 	TestInvisible     bool
+	Combat            bool // TargetingConditions.forCombat(攻撃できない相手・創造のプレイヤーは対象外)
 	NotRidingSelector bool // EntitySelector.notRiding(mob)(今は乗り物がないので常に通る)
 	// Selector は TargetingConditions.selector(canBeSeenByAnyone の次に見る)。
 	Selector func(PlayerInfo) bool
@@ -44,6 +46,9 @@ func ForNonCombat() *TargetingConditions {
 // TestPlayer は TargetingConditions.test(level, mob, player)。
 func (c *TargetingConditions) TestPlayer(m *Mob, p PlayerInfo) bool {
 	if p.Spectator || !p.Alive { // canBeSeenByAnyone
+		return false
+	}
+	if c.Combat && p.Creative { // canAttack → canBeSeenAsEnemy(無敵のプレイヤー)
 		return false
 	}
 	if c.Selector != nil && !c.Selector(p) {

@@ -53,6 +53,9 @@ func New(t *Type, w World, id int32, seed int64) *Mob {
 // AttrSpeed は minecraft:movement_speed の現在値(基準値に走りの修飾子を足したもの)。
 func (m *Mob) AttrSpeed() float64 {
 	v := m.T.Speed
+	if m.ZombieBaby {
+		v *= 1.5 // Zombie.SPEED_MODIFIER_BABY(0.5, ADD_MULTIPLIED_BASE)
+	}
 	if m.Sprinting {
 		v *= 1.3 // SPEED_MODIFIER_SPRINTING(0.3, ADD_MULTIPLIED_TOTAL)
 	}
@@ -93,20 +96,38 @@ func (m *Mob) Tick() {
 		return
 	}
 	m.checkDespawn() // ServerLevel の entity ループは tick の前に checkDespawn を呼ぶ
+	if m.Removed {
+		return
+	}
+	m.hostileTickBefore() // Creeper.tick は super.tick の前に膨らむ
+	if m.Removed {
+		return
+	}
 	m.TickCount++
 	// Entity.baseTick
 	m.OldX, m.OldY, m.OldZ = m.X, m.Y, m.Z
 	m.OldYaw, m.OldPitch = m.Yaw, m.Pitch
 	m.updateInWater()
 	m.updateEyeInFluid()
+	m.fireTick()
 	m.FirstTick = false
 	// LivingEntity.baseTick
 	m.baseTickLiving()
 	m.ambientSoundTick()
 	if !m.Removed {
+		if m.UsingItem {
+			m.TicksUsingItem++
+		}
+		m.updateNoActionTime() // Monster.aiStep
 		m.AiStep(m.serverAiStep)
-		m.animalAiStep()
-		m.chickenAiStep()
+		if m.T.Cat == CatCreature {
+			m.animalAiStep()
+			m.chickenAiStep()
+		}
+		if m.T.BurnInDaylight { // Mob.aiStep の burnUndead
+			m.burnUndead()
+		}
+		m.spiderTick()
 	}
 	m.Body.ClientTick()
 	m.OldYaw = wrapBack(m.OldYaw, m.Yaw)

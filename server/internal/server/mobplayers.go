@@ -22,7 +22,7 @@ func (w mobWorld) Players() []mob.PlayerInfo {
 			ID: p.eid, X: p.x, Y: p.y, Z: p.z, EyeY: p.y + p.eyeHeight(),
 			Alive: p.sv.health > 0, Spectator: p.gamemode == 3, Creative: p.gamemode == 1,
 			Visibility: p.visibilityPercent(),
-			XRot:       p.pitch, YRot: p.yaw,
+			XRot:       p.pitch, YRot: p.yaw, Box: projPlayerBox(p),
 			Main: itemNameOf(p.inv[36+p.held]), Off: itemNameOf(p.inv[45]),
 		})
 	}

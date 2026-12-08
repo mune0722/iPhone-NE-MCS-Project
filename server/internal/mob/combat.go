@@ -101,7 +101,12 @@ func (m *Mob) Hurt(src DamageSource, amount float32) bool {
 }
 
 func (m *Mob) actuallyHurt(src DamageSource, amount float32) {
-	// 防具(0)・魔法(なし)・吸収(0)の軽減はこの 4 種にはない
+	// 防具の軽減(CombatRules.getDamageAfterAbsorb。bypasses_armor は除く)。装備の防具値・魔法・吸収はまだない
+	if m.T.Armor > 0 && !src.is("bypasses_armor") {
+		f := float32(2.0)
+		g := ClampF(float32(m.T.Armor)-amount/f, float32(m.T.Armor)*0.2, 20)
+		amount *= 1.0 - g/25.0
+	}
 	if amount != 0 {
 		m.Health -= amount
 	}
@@ -121,7 +126,7 @@ func (m *Mob) dealDefaultKnockback(src DamageSource) {
 
 // Knockback は LivingEntity.knockback(strength, dx, dz)。(dx,dz) は攻撃者の側に向かうベクトル。
 func (m *Mob) Knockback(strength float64, dx, dz float64) {
-	strength *= 1.0 - 0 // minecraft:knockback_resistance(この 4 種は 0)
+	strength *= 1.0 - m.KnockbackResist // minecraft:knockback_resistance
 	if strength <= 0 {
 		return
 	}

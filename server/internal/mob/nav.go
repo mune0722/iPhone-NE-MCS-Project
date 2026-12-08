@@ -284,6 +284,7 @@ func (n *Navigation) trimPath() {
 	if n.path == nil {
 		return
 	}
+	n.trimSun()
 	for i := 0; i < n.path.NodeCount(); i++ {
 		node := n.path.Node(i)
 		var next *Node
@@ -295,6 +296,30 @@ func (n *Navigation) trimPath() {
 			if next != nil && node.Y >= next.Y {
 				n.path.ReplaceNode(i+1, next.cloneAndMove(next.X, node.Y+1, next.Z))
 			}
+		}
+	}
+}
+
+// SetAvoidSun は GroundPathNavigation.setAvoidSun。
+func (n *Navigation) SetAvoidSun(v bool) { n.avoidSun = v }
+
+// trimSun は GroundPathNavigation.trimPath の日よけ(日の当たる節の手前で経路を切る)。
+func (n *Navigation) trimSun() {
+	if !n.avoidSun {
+		return
+	}
+	e := n.m.env()
+	if e == nil {
+		return
+	}
+	if e.CanSeeSky(Floor(n.m.X), Floor(n.m.Y+0.5), Floor(n.m.Z)) {
+		return
+	}
+	for i := 0; i < n.path.NodeCount(); i++ {
+		node := n.path.Node(i)
+		if e.CanSeeSky(node.X, node.Y, node.Z) {
+			n.path.TruncateNodes(i)
+			return
 		}
 	}
 }

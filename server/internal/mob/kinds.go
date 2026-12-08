@@ -2,6 +2,10 @@ package mob
 
 // initKind は種類ごとの初期化(Animal のコンストラクタの通りにくさと、registerGoals)。
 func (m *Mob) initKind() {
+	if m.T.Cat == CatMonster {
+		m.initHostile()
+		return
+	}
 	if id, sid, vs, ss, ok := m.variantData(); ok {
 		m.Data.Define(id, vs, idxOf(variantNames, "temperate"))
 		def := int32(0) // 牛・鶏の既定の音の変種は classic(0)

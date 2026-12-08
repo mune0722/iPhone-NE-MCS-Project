@@ -16,10 +16,27 @@ import (
 // mobDied は LivingEntity.dropAllDeathLoot:ルートテーブル(shouldDropLoot: 子どもは落とさない)→ 装備(動物はなし)→ 経験値の順。
 func (s *Server) mobDied(m *mob.Mob, src mob.DamageSource) {
 	playerKilled := m.LastHurtByPlayerTime > 0
-	if !m.IsBaby() { // shouldDropLoot(ゲームルール mob_drops は既定の true)
+	monster := m.T.Cat == mob.CatMonster
+	if monster || !m.IsBaby() { // shouldDropLoot(ゲームルール mob_drops は既定の true)
 		s.dropMobLoot(m, src, playerKilled)
 	}
 	// dropExperience: プレイヤーに倒され、子どもでないとき Animal.getBaseExperienceReward = 1 + nextInt(3)
+	if monster {
+		if playerKilled {
+			// Mob.getExperienceReward: 基本値(Zombie の子どもは × 2.5)+ 装備の欄ごとに 1 + nextInt(3)
+			xp := m.T.XP
+			if m.T == mob.Zombie && m.IsBaby() {
+				xp = int(float64(xp) * 2.5)
+			}
+			for i := range m.Equip {
+				if m.Equip[i] != "" {
+					xp += 1 + int(m.R.NextIntN(3))
+				}
+			}
+			s.awardExperience(m.X, m.Y, m.Z, xp)
+		}
+		return
+	}
 	if playerKilled && !m.IsBaby() {
 		s.awardExperience(m.X, m.Y, m.Z, 1+int(m.R.NextIntN(3)))
 	}
@@ -46,6 +63,7 @@ func (s *Server) dropMobLoot(m *mob.Mob, src mob.DamageSource, playerKilled bool
 			return itemNames[r.Result], true
 		},
 	}
+	ec.OnFire = m.IsOnFire()
 	ec.IsSheep = m.T == mob.Sheep
 	if ec.IsSheep {
 		ec.SheepColor, ec.Sheared = mob.SheepState(m)
