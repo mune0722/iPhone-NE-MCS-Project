@@ -7,6 +7,7 @@ package nbt
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -326,4 +327,34 @@ func WriteNetwork(out io.Writer, root map[string]any) error {
 		return err
 	}
 	return w.Flush()
+}
+
+// WriteNetworkAny は名前のないルートとして任意のタグを書く(1.20.2 以降のネットワーク形式。文字列のコンポーネントなど)。
+func WriteNetworkAny(out io.Writer, v any) error {
+	t, err := tagOf(v)
+	if err != nil {
+		return err
+	}
+	w := bufio.NewWriter(out)
+	w.WriteByte(t)
+	if err := wpayload(w, v); err != nil {
+		return err
+	}
+	return w.Flush()
+}
+
+// ReadNetworkAny は名前のないルートの任意のタグを読み、使ったバイト数も返す。
+func ReadNetworkAny(b []byte) (any, int, error) {
+	br := bytes.NewReader(b)
+	bf := bufio.NewReader(br)
+	d := &reader{r: bf}
+	t, err := d.n(1)
+	if err != nil {
+		return nil, 0, err
+	}
+	v, err := d.payload(t[0])
+	if err != nil {
+		return nil, 0, err
+	}
+	return v, len(b) - br.Len() - bf.Buffered(), nil
 }

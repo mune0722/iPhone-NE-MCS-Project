@@ -267,3 +267,9 @@ func (w *W) LpVec3(x, y, z float64) {
 		w.VarInt(int32(scale >> 2))
 	}
 }
+
+// Peek は残りのバイト列を(読み進めずに)返す。
+func (r *R) Peek() []byte { return r.b }
+
+// Skip は n バイト読み飛ばす。
+func (r *R) Skip(n int) { r.need(n) }

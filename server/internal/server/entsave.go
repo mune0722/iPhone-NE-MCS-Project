@@ -93,7 +93,7 @@ func itemEntityToNBT(it *entity.Item) map[string]any {
 	if it.OnGround {
 		onGround = 1
 	}
-	st := stack{id: item.ID(it.Stack.Item), n: int32(it.Stack.Count), dmg: int32(it.Stack.Damage), ench: it.Stack.Ench, chg: it.Stack.Chg}
+	st := stack{id: item.ID(it.Stack.Item), n: int32(it.Stack.Count), dmg: int32(it.Stack.Damage), ench: it.Stack.Ench, chg: it.Stack.Chg, comp: it.Stack.Comp}
 	return map[string]any{
 		"id":           "minecraft:item",
 		"Pos":          []any{it.X, it.Y, it.Z},
@@ -231,7 +231,7 @@ func (s *Server) loadSavedEntity(t map[string]any) bool {
 		}
 		it := &entity.Item{
 			ID:          s.nextEID,
-			Stack:       entity.Stack{Item: item.Name(st.id), Count: int(st.n), Damage: int(st.dmg), Ench: st.ench, Chg: st.chg},
+			Stack:       entity.Stack{Item: item.Name(st.id), Count: int(st.n), Damage: int(st.dmg), Ench: st.ench, Chg: st.chg, Comp: st.comp},
 			MaxStack:    int(item.MaxStack(st.id)),
 			PickupDelay: 0, // getShortOr("PickupDelay", 0)
 		}

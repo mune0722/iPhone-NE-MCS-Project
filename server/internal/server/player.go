@@ -221,8 +221,11 @@ func writeStack(pk *proto.W, st stack) {
 	if len(chg) > 0 {
 		added++
 	}
+	nc, cbody := encodeCompWire(st.comp)
+	added += nc
 	pk.VarInt(added)
 	pk.VarInt(0)
+	pk.Write(cbody)
 	if st.dmg != 0 {
 		pk.VarInt(compDamage)
 		pk.VarInt(st.dmg)
@@ -296,9 +299,15 @@ func readStack(r *proto.R) stack {
 	}
 	st := stack{id: r.VarInt(), n: n}
 	added := r.VarInt()
-	r.VarInt() // 削除の数
+	removed := r.VarInt() // 削除の数(型の番号が追加の後に並ぶ)
+	rest := map[string]any{}
+	finish := func() stack {
+		st.comp = encodeComp(rest)
+		return st
+	}
 	for i := int32(0); i < added; i++ {
-		switch r.VarInt() {
+		id := r.VarInt()
+		switch id {
 		case compDamage:
 			st.dmg = r.VarInt()
 		case compEnchantments:
@@ -311,11 +320,30 @@ func readStack(r *proto.R) stack {
 				}
 			}
 			st.ench = formatEnch(list)
+		case compChargedProjectiles:
+			var names []string
+			for k := r.VarInt(); k > 0 && r.Err == nil; k-- {
+				if c := readStack(r); !c.empty() {
+					names = append(names, item.Name(c.id))
+				}
+			}
+			st.chg = strings.Join(names, ",")
 		default:
-			return st
+			cc := compCodecs[id]
+			if cc == nil || r.Err != nil {
+				return finish()
+			}
+			v, ok := cc.read(r)
+			if !ok {
+				return finish()
+			}
+			rest[cc.name] = v
 		}
 	}
-	return st
+	for i := int32(0); i < removed && r.Err == nil; i++ {
+		r.VarInt()
+	}
+	return finish()
 }
 
 func (p *Player) sendInventory() {
@@ -474,7 +502,7 @@ func (p *Player) readLoop() {
 				s.enqueue(func() {
 					p.setSlot(slot, st.id, st.n)
 					if slot >= 0 && slot < 46 {
-						p.inv[slot].dmg, p.inv[slot].ench, p.inv[slot].chg = st.dmg, st.ench, st.chg
+						p.inv[slot].dmg, p.inv[slot].ench, p.inv[slot].chg, p.inv[slot].comp = st.dmg, st.ench, st.chg, st.comp
 					}
 					if slot >= 1 && slot <= 4 && !p.cur().table {
 						p.updateResult()

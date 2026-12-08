@@ -189,7 +189,7 @@ func itemDataPacket(it *entity.Item) []byte {
 	pk.VarInt(it.ID)
 	pk.U8(8)     // ItemEntity.DATA_ITEM
 	pk.VarInt(7) // EntityDataSerializers.ITEM_STACK
-	writeStack(pk, stack{id: vanilla.Registries["minecraft:item"][it.Stack.Item], n: int32(it.Stack.Count), dmg: int32(it.Stack.Damage), ench: it.Stack.Ench, chg: it.Stack.Chg})
+	writeStack(pk, stack{id: vanilla.Registries["minecraft:item"][it.Stack.Item], n: int32(it.Stack.Count), dmg: int32(it.Stack.Damage), ench: it.Stack.Ench, chg: it.Stack.Chg, comp: it.Stack.Comp})
 	pk.U8(0xff)
 	return pk.Frame()
 }
@@ -240,7 +240,7 @@ func (s *Server) tickItems() {
 					continue
 				}
 				id := vanilla.Registries["minecraft:item"][it.Stack.Item]
-				n := p.giveStack(stack{id: id, dmg: int32(it.Stack.Damage), ench: it.Stack.Ench, chg: it.Stack.Chg}, int32(it.MaxStack), int32(it.Stack.Count))
+				n := p.giveStack(stack{id: id, dmg: int32(it.Stack.Damage), ench: it.Stack.Ench, chg: it.Stack.Chg, comp: it.Stack.Comp}, int32(it.MaxStack), int32(it.Stack.Count))
 				if n <= 0 {
 					continue
 				}
