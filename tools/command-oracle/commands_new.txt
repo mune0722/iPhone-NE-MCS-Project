@@ -71,3 +71,21 @@ advancement grant
 advancement grant @a
 advancement grant @a only
 advancement grant @a only minecraft:story/root crafting_table extra
+
+# --- /recipe ---
+recipe give @a minecraft:crafting_table
+recipe give @a minecraft:crafting_table
+recipe take @a minecraft:crafting_table
+recipe take @a minecraft:crafting_table
+recipe give @a minecraft:no_such_recipe
+recipe give @a minecraft:iron_pickaxe
+recipe take @a *
+
+# --- /datapack ---
+datapack list
+datapack list enabled
+datapack list available
+datapack enable vanilla
+datapack enable trade_rebalance
+datapack enable nope
+datapack disable trade_rebalance
