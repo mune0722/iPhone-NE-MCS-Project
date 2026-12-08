@@ -90,8 +90,10 @@ func (k mobSink) IgnitePlayer(m *mob.Mob, id int32, ticks int) {
 func (k mobSink) Explode(m *mob.Mob, radius float32) {
 	s := k.s
 	s.mh.exMob = true
+	s.mh.exSrc = m
 	s.explode(m.X, m.Y, m.Z, radius, nil)
 	s.mh.exMob = false
+	s.mh.exSrc = nil
 }
 
 // ShootArrow は AbstractSkeleton.performRangedAttack。

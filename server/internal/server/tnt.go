@@ -374,12 +374,19 @@ func (s *Server) explode(cx, cy, cz float64, radius float32, srcTnt *entity.Tnt)
 			amount := float32((d*d+d)/2*7*float64(f) + 1)
 			switch {
 			case t.player != nil:
-				s.hurt(t.player, "minecraft:explosion", amount)
+				if em := s.mh.exSrc; em != nil { // 爆発の原因・直接の原因は爆発させた生き物(位置は持たない)
+					s.hurtSrc(t.player, "minecraft:explosion", amount, &dmgSrc{cause: em.ID, direct: em.ID, causeTr: "entity.minecraft." + em.T.Name[len("minecraft:"):], livingCause: true})
+				} else {
+					s.hurt(t.player, "minecraft:explosion", amount)
+				}
 			case t.mob != nil:
 				// explosion(ダメージの種類)。直接の原因は爆発の元の TNT。発生源の位置は持たない(sourcePositionRaw なし)
 				src := mob.DamageSource{Type: "minecraft:explosion"}
 				if srcTnt != nil {
 					src.Direct = srcTnt.ID
+				}
+				if em := s.mh.exSrc; em != nil {
+					src.Attacker, src.Direct, src.AttackerType = em.ID, em.ID, em.T.Name
 				}
 				t.mob.Hurt(src, amount)
 			case t.item != nil:

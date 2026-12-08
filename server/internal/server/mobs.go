@@ -29,6 +29,7 @@ type mobHost struct {
 	ents  map[int32]*mobEntry
 	atk   map[int32]*attackState // プレイヤーごとの攻撃の状態(実体番号)
 	rnd   *rng.Legacy            // 自然スポーンの乱数
+	exSrc *mob.Mob               // 爆発させたモブ(ダメージの原因)
 	exMob bool                   // いまの爆発はモブ(クリーパー)のもの
 
 	written map[[2]int]bool // entities に中身を書いてあるチャンク(空になったら空で上書きする)
