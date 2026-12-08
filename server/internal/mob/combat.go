@@ -100,11 +100,24 @@ func (m *Mob) Hurt(src DamageSource, amount float32) bool {
 	return true
 }
 
+// ItemArmor は防具のアイテムの armor と armor_toughness(サーバーが設定する)。
+var ItemArmor func(item string) (armor, toughness float64)
+
 func (m *Mob) actuallyHurt(src DamageSource, amount float32) {
 	// 防具の軽減(CombatRules.getDamageAfterAbsorb。bypasses_armor は除く)。装備の防具値・魔法・吸収はまだない
-	if m.T.Armor > 0 && !src.is("bypasses_armor") {
-		f := float32(2.0)
-		g := ClampF(float32(m.T.Armor)-amount/f, float32(m.T.Armor)*0.2, 20)
+	armor, tough := float64(m.T.Armor), 0.0
+	if ItemArmor != nil { // 着けている防具の armor・armor_toughness(足・脚・胴・頭の欄)
+		for sl := 2; sl <= 5; sl++ {
+			if n := m.Equip[sl]; n != "" {
+				a, t := ItemArmor(n)
+				armor += a
+				tough += t
+			}
+		}
+	}
+	if armor > 0 && !src.is("bypasses_armor") {
+		f := float32(2.0 + tough/4.0)
+		g := ClampF(float32(armor)-amount/f, float32(armor)*0.2, 20)
 		amount *= 1.0 - g/25.0
 	}
 	if amount != 0 {

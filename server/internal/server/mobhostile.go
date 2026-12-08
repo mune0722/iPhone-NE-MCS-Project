@@ -6,6 +6,7 @@ import (
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/chunk"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/item"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/vanilla"
@@ -166,8 +167,7 @@ func (s *Server) finalizeHostile(m *mob.Mob, r *rng.Legacy, natural bool) {
 		}
 		// 壊せるドアは既定で無効(setCanBreakDoors の乱数は引く)
 		r.NextFloat()
-		if r.NextFloat() < mult*0.15 { // populateDefaultEquipmentSlots(Mob の防具の部分は未対応。要確認)
-		}
+		s.populateArmor(m, r, mult)
 		var sword float32 = 0.01
 		if s.world.difficulty == 3 {
 			sword = 0.05
@@ -186,10 +186,55 @@ func (s *Server) finalizeHostile(m *mob.Mob, r *rng.Legacy, natural bool) {
 			m.FollowRangeTotal = d
 		}
 	case mob.Skeleton:
+		s.populateArmor(m, r, mult)
 		if r.NextFloat() < 0.55*mult {
 			m.CanPickUpLoot = true
 		}
 		m.ReassessWeaponGoal()
 	}
 	_ = chunk.MinY
+}
+
+func init() {
+	mob.ItemArmor = func(name string) (float64, float64) {
+		id, ok := vanilla.Registries["minecraft:item"][name]
+		if !ok {
+			return 0, 0
+		}
+		return item.Armor(id)
+	}
+}
+
+// armorMaterials は Mob.getEquipmentForSlot の段(0 から 5)。
+var armorMaterials = [6]string{"leather", "copper", "golden", "chainmail", "iron", "diamond"}
+
+// populateArmor は Mob.populateDefaultEquipmentSlots(防具。装備の欄は頭・胸・脚・足の順)。
+func (s *Server) populateArmor(m *mob.Mob, r *rng.Legacy, mult float32) {
+	if !(r.NextFloat() < 0.15*mult) {
+		return
+	}
+	tier := int(r.NextIntN(3))
+	for i := 1; i <= 3; i++ {
+		if r.NextFloat() < 0.1087 {
+			tier++
+		}
+	}
+	var chance float32 = 0.25
+	if s.world.difficulty == 3 {
+		chance = 0.1
+	}
+	first := true
+	for _, sl := range [4]struct {
+		slot int
+		name string
+	}{{5, "helmet"}, {4, "chestplate"}, {3, "leggings"}, {2, "boots"}} {
+		if !first && r.NextFloat() < chance {
+			break
+		}
+		first = false
+		if m.Equip[sl.slot] == "" {
+			m.Equip[sl.slot] = "minecraft:" + armorMaterials[tier] + "_" + sl.name
+			m.EquipDirty[sl.slot] = true
+		}
+	}
 }

@@ -21,6 +21,7 @@ func (s *Server) mobDied(m *mob.Mob, src mob.DamageSource) {
 		s.dropMobLoot(m, src, playerKilled)
 	}
 	// dropExperience: プレイヤーに倒され、子どもでないとき Animal.getBaseExperienceReward = 1 + nextInt(3)
+	s.dropMobEquipment(m, src, playerKilled)
 	if monster {
 		if playerKilled {
 			// Mob.getExperienceReward: 基本値(Zombie の子どもは × 2.5)+ 装備の欄ごとに 1 + nextInt(3)
@@ -95,4 +96,26 @@ func (s *Server) spawnItemAt(x, y, z float64, st loot.Stack) {
 	s.nextEID++
 	s.items[it.ID] = it
 	s.broadcastJoined(s.itemSpawnPackets(it)...)
+}
+
+// dropMobEquipment は Mob.dropCustomDeathLoot(装備の欄ごとに既定 0.085。プレイヤーに倒されたときだけ。略奪で 0.01 × レベル増える)。
+// 耐久のある道具の傷み(乱数)は、装備に耐久値をまだ持たないので省く。
+func (s *Server) dropMobEquipment(m *mob.Mob, src mob.DamageSource, playerKilled bool) {
+	if !playerKilled {
+		return
+	}
+	for sl := range m.Equip {
+		if m.Equip[sl] == "" {
+			continue
+		}
+		chance := float32(0.085)
+		if src.Looting > 0 {
+			chance += float32(src.Looting) * 0.01
+		}
+		if m.R.NextFloat() < chance {
+			s.spawnItemAt(m.X, m.Y, m.Z, loot.Stack{Item: m.Equip[sl], Count: 1})
+			m.Equip[sl] = ""
+			m.EquipDirty[sl] = true
+		}
+	}
 }

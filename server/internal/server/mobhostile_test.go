@@ -81,3 +81,27 @@ func TestSkeletonShoots(t *testing.T) {
 		t.Fatalf("矢が当たらない %v", p.sv.health)
 	}
 }
+
+// 防具の初期装備: 0.15 × 倍率の確率で付き、頭から順に付く。
+func TestPopulateArmor(t *testing.T) {
+	s := New(Config{Port: 0, Seed: 1}, nil, 32)
+	s.world.difficulty = 3
+	n, heads := 0, 0
+	for i := 0; i < 3000; i++ {
+		m := s.summonMob("minecraft:zombie", 0.5, 200, 0.5)
+		for sl := 2; sl <= 5; sl++ {
+			if m.Equip[sl] != "" {
+				n++
+			}
+		}
+		if m.Equip[5] != "" {
+			heads++
+		}
+		if m.Equip[2] != "" && m.Equip[5] == "" {
+			t.Fatal("足だけに付いた")
+		}
+	}
+	if heads == 0 || n < heads {
+		t.Fatal("防具が付かない", heads, n)
+	}
+}
