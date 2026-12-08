@@ -189,6 +189,10 @@ func init() {
 		}{{"only", false, false}, {"from", false, true}, {"until", true, false}, {"through", true, true}} {
 			m := m
 			register(base+m.lit+" <advancement>", func(c *Ctx) (int, error) {
+				// Java の引数評価順: getPlayers → getAdvancement
+				if _, err := c.Players("targets"); err != nil {
+					return 0, err
+				}
 				advs, err := collect(c, m.par, m.chi)
 				if err != nil {
 					return 0, err
@@ -197,6 +201,10 @@ func init() {
 			})
 		}
 		register(base+"only <advancement> <criterion>", func(c *Ctx) (int, error) {
+			ps, err := c.Players("targets") // Java の引数評価順: getPlayers が先
+			if err != nil {
+				return 0, err
+			}
 			n, err := advHolder(c)
 			if err != nil {
 				return 0, err
@@ -204,10 +212,6 @@ func init() {
 			crit := c.Str("criterion")
 			if _, ok := n.Adv.Criteria[crit]; !ok {
 				return 0, fail("commands.advancement.criterionNotFound", AdvancementName(n.Adv), crit)
-			}
-			ps, err := c.Players("targets")
-			if err != nil {
-				return 0, err
 			}
 			var rs []advResult
 			for _, p := range ps {

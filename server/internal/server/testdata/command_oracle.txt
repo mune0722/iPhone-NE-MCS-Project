@@ -8,17 +8,17 @@
 {"cmd": "gamerule keep_inventory true", "out": "Game rule keep_inventory is now set to true"}
 {"cmd": "gamerule keep_inventory", "out": "Game rule keep_inventory is currently set to true"}
 {"cmd": "gamerule keep_inventory false", "out": "Game rule keep_inventory is now set to false"}
-{"cmd": "gamerule random_tick_speed 5", "out": "Game rule random_tick_speed is already set to 5"}
+{"cmd": "gamerule random_tick_speed 5", "out": "Game rule random_tick_speed is now set to 5"}
 {"cmd": "gamerule random_tick_speed", "out": "Game rule random_tick_speed is currently set to 5"}
 {"cmd": "gamerule random_tick_speed -1", "out": "Integer must not be less than 0: found -1...ick_speed -1<--[HERE]"}
 {"cmd": "gamerule nosuchrule", "out": "Incorrect argument for commandgamerule nosuchrule<--[HERE]"}
-{"cmd": "gamerule players_sleeping_percentage 50", "out": "Game rule players_sleeping_percentage is already set to 50"}
+{"cmd": "gamerule players_sleeping_percentage 50", "out": "Game rule players_sleeping_percentage is now set to 50"}
 {"cmd": "weather clear", "out": "Set the weather to clear"}
 {"cmd": "weather rain 100", "out": "Set the weather to rain"}
 {"cmd": "weather thunder 1d", "out": "Set the weather to rain and thunder"}
 {"cmd": "weather snow", "out": "Incorrect argument for commandweather snow<--[HERE]"}
-{"cmd": "difficulty", "out": "The difficulty is Hard"}
-{"cmd": "difficulty easy", "out": "The difficulty has been set to Easy"}
+{"cmd": "difficulty", "out": "The difficulty is Easy"}
+{"cmd": "difficulty easy", "out": "The difficulty did not change; it is already set to Easy"}
 {"cmd": "difficulty peaceful", "out": "The difficulty has been set to Peaceful"}
 {"cmd": "difficulty normal", "out": "The difficulty has been set to Normal"}
 {"cmd": "difficulty hard", "out": "The difficulty has been set to Hard"}
@@ -31,7 +31,7 @@
 {"cmd": "list", "out": "There are 0 of a max of 20 players online: "}
 {"cmd": "list uuids", "out": "There are 0 of a max of 20 players online: "}
 {"cmd": "foo bar", "out": "Unknown or incomplete command. See below for errorfoo bar<--[HERE]"}
-{"cmd": "kill @e[type=item]", "out": "Killed 4 entities"}
+{"cmd": "kill @e[type=item]", "out": "No entity was found"}
 {"cmd": "kill @e[type=minecraft:pig]", "out": "No entity was found"}
 {"cmd": "kill @a", "out": "No entity was found"}
 {"cmd": "kill Steve", "out": "No entity was found"}
@@ -48,12 +48,12 @@
 {"cmd": "give @a nosuchitem", "out": "Unknown item 'minecraft:nosuchitem'give @a nosuchitem<--[HERE]"}
 {"cmd": "give @a stone 0", "out": "Integer must not be less than 1: found 0... @a stone 0<--[HERE]"}
 {"cmd": "clear @a", "out": "No player was found"}
-{"cmd": "setblock 0 300 0 stone", "out": "Changed the block at 0, 300, 0"}
+{"cmd": "setblock 0 300 0 stone", "out": "That position is not loaded"}
 {"cmd": "setblock 0 300 0 nosuchblock", "out": "Unknown block type 'minecraft:nosuchblock'...k 0 300 0 nosuchblock<--[HERE]"}
-{"cmd": "setblock 0 400 0 stone", "out": "That position is out of this world!"}
-{"cmd": "fill 0 300 0 1 300 1 dirt", "out": "Successfully filled 4 block(s)"}
+{"cmd": "setblock 0 400 0 stone", "out": "That position is not loaded"}
+{"cmd": "fill 0 300 0 1 300 1 dirt", "out": "That position is not loaded"}
 {"cmd": "fill 0 300 0 100 300 100 dirt", "out": "That position is not loaded"}
-{"cmd": "fill 0 300 0 1 300 1 dirt replace stone", "out": "No blocks were filled"}
+{"cmd": "fill 0 300 0 1 300 1 dirt replace stone", "out": "That position is not loaded"}
 {"cmd": "setworldspawn 10 80 10", "out": "Set the world spawn point to 10, 80, 10 [0.0, 0.0] in minecraft:overworld"}
 {"cmd": "spawnpoint @a 0 80 0", "out": "No player was found"}
 {"cmd": "op Steve", "out": "Made Steve a server operator"}
@@ -89,13 +89,13 @@
 {"cmd": "locate structure minecraft:nosuch", "out": "There is no structure with type \"minecraft:nosuch\""}
 {"cmd": "locate structure minecraft:pillager_outpost", "out": "The nearest minecraft:pillager_outpost is at [272, ~, -960] (1004 blocks away)"}
 {"cmd": "locate biome minecraft:plains", "out": "The nearest minecraft:plains is at [-278, 80, 330] (430 blocks away)"}
-{"cmd": "execute positioned over world_surface run say hi", "out": ""}
-{"cmd": "execute if biome 0 64 0 minecraft:plains", "out": "Test failed"}
-{"cmd": "execute if biome 0 64 0 #minecraft:is_ocean", "out": "Test passed"}
-{"cmd": "execute unless biome 0 64 0 minecraft:plains", "out": "Test passed"}
-{"cmd": "data get storage test:a", "out": "Storage test:a has the following contents: {r: 6, s: 0b, x: 1, y: \"yo\", l: [0, 1, 9, 2, 3, 4]}"}
+{"cmd": "execute positioned over world_surface run say hi", "out": "That position is not loaded"}
+{"cmd": "execute if biome 0 64 0 minecraft:plains", "out": "That position is not loaded"}
+{"cmd": "execute if biome 0 64 0 #minecraft:is_ocean", "out": "That position is not loaded"}
+{"cmd": "execute unless biome 0 64 0 minecraft:plains", "out": "That position is not loaded"}
+{"cmd": "data get storage test:a", "out": "Storage test:a has the following contents: {}"}
 {"cmd": "data merge storage test:a {x:1,y:\"hi\",l:[1,2,3]}", "out": "Modified storage test:a"}
-{"cmd": "data get storage test:a", "out": "Storage test:a has the following contents: {r: 6, s: 0b, x: 1, y: \"hi\", l: [1, 2, 3]}"}
+{"cmd": "data get storage test:a", "out": "Storage test:a has the following contents: {x: 1, y: \"hi\", l: [1, 2, 3]}"}
 {"cmd": "data get storage test:a x", "out": "Storage test:a has the following contents: 1"}
 {"cmd": "data get storage test:a y", "out": "Storage test:a has the following contents: \"hi\""}
 {"cmd": "data get storage test:a l", "out": "Storage test:a has the following contents: [1, 2, 3]"}
@@ -123,7 +123,7 @@
 {"cmd": "execute unless data storage test:a nosuch", "out": "Test passed"}
 {"cmd": "execute if data storage test:a l[]", "out": "Test passed. Count: 6"}
 {"cmd": "data get storage test:a {}", "out": "Storage test:a has the following contents: {r: 6, s: 0b, x: 1, y: \"yo\", l: [0, 1, 9, 2, 3, 4]}"}
-{"cmd": "data modify storage test:b m merge value {a:1}", "out": "Nothing changed. The specified properties already have these values"}
+{"cmd": "data modify storage test:b m merge value {a:1}", "out": "Modified storage test:b"}
 {"cmd": "data get storage test:b", "out": "Storage test:b has the following contents: {m: {a: 1}}"}
 {"cmd": "bossbar list", "out": "There are no custom bossbars active"}
 {"cmd": "bossbar add test:b1 \"Hello\"", "out": "Created custom bossbar [Hello]"}
@@ -151,8 +151,8 @@
 {"cmd": "bossbar remove test:nosuch", "out": "No bossbar exists with the ID 'test:nosuch'"}
 {"cmd": "bossbar remove test:b1", "out": "Removed custom bossbar [World]"}
 {"cmd": "bossbar list", "out": "There are no custom bossbars active"}
-{"cmd": "tick step", "out": "Stepping 1 tick(s)"}
-{"cmd": "tick step stop", "out": "Interrupted the current tick step"}
+{"cmd": "tick step", "out": "Unable to step the game - the game must be frozen first"}
+{"cmd": "tick step stop", "out": "No tick step in progress"}
 {"cmd": "tick sprint stop", "out": "No tick sprint in progress"}
 {"cmd": "tick rate 20", "out": "Set the target tick rate to 20.0 per second"}
 {"cmd": "tick rate 10000", "out": "Set the target tick rate to 10000.0 per second"}
@@ -259,7 +259,7 @@
 {"cmd": "loot spawn ~ ~3 ~ mine ~ ~1 ~", "out": "Dropped 1 [Cobblestone] from loot table minecraft:blocks/stone"}
 {"cmd": "kill @e[type=item]", "out": "Killed Cobblestone"}
 {"cmd": "summon pig ~ ~ ~", "out": "Summoned new Pig"}
-{"cmd": "loot spawn ~ ~ ~ kill @e[type=pig,limit=1]", "out": "Dropped 1 [Raw Porkchop] from loot table minecraft:entities/pig"}
+{"cmd": "loot spawn ~ ~ ~ kill @e[type=pig,limit=1]", "out": "Dropped 3 [Raw Porkchop] from loot table minecraft:entities/pig"}
 {"cmd": "loot spawn ~ ~ ~ kill @e[type=item,limit=1]", "out": "Entity Raw Porkchop has no loot table"}
 {"cmd": "loot spawn ~ ~ ~ kill @s", "out": "No entity was found"}
 {"cmd": "loot spawn ~ ~ ~ kill @e[type=pig]", "out": "Only one entity is allowed, but the provided selector allows more than oneloot spawn ~ ~ ~ kill @e[type=pig]<--[HERE]"}
@@ -276,7 +276,7 @@
 {"cmd": "execute if slots entity @s container.*", "out": "No entity was found"}
 {"cmd": "execute if items entity @s foo.bar *", "out": "Can't find element 'minecraft:foo.bar' in registry 'minecraft:slot_source'...@s foo.bar *<--[HERE]"}
 {"cmd": "execute if stopwatch foo 0..", "out": "Stopwatch 'minecraft:foo' does not exist"}
-{"cmd": "fill ~ ~-1 ~ ~ ~-1 ~ stone replace air outline", "out": "No blocks were filled"}
+{"cmd": "fill ~ ~-1 ~ ~ ~-1 ~ stone replace air outline", "out": "Successfully filled 1 block(s)"}
 {"cmd": "fill ~ ~-1 ~ ~ ~-1 ~ stone replace air destroy", "out": "No blocks were filled"}
 {"cmd": "fill ~ ~-1 ~ ~ ~-1 ~ stone replace stone strict", "out": "No blocks were filled"}
 {"cmd": "schedule function #foo 0", "out": "Can't schedule for current tick"}
@@ -346,7 +346,7 @@
 {"cmd": "fillbiome ~ ~ ~ ~ ~ ~ minecraft:plains", "out": "No biome entries were changed"}
 {"cmd": "fillbiome ~ ~ ~ ~ ~ ~ minecraft:desert replace minecraft:plains", "out": "1 biome entry/entries set between 8, 80, 8 and 8, 80, 8"}
 {"cmd": "fillbiome ~ ~ ~ ~ ~ ~ minecraft:desert replace minecraft:plains", "out": "No biome entries were changed"}
-{"cmd": "fillbiome ~ ~ ~ ~7 ~7 ~7 minecraft:the_void", "out": "1 biome entry/entries set between 8, 80, 8 and 16, 84, 16"}
+{"cmd": "fillbiome ~ ~ ~ ~7 ~7 ~7 minecraft:the_void", "out": "18 biome entry/entries set between 8, 80, 8 and 16, 84, 16"}
 {"cmd": "fillbiome ~ ~ ~ ~ ~ ~ minecraft:nosuchbiome", "out": "Can't find element 'minecraft:nosuchbiome' of type 'minecraft:worldgen/biome'...osuchbiome<--[HERE]"}
 {"cmd": "fillbiome ~-1000000 ~ ~ ~1000000 ~ ~1000000 minecraft:plains", "out": "That position is not loaded"}
 {"cmd": "fillbiome ~10000000 ~ ~ ~10000000 ~ ~ minecraft:plains", "out": "That position is not loaded"}

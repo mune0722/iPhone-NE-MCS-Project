@@ -149,15 +149,36 @@ func (k mobSink) SoundAt(m *mob.Mob, name string, volume, pitch float32) {
 
 func (k mobSink) Died(m *mob.Mob, src mob.DamageSource) { k.s.mobDied(m, src) }
 
-// Summon は /summon:動物を 1 匹出す(Mob.finalizeSpawn まで)。NBT の指定はまだ使わない。
+// Summon は /summon(SummonCommand.createEntity)。NBT の指定がなければ Mob.finalizeSpawn まで行い、
+// 指定があれば finalizeSpawn をせずに NBT を読み込む(EntityType.loadEntityRecursive)。位置は読み込み後に pos へ置く。
 func (w cmdWorld) Summon(id string, pos command.Vec3, nbt any) (command.Entity, bool) {
 	if !strings.Contains(id, ":") {
 		id = "minecraft:" + id
 	}
-	m := w.s.summonMob(id, pos.X, pos.Y, pos.Z)
-	if m == nil {
+	t, _ := nbt.(map[string]any)
+	if t == nil {
+		m := w.s.summonMob(id, pos.X, pos.Y, pos.Z)
+		if m == nil {
+			return nil, false
+		}
+		return cmdMob{w.s, m}, true
+	}
+	mt := mob.Types[id]
+	if mt == nil {
 		return nil, false
 	}
+	m := w.s.newMob(mt, pos.X, pos.Y, pos.Z, 0, 0)
+	m.FromNBT(t)
+	m.SetPos(pos.X, pos.Y, pos.Z)
+	m.OldX, m.OldY, m.OldZ = pos.X, pos.Y, pos.Z
+	if l, ok := t["Tags"].([]any); ok {
+		for _, x := range l {
+			if s, ok := x.(string); ok {
+				w.s.addTag(m.UUID, s)
+			}
+		}
+	}
+	w.s.registerMob(m)
 	return cmdMob{w.s, m}, true
 }
 
