@@ -472,3 +472,50 @@ func (p *Player) sendAllEffects() {
 	}
 	p.sendAttributes(names...)
 }
+
+// potionContentEffects は PotionContents.forEachEffect(ポーションの効果 + custom_effects。持続は withScaledDuration)。
+func potionContentEffects(st stack, scale float32) []*effect {
+	v, ok := st.getComp("minecraft:potion_contents")
+	if !ok {
+		return nil
+	}
+	m := map[string]any{}
+	switch x := v.(type) {
+	case string:
+		m["potion"] = x
+	case map[string]any:
+		m = x
+	}
+	scaled := func(d int32) int32 {
+		if d == -1 || d == 0 { // 無限・0 はそのまま
+			return d
+		}
+		return max(int32(math.Floor(float64(float32(d)*scale))), 1) // Mth.floor(float)
+	}
+	var out []*effect
+	if name, ok := m["potion"].(string); ok {
+		for _, pe := range item.PotionEffects(name) {
+			out = append(out, &effect{id: pe.ID, amp: pe.Amplifier, dur: scaled(pe.Duration), visible: true, showIcon: true})
+		}
+	}
+	if l, ok := m["custom_effects"].([]any); ok {
+		for _, x := range l {
+			if e := nbtEffect(x); e != nil {
+				e.dur = scaled(e.dur)
+				out = append(out, e)
+			}
+		}
+	}
+	return out
+}
+
+// applyPotionContents は PotionContents.applyToLivingEntity(瞬間の効果はすぐ、それ以外は付ける)。
+func (s *Server) applyPotionContents(p *Player, st stack, scale float32) {
+	for _, e := range potionContentEffects(st, scale) {
+		if effectInstant[e.id] {
+			s.applyEffectTick(p, e.id, e.amp) // applyInstantaneousEffect(強さ 1.0)
+		} else {
+			s.addEffect(p, e)
+		}
+	}
+}

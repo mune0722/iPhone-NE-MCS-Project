@@ -52,9 +52,11 @@ var itemData struct {
 		Rep  []string `json:"rep"`
 		Ench int32    `json:"ench"`
 	} `json:"items"`
-	InTable  []string    `json:"in_table"`
-	Curse    []string    `json:"curse"`
-	Smithing []*Smithing `json:"smithing"`
+	Potions  map[string][][3]any `json:"potions"`
+	Brewing  [][5]string         `json:"brewing"`
+	InTable  []string            `json:"in_table"`
+	Curse    []string            `json:"curse"`
+	Smithing []*Smithing         `json:"smithing"`
 }
 
 var (
@@ -169,3 +171,34 @@ func InEnchantingTableList() []string { return itemData.InTable }
 
 // TrimMaterial は minecraft:provides_trim_material(防具の飾りの素材になる物)。
 func TrimMaterial(itemName string) (string, bool) { m, ok := trimMaterial[itemName]; return m, ok }
+
+// PotionEffect はポーションの効果 1 つ(Potion.getEffects の MobEffectInstance)。
+type PotionEffect struct {
+	ID        string
+	Duration  int32
+	Amplifier int32
+}
+
+// PotionEffects は ポーション(minecraft:swiftness など)の効果(javap の Potions から)。
+func PotionEffects(name string) []PotionEffect {
+	var out []PotionEffect
+	for _, e := range itemData.Potions[name] {
+		id, _ := e[0].(string)
+		d, _ := e[1].(float64)
+		a, _ := e[2].(float64)
+		out = append(out, PotionEffect{id, int32(d), int32(a)})
+	}
+	return out
+}
+
+// Brew は醸造のレシピ(入力の容器 + ポーション + 材料 → 出力の容器 + ポーション)。
+type Brew struct{ In, InPotion, Reagent, Out, OutPotion string }
+
+// BrewingRecipes は data/minecraft/recipe/brewing の全レシピ。
+func BrewingRecipes() []Brew {
+	out := make([]Brew, len(itemData.Brewing))
+	for i, b := range itemData.Brewing {
+		out[i] = Brew{b[0], b[1], b[2], b[3], b[4]}
+	}
+	return out
+}

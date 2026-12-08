@@ -599,8 +599,15 @@ func (s *Server) tickUsing(p *Player) {
 		sv.food = min(max(sv.food+n, 0), 20)
 		sv.saturation = min(max(sv.saturation+sat, 0), float32(sv.food))
 	}
-	s.applyConsumeEffects(p, st.id) // 金のリンゴの効果・牛乳など
-	if p.gamemode == 1 {            // 無限の素材なら減らさない
+	s.applyConsumeEffects(p, st.id)             // 金のリンゴの効果・牛乳など
+	if itemNames[st.id] == "minecraft:potion" { // PotionContents.onConsume(ConsumableListener)
+		scale := float32(1)
+		if v, ok := st.getComp("minecraft:potion_duration_scale"); ok {
+			scale, _ = numF32(v)
+		}
+		s.applyPotionContents(p, st, scale)
+	}
+	if p.gamemode == 1 { // 無限の素材なら減らさない
 		return
 	}
 	rem := item.UseRemainder(st.id)

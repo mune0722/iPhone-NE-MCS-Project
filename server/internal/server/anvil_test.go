@@ -129,3 +129,17 @@ func TestSmithingTable(t *testing.T) {
 		t.Fatalf("飾り: %v", mm)
 	}
 }
+
+func TestDrinkPotion(t *testing.T) {
+	s, p := projTestServer()
+	st := stack{id: item.ID("minecraft:potion"), n: 1}
+	st.setComp("minecraft:potion_contents", map[string]any{"potion": "minecraft:swiftness"})
+	p.inv[36] = st
+	p.held = 0
+	p.sv.useSlot, p.sv.useLeft = 36, 1
+	s.tickUsing(p)
+	e := p.sv.effects["minecraft:speed"]
+	if e == nil || e.dur != 3600 || p.inv[36].id != item.ID("minecraft:glass_bottle") {
+		t.Fatalf("ポーションを飲めない: %v %v", e, p.inv[36])
+	}
+}

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """バニラのデータ生成(net.minecraft.data.Main --server --all --reports)の出力から、
 エンチャント・修理材料・エンチャントしやすさ・鍛冶台レシピを server/internal/item/itemdata.json.gz にまとめる。
-使い方: gen_itemdata.py <生成先のディレクトリ(data/ と reports/ がある)> <出力 gz>"""
+使い方: gen_itemdata.py <生成先のディレクトリ(data/ と reports/ がある)> <出力 gz> [gen_potions.py の出力]"""
 import json, sys, os, glob, gzip
 
 root, out = sys.argv[1], sys.argv[2]
+potions = json.load(open(sys.argv[3])) if len(sys.argv) > 3 else {}
 data = os.path.join(root, 'data', 'minecraft')
 comp = os.path.join(root, 'reports', 'minecraft', 'components', 'item')
 
@@ -67,7 +68,12 @@ for f in sorted(glob.glob(os.path.join(data, 'recipe', '*.json'))):
             if k in d:
                 d[k] = resolve('item', d[k])
         smith.append(d)
-res = {'enchantments': ench, 'items': items, 'in_table': resolve('enchantment', '#minecraft:in_enchanting_table'), 'curse': resolve('enchantment', '#minecraft:curse'), 'smithing': smith}
+brewing = []
+for f in sorted(glob.glob(os.path.join(data, 'recipe', 'brewing', '*.json'))):
+    d = json.load(open(f))
+    brewing.append([d['input']['item'], d['input']['potion_contents']['potions'], d['reagent']['item'],
+                    d['output']['id'], d['output']['components']['minecraft:potion_contents']['potion']])
+res = {'potions': potions, 'brewing': brewing, 'enchantments': ench, 'items': items, 'in_table': resolve('enchantment', '#minecraft:in_enchanting_table'), 'curse': resolve('enchantment', '#minecraft:curse'), 'smithing': smith}
 with gzip.open(out, 'wt', compresslevel=9) as g:
     json.dump(res, g, sort_keys=True, separators=(',', ':'))
 print(len(ench), len(items), len(smith))
