@@ -32,6 +32,7 @@ type Player struct {
 	yaw, pitch   float32
 	sneak        bool
 	adv          *advancement.Player // 進捗
+	recipes      recipeBook          // レシピブック
 	advSig       []invSlot           // 前回の持ち物(inventory_changed の差分用)
 	rootVehicle  map[string]any      // 読み込んだ RootVehicle(参加後に乗せ直す)
 	onGround     bool

@@ -150,6 +150,7 @@ func (s *Server) join(p *Player) {
 	p.sendAllEffects()
 	p.sendHealth()
 	s.initAdvancements(p)
+	s.sendInitialRecipeBook(p)
 	p.joined = true
 	s.restoreRootVehicle(p)
 	s.bossBarsOnJoin(p)

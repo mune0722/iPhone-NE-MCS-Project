@@ -159,6 +159,8 @@ func (s *Server) playerNBT(p *Player) map[string]any {
 		}
 		data["Tags"] = l
 	}
+	p.recipes.init()
+	data["recipeBook"] = p.recipes.nbt()
 	if rv := s.rootVehicleNBT(p); rv != nil {
 		data["RootVehicle"] = rv
 	}
@@ -196,6 +198,9 @@ func (s *Server) loadPlayer(p *Player) bool {
 	}
 	if g, ok := d["OnGround"].(int8); ok {
 		p.onGround = g != 0
+	}
+	if rb, ok := d["recipeBook"].(map[string]any); ok {
+		p.recipes.load(rb)
 	}
 	if rv, ok := d["RootVehicle"].(map[string]any); ok {
 		p.rootVehicle = rv
