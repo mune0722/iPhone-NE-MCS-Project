@@ -127,7 +127,7 @@ func (s *Server) newArrowFor(p *Player, pi projectileItem, weapon stack, crit bo
 		a.Kind = entity.KindSpectralArrow
 		a.Duration = 200 // SpectralArrow.DEFAULT_DURATION
 	}
-	a.PickupItem, a.PickupEnch, a.PickupDmg, a.PickupCount = itemNames[pi.st.id], pi.st.ench, pi.st.dmg, 1
+	a.PickupItem, a.PickupEnch, a.PickupDmg, a.PickupCount, a.PickupComp = itemNames[pi.st.id], pi.st.ench, pi.st.dmg, 1, pi.st.comp
 	if pi.intangible {
 		a.Pickup = entity.PickupCreativeOnly
 	}

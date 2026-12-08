@@ -23,6 +23,7 @@ var (
 	snowballEntityTyp = vanilla.Registries["minecraft:entity_type"]["minecraft:snowball"]
 	eggEntityType     = vanilla.Registries["minecraft:entity_type"]["minecraft:egg"]
 	pearlEntityType   = vanilla.Registries["minecraft:entity_type"]["minecraft:ender_pearl"]
+	splashEntityType  = vanilla.Registries["minecraft:entity_type"]["minecraft:splash_potion"]
 	pGameEvent        = vanilla.Packet("play", "clientbound", "game_event")
 )
 
@@ -302,6 +303,8 @@ func (s *Server) arrowType(a *entity.Arrow) int32 {
 		return eggEntityType
 	case entity.KindPearl:
 		return pearlEntityType
+	case entity.KindSplashPotion:
+		return splashEntityType
 	}
 	return arrowEntityType
 }
@@ -340,7 +343,13 @@ func arrowDataPacket(a *entity.Arrow, full bool) []byte {
 		}
 		a.SentFire = a.Fire > 0
 	}
-	if a.Kind >= entity.KindSnowball { // 投げるものは既定の見た目(アイテムの種類どおり)なので同期データは炎だけ
+	if a.Kind >= entity.KindSnowball { // 投げるものは既定の見た目(アイテムの種類どおり)なので同期データは炎だけ(ポーションは ThrowableItemProjectile.DATA_ITEM_STACK も)
+		if a.Kind == entity.KindSplashPotion && full {
+			pk.U8(8)
+			pk.VarInt(7) // EntityDataSerializers.ITEM_STACK
+			writeStack(pk, stackFromEntity(a.Potion))
+			n++
+		}
 		if n == 0 {
 			return nil
 		}
@@ -375,6 +384,19 @@ func arrowDataPacket(a *entity.Arrow, full bool) []byte {
 		n++
 	}
 	a.SentInGround = a.InGround
+	if a.Kind == entity.KindArrow { // Arrow.ID_EFFECT_COLOR(ティップ矢の色。なければ -1)
+		color := int32(-1)
+		if pst := arrowPickupStack(a); potionContentsNonEmpty(pst) {
+			color = potionContentsColor(pst)
+		}
+		if (!a.ColorSent && color != -1) || (a.ColorSent && color != a.SentColor) {
+			pk.U8(11)
+			pk.VarInt(1) // EntityDataSerializers.INT
+			pk.VarInt(color)
+			n++
+			a.ColorSent, a.SentColor = true, color
+		}
+	}
 	if a.Kind == entity.KindTrident {
 		if (full && a.Loyalty != 0) || (!full && a.Loyalty != a.SentLoyalty) {
 			pk.U8(11)

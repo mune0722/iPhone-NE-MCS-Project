@@ -346,8 +346,10 @@ func (s *Server) tryTakeInItemFromSlot(hv, src *cview, slot, dir int) bool {
 }
 
 // itemEntityStack は ItemEntity の山を stack にする。
-func itemEntityStack(it *entity.Item) stack {
-	return stack{id: item.ID(it.Stack.Item), n: int32(it.Stack.Count), dmg: int32(it.Stack.Damage), ench: it.Stack.Ench, chg: it.Stack.Chg, comp: it.Stack.Comp}
+func itemEntityStack(it *entity.Item) stack { return stackFromEntity(it.Stack) }
+
+func stackFromEntity(e entity.Stack) stack {
+	return stack{id: item.ID(e.Item), n: int32(e.Count), dmg: int32(e.Damage), ench: e.Ench, chg: e.Chg, comp: e.Comp}
 }
 
 // discardItemEntity は ItemEntity.discard(すぐ消して、クライアントに知らせる)。

@@ -8,6 +8,7 @@ import (
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/entity"
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/proto"
 )
 
 // 矢の tick(AbstractArrow.tick → Projectile.tick → Entity.tick)。
@@ -142,6 +143,14 @@ func (s *Server) tickArrow(a *entity.Arrow) {
 			s.arrowTickDespawn(a)
 		}
 		a.InGroundTime++
+		// Arrow.tick: 地面に 600 tick 刺さったティップ矢は効果が抜けて(イベント 0)ただの矢になる
+		if a.Kind == entity.KindArrow && a.InGroundTime >= 600 && potionContentsNonEmpty(arrowPickupStack(a)) {
+			ev := proto.NewPacket(pEntityEvent)
+			ev.I32(a.ID)
+			ev.I8(0)
+			s.broadcastJoined(ev.Frame())
+			a.PickupItem, a.PickupEnch, a.PickupDmg, a.PickupComp = "minecraft:arrow", "", 0, ""
+		}
 		return
 	}
 	a.InGroundTime = 0

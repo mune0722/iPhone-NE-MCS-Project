@@ -140,14 +140,50 @@ func (s *Server) arrowKnockback(a *entity.Arrow, t projTarget) {
 
 // arrowPostHurt は doPostHurtEffects(光る矢: 発光 200 tick)。
 func (s *Server) arrowPostHurt(a *entity.Arrow, t projTarget) {
+	if a.Kind == entity.KindArrow && t.p != nil { // Arrow.doPostHurtEffects(ポーションの効果を、持続を potion_duration_scale 倍して付ける)
+		if pst := arrowPickupStack(a); potionContentsNonEmpty(pst) {
+			scale := float32(1)
+			if itemNames[pst.id] == "minecraft:tipped_arrow" {
+				scale = 0.125 // tipped_arrow の既定の potion_duration_scale
+			}
+			if v, ok := pst.getComp("minecraft:potion_duration_scale"); ok {
+				if f, ok := v.(float32); ok {
+					scale = f
+				}
+			}
+			for _, e := range potionContentEffects(pst, scale) {
+				s.addEffect(t.p, e)
+			}
+		}
+	}
 	if a.Kind == entity.KindSpectralArrow && t.p != nil {
 		s.addEffect(t.p, &effect{id: "minecraft:glowing", amp: 0, dur: int32(a.Duration), visible: true, showIcon: true})
 	}
 }
 
+// arrowPickupStack は回収したときの山(getPickupItem)。
+func arrowPickupStack(a *entity.Arrow) stack {
+	return stack{id: item.ID(a.PickupItem), n: int32(a.PickupCount), dmg: a.PickupDmg, ench: a.PickupEnch, comp: a.PickupComp}
+}
+
+// potionContentsNonEmpty は potion_contents が PotionContents.EMPTY でないか。
+func potionContentsNonEmpty(st stack) bool {
+	v, ok := st.getComp("minecraft:potion_contents")
+	if !ok {
+		return false
+	}
+	switch x := v.(type) {
+	case string:
+		return x != ""
+	case map[string]any:
+		return len(x) > 0
+	}
+	return false
+}
+
 // dropArrowItem は spawnAtLocation(getPickupItem(), 0.1F)。
 func (s *Server) dropArrowItem(a *entity.Arrow) {
-	st := stack{id: item.ID(a.PickupItem), n: int32(a.PickupCount), dmg: a.PickupDmg, ench: a.PickupEnch}
+	st := arrowPickupStack(a)
 	s.spawnItemEntity(a.X, a.Y+0.1, a.Z, 0, 0, 0, st)
 }
 
@@ -214,7 +250,7 @@ func (s *Server) tickArrowPickup() {
 
 func (s *Server) arrowTryPickup(a *entity.Arrow, p *Player) bool {
 	give := func() bool {
-		st := stack{id: item.ID(a.PickupItem), n: int32(a.PickupCount), dmg: a.PickupDmg, ench: a.PickupEnch}
+		st := arrowPickupStack(a)
 		n := st.n
 		p.addToInventory(&st)
 		if st.n == n && p.gamemode == 1 { // Inventory.add: 入らなくても無限の素材なら消えるだけ

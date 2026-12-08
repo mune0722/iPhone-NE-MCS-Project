@@ -10,6 +10,7 @@ const (
 	KindSnowball // ここから下は投げるもの(ThrowableItemProjectile)
 	KindEgg
 	KindPearl
+	KindSplashPotion
 )
 
 // 回収の可否(AbstractArrow.Pickup の順番)。
@@ -59,7 +60,8 @@ type Arrow struct {
 	InWater      bool // Entity.wasInWater
 	Removed      bool
 	HasBeenShot  bool
-	Duration     int // 光る矢(SpectralArrow)の発光の長さ
+	Duration     int   // 光る矢(SpectralArrow)の発光の長さ
+	Potion       Stack // 投げたポーション(ThrownSplashPotion の ITEM_STACK)
 
 	// 撃った武器(firedFromWeapon)とその中身。回収する矢・三叉槍(pickupItemStack)。
 	WeaponItem  string
@@ -68,6 +70,7 @@ type Arrow struct {
 	PickupEnch  string
 	PickupDmg   int32
 	PickupCount int
+	PickupComp  string // 回収する矢のその他の部品(ティップ矢の potion_contents など。stack.comp と同じ)
 
 	// ThrownTrident
 	Dealt       bool // dealtDamage
@@ -82,6 +85,8 @@ type Arrow struct {
 	SentFire     bool
 	SentLoyalty  int8
 	SentFoil     bool
+	ColorSent    bool // 効果の色(Arrow.ID_EFFECT_COLOR)を送ったか
+	SentColor    int32
 }
 
 // Box は当たり判定の箱(0.5 角)。

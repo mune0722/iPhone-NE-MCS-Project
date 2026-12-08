@@ -23,6 +23,8 @@ func throwableKind(name string) int {
 		return entity.KindEgg
 	case "minecraft:ender_pearl":
 		return entity.KindPearl
+	case "minecraft:splash_potion":
+		return entity.KindSplashPotion
 	}
 	return -1
 }
@@ -39,11 +41,19 @@ func (s *Server) useThrowable(p *Player, slot int, st stack) {
 		sound, src = "minecraft:entity.egg.throw", soundPlayers
 	case entity.KindPearl:
 		sound = "minecraft:entity.ender_pearl.throw"
+	case entity.KindSplashPotion: // SplashPotionItem.use: SPLASH_POTION_THROW(PLAYERS)
+		sound, src = "minecraft:entity.splash_potion.throw", soundPlayers
 	}
 	s.playSound(sound, src, p.x, p.y, p.z, 0.5, 0.4/(mrand.Float32()*0.4+0.8))
 	a := &entity.Arrow{Kind: kind, Owner: p.eid, OwnerUUID: p.uuid, OwnerPlayer: true, OwnerName: p.name}
 	a.X, a.Y, a.Z = p.x, p.y+float64(float32(p.eyeHeight()))-0.10000000149011612, p.z
-	s.shootFromRotation(a, p, p.pitch, p.yaw, 0, 1.5, 1.0)
+	if kind == entity.KindSplashPotion { // ThrowablePotionItem.use: spawnProjectileFromRotation(.., -20.0F, 0.5F, 1.0F)
+		one := st
+		a.Potion = entity.Stack{Item: itemNames[st.id], Count: 1, Damage: int(one.dmg), Ench: one.ench, Chg: one.chg, Comp: one.comp}
+		s.shootFromRotation(a, p, p.pitch, p.yaw, -20, 0.5, 1.0)
+	} else {
+		s.shootFromRotation(a, p, p.pitch, p.yaw, 0, 1.5, 1.0)
+	}
 	s.spawnArrow(a)
 	if p.gamemode != 1 { // ItemStack.consume(1, player): 無限の素材なら減らさない
 		st.n--
@@ -66,7 +76,11 @@ func (s *Server) tickThrown(a *entity.Arrow) {
 			return
 		}
 	}
-	a.VY -= 0.03 // applyGravity
+	if a.Kind == entity.KindSplashPotion {
+		a.VY -= 0.05 // AbstractThrownPotion.getDefaultGravity
+	} else {
+		a.VY -= 0.03 // applyGravity
+	}
 	d := float64(float32(0.99))
 	if a.InWater {
 		d = float64(float32(0.8))
@@ -107,14 +121,14 @@ func (s *Server) tickThrown(a *entity.Arrow) {
 	s.arrowBaseTick(a)
 	a.LeftChecked = false
 	if hit && !a.Removed {
-		s.thrownHit(a, best, ox, oy, oz)
+		s.thrownHit(a, best, bh, ox, oy, oz)
 		a.NeedsSync = true
 	}
 }
 
 // thrownHit は hitTargetOrDeflectSelf → onHit(実体なら onHitEntity のあと各 onHit)。
-func (s *Server) thrownHit(a *entity.Arrow, h *entHit, ox, oy, oz float64) {
-	if h != nil {
+func (s *Server) thrownHit(a *entity.Arrow, h *entHit, bh blockHit, ox, oy, oz float64) {
+	if h != nil && a.Kind != entity.KindSplashPotion { // ポーションは onHitEntity を持たない
 		amount := float32(0)
 		if a.Kind == entity.KindSnowball && h.t.m != nil && h.t.m.T.Name == "minecraft:blaze" {
 			amount = 3
@@ -127,6 +141,8 @@ func (s *Server) thrownHit(a *entity.Arrow, h *entHit, ox, oy, oz float64) {
 		s.thrownPoof(a)
 	case entity.KindPearl:
 		s.pearlHit(a, ox, oy, oz)
+	case entity.KindSplashPotion:
+		s.splashPotionHit(a, h, bh)
 	default:
 		s.thrownPoof(a)
 	}
