@@ -18,9 +18,10 @@ type Type struct {
 	BabyHeight float32
 	BabyEye    float32
 	MaxHealth  float64
-	Speed      float64 // minecraft:movement_speed の基準値
-	TrackRange int     // clientTrackingRange(チャンク)
-	Interval   int     // updateInterval(tick)
+	Speed      float64  // minecraft:movement_speed の基準値
+	TrackRange int      // clientTrackingRange(チャンク)
+	Interval   int      // updateInterval(tick)
+	Cat        Category // MobCategory(動物は CatCreature。ゼロ値は CatMonster)
 }
 
 // Mob はエンティティ・LivingEntity・Mob・PathfinderMob・Animal を 1 つにまとめたもの。

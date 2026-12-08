@@ -8,10 +8,10 @@ import (
 
 // 種類ごとの定数(tools の MobDump / Attr で 26.3 のクラスから取った値)。
 var (
-	Pig     = &Type{Name: "minecraft:pig", ID: 101, Width: 0.9, Height: 0.9, EyeHeight: 0.765, BabyWidth: 0.45, BabyHeight: 0.45, BabyEye: 0.40625, MaxHealth: 10, Speed: 0.25, TrackRange: 10, Interval: 3}
-	Cow     = &Type{Name: "minecraft:cow", ID: 30, Width: 0.9, Height: 1.4, EyeHeight: 1.3, BabyWidth: 0.45, BabyHeight: 0.7, BabyEye: 0.69, MaxHealth: 10, Speed: 0.2, TrackRange: 10, Interval: 3}
-	Sheep   = &Type{Name: "minecraft:sheep", ID: 114, Width: 0.9, Height: 1.3, EyeHeight: 1.235, BabyWidth: 0.45, BabyHeight: 0.65, BabyEye: 0.65625, MaxHealth: 8, Speed: 0.23, TrackRange: 10, Interval: 3}
-	Chicken = &Type{Name: "minecraft:chicken", ID: 26, Width: 0.4, Height: 0.7, EyeHeight: 0.644, BabyWidth: 0.3, BabyHeight: 0.4, BabyEye: 0.28125, MaxHealth: 4, Speed: 0.25, TrackRange: 10, Interval: 3}
+	Pig     = &Type{Name: "minecraft:pig", ID: 101, Width: 0.9, Height: 0.9, EyeHeight: 0.765, BabyWidth: 0.45, BabyHeight: 0.45, BabyEye: 0.40625, MaxHealth: 10, Speed: 0.25, TrackRange: 10, Interval: 3, Cat: CatCreature}
+	Cow     = &Type{Name: "minecraft:cow", ID: 30, Width: 0.9, Height: 1.4, EyeHeight: 1.3, BabyWidth: 0.45, BabyHeight: 0.7, BabyEye: 0.69, MaxHealth: 10, Speed: 0.2, TrackRange: 10, Interval: 3, Cat: CatCreature}
+	Sheep   = &Type{Name: "minecraft:sheep", ID: 114, Width: 0.9, Height: 1.3, EyeHeight: 1.235, BabyWidth: 0.45, BabyHeight: 0.65, BabyEye: 0.65625, MaxHealth: 8, Speed: 0.23, TrackRange: 10, Interval: 3, Cat: CatCreature}
+	Chicken = &Type{Name: "minecraft:chicken", ID: 26, Width: 0.4, Height: 0.7, EyeHeight: 0.644, BabyWidth: 0.3, BabyHeight: 0.4, BabyEye: 0.28125, MaxHealth: 4, Speed: 0.25, TrackRange: 10, Interval: 3, Cat: CatCreature}
 )
 
 // Types は名前から種類を引く。
@@ -180,11 +180,18 @@ func (m *Mob) nextInt(n int) int { return int(m.R.NextIntN(int32(n))) }
 // wasteTime はテスト用。
 func (m *Mob) horizontalDistance(x, z float64) float64 { return math.Hypot(m.X-x, m.Z-z) }
 
-// checkDespawn は Mob.checkDespawn(動物は removeWhenFarAway が偽なので消えない。近くに人がいれば noActionTime を 0 に戻す)。
-// 近さは CREATURE の noDespawnDistance 32(2 乗 1024)。
+// checkDespawn は Mob.checkDespawn(26.3 の javap の通り)。
 func (m *Mob) checkDespawn() {
+	if m.Difficulty == 0 && m.T.Cat == CatMonster { // 平和: 平和で許されない種類は消える
+		m.Removed = true
+		return
+	}
+	if m.Persistent {
+		m.NoActionTime = 0
+		return
+	}
 	best := -1.0
-	for _, p := range m.players() {
+	for _, p := range m.players() { // Level.getNearestPlayer(entity, -1)(観戦者は除く)
 		if p.Spectator {
 			continue
 		}
@@ -192,7 +199,18 @@ func (m *Mob) checkDespawn() {
 			best = d
 		}
 	}
-	if best >= 0 && best < 32*32 {
+	if best < 0 {
+		return
+	}
+	d := best
+	inst := m.T.Cat.DespawnDistance()
+	if d > float64(inst*inst) && m.RemoveWhenFarAway(d) {
+		m.Removed = true
+	}
+	no := m.T.Cat.NoDespawnDistance()
+	if m.NoActionTime > 600 && m.nextInt(800) == 0 && d > float64(no*no) && m.RemoveWhenFarAway(d) {
+		m.Removed = true
+	} else if d < float64(no*no) {
 		m.NoActionTime = 0
 	}
 }

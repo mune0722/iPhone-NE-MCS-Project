@@ -28,6 +28,7 @@ var (
 type mobHost struct {
 	ents map[int32]*mobEntry
 	atk  map[int32]*attackState // プレイヤーごとの攻撃の状態(実体番号)
+	rnd  *rng.Legacy            // 自然スポーンの乱数
 
 	written map[[2]int]bool // entities に中身を書いてあるチャンク(空になったら空で上書きする)
 }
@@ -214,6 +215,7 @@ func (s *Server) mobRange(m *mob.Mob) float64 {
 // tickMobs は追跡(ServerEntity.sendChanges)のあと、モブを 1 tick 進める(ChunkMap.tick は entity の tick より先)。
 func (s *Server) tickMobs() {
 	s.loadFreshMobs()
+	s.tickNaturalSpawning()
 	for _, p := range s.players {
 		if p.joined {
 			s.tickAttackState(p)
@@ -225,6 +227,7 @@ func (s *Server) tickMobs() {
 		if len(e.seen) > 0 {
 			s.sendMobChanges(e)
 		}
+		m.Difficulty = s.world.difficulty
 		if _, loaded := (mobWorld{s}).State(floorI(m.X), 0, floorI(m.Z)); loaded {
 			m.Tick()
 		}

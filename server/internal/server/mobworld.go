@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/mune0722/iphone-ne-mcs-project/server/internal/blockstate"
 	"sort"
 
 	"github.com/mune0722/iphone-ne-mcs-project/server/internal/mob"
@@ -78,3 +79,9 @@ func (k mobSink) SendParticle(name string, x, y, z float64, count int, dx, dy, d
 
 // LevelNextBoolean は mob.LevelRandom(ServerLevel.getRandom().nextBoolean())。
 func (w mobWorld) LevelNextBoolean() bool { return w.s.rnd.Intn(2) == 1 }
+
+// stateAt はブロックの状態(読み込まれていなければ空気)。
+func (w mobWorld) stateAt(x, y, z int) *blockstate.State {
+	v, _ := w.State(x, y, z)
+	return &blockstate.States[v]
+}
