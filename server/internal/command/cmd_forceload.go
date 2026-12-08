@@ -73,7 +73,7 @@ func init() {
 				x, z := unpack(l)
 				parts = append(parts, chunkStr(x, z))
 			}
-			j := strings.Join(parts, ",")
+			j := strings.Join(parts, ", ")
 			if len(list) == 1 {
 				c.Src.SendSuccess(translate("commands.forceload.list.single", c.Src.Dim, j), false)
 			} else {

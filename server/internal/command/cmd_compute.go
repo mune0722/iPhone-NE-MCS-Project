@@ -538,7 +538,7 @@ func init() {
 		}
 		translateID := func(id string) Msg {
 			id = normID(id)
-			return Msg{"translate": strings.ReplaceAll(strings.Replace(id, ":", ".", 1), "/", ".")} // Identifier.toLanguageKey
+			return Msg{"text": id} // バニラの表示は "minecraft:cooking/fast_speed_multiplier"
 		}
 		invalid := func(c *Ctx, text string) error {
 			if id, ok := named(c); ok {

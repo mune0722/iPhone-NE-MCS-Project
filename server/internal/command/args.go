@@ -226,11 +226,16 @@ func parseArgument(n *Node, r *Reader, src *Source) (any, *SyntaxError) {
 	case ArgDialog, ArgFeature:
 		return parseResourceOrInline(r)
 	case ArgCtxFloat, ArgCtxInt:
-		// ResourceOrIdArgument: 文字で始まる語(true/false 以外)は登録 id、それ以外はインライン値(SNBT)。
+		// ResourceOrIdArgument の文法は「id、だめならインライン値」の順。数字も id の文字なので 2.5 は minecraft:2.5 になる。
 		if r.CanRead() {
-			if c := r.Peek(); c >= 'a' && c <= 'z' || c == '_' {
-				rest := r.In[r.Pos:]
-				if !strings.HasPrefix(rest, "true") && !strings.HasPrefix(rest, "false") {
+			p0 := r.Pos
+			for r.CanRead() && isIDChar(r.Peek()) {
+				r.Skip()
+			}
+			word := r.Pos > p0 && (!r.CanRead() || r.Peek() == ' ')
+			r.Pos = p0
+			if word {
+				{
 					id, err := readResourceLocation(r)
 					if err != nil {
 						return nil, err

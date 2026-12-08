@@ -288,3 +288,78 @@
 {"cmd": "function foo:bar", "out": "Unknown function foo:bar"}
 {"cmd": "execute if function #foo", "out": "Unknown or incomplete command. See below for error...ction #foo<--[HERE]"}
 {"cmd": "execute unless function #foo", "out": "Unknown or incomplete command. See below for error...ction #foo<--[HERE]"}
+{"cmd": "forceload add ~ ~", "out": "No chunks were marked for force loading"}
+{"cmd": "forceload query ~ ~", "out": "Chunk at [0, 0] in minecraft:overworld is marked for force loading"}
+{"cmd": "forceload add ~ ~ ~32 ~32", "out": "Marked 8 chunks in minecraft:overworld from [0, 0] to [2, 2] to be force loaded"}
+{"cmd": "forceload query", "out": "9 force loaded chunks were found in minecraft:overworld at: [0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]"}
+{"cmd": "forceload remove ~32 ~32", "out": "Unmarked chunk [2, 2] in minecraft:overworld for force loading"}
+{"cmd": "forceload remove ~ ~", "out": "Unmarked chunk [0, 0] in minecraft:overworld for force loading"}
+{"cmd": "forceload remove all", "out": "Unmarked all force loaded chunks in minecraft:overworld"}
+{"cmd": "forceload query", "out": "No force loaded chunks were found in minecraft:overworld"}
+{"cmd": "return run say hi", "out": ""}
+{"cmd": "return run scoreboard objectives list", "out": "There are no objectives"}
+{"cmd": "scoreboard objectives add retest dummy", "out": "Created new objective [retest]"}
+{"cmd": "scoreboard players set rx retest 5", "out": "Set [retest] for rx to 5"}
+{"cmd": "return run scoreboard players get rx retest", "out": "rx has 5 [retest]"}
+{"cmd": "execute store result score ry retest run return run scoreboard players get rx retest", "out": "rx has 5 [retest]"}
+{"cmd": "scoreboard players get ry retest", "out": "ry has 5 [retest]"}
+{"cmd": "return run execute if score rx retest matches 9 run say no", "out": ""}
+{"cmd": "return run execute as @e[type=minecraft:marker,limit=1] run say none", "out": ""}
+{"cmd": "return run foo", "out": "Incorrect argument for command...eturn run foo<--[HERE]"}
+{"cmd": "scoreboard objectives remove retest", "out": "Removed objective [retest]"}
+{"cmd": "data modify storage ne:t a set compute default integer {type:\"minecraft:add\",inputs:[3,4]}", "out": "Modified storage ne:t"}
+{"cmd": "data get storage ne:t a", "out": "Storage ne:t has the following contents: 7"}
+{"cmd": "data modify storage ne:t b set compute default float {type:\"minecraft:mul\",inputs:[1.5,2]}", "out": "Modified storage ne:t"}
+{"cmd": "data get storage ne:t b", "out": "Storage ne:t has the following contents: 3.0f"}
+{"cmd": "data modify storage ne:t c set compute default integer {type:\"minecraft:div\",left:7,right:0}", "out": "Modified storage ne:t"}
+{"cmd": "data get storage ne:t c", "out": "Storage ne:t has the following contents: 0"}
+{"cmd": "data modify storage ne:t d set compute default integer {type:\"minecraft:floor_div\",left:-7,right:2}", "out": "Modified storage ne:t"}
+{"cmd": "data get storage ne:t d", "out": "Storage ne:t has the following contents: -4"}
+{"cmd": "data modify storage ne:t e set compute default float 2.5", "out": "Can't find element 'minecraft:2.5' in registry 'minecraft:context_float_provider'... float 2.5<--[HERE]"}
+{"cmd": "data get storage ne:t e", "out": "Found no elements matching e"}
+{"cmd": "data modify storage ne:t f set compute default integer 2.5", "out": "Can't find element 'minecraft:2.5' in registry 'minecraft:context_int_provider'...nteger 2.5<--[HERE]"}
+{"cmd": "data modify storage ne:t g set compute default float nosuch/id", "out": "Can't find element 'minecraft:nosuch/id' in registry 'minecraft:context_float_provider'... nosuch/id<--[HERE]"}
+{"cmd": "data modify storage ne:t h set compute default float cooking/fast_speed_multiplier", "out": "Modified storage ne:t"}
+{"cmd": "data get storage ne:t h", "out": "Storage ne:t has the following contents: 2.0f"}
+{"cmd": "data modify storage ne:t list set value []", "out": "Modified storage ne:t"}
+{"cmd": "data modify storage ne:t list append compute default integer {type:\"minecraft:pow\",base:2,exponent:10}", "out": "Modified storage ne:t"}
+{"cmd": "data get storage ne:t list", "out": "Storage ne:t has the following contents: [1024]"}
+{"cmd": "data remove storage ne:t a", "out": "Modified storage ne:t"}
+{"cmd": "data remove storage ne:t b", "out": "Modified storage ne:t"}
+{"cmd": "data remove storage ne:t c", "out": "Modified storage ne:t"}
+{"cmd": "data remove storage ne:t d", "out": "Modified storage ne:t"}
+{"cmd": "data remove storage ne:t e", "out": "Nothing changed. The specified properties already have these values"}
+{"cmd": "data remove storage ne:t h", "out": "Modified storage ne:t"}
+{"cmd": "data remove storage ne:t list", "out": "Modified storage ne:t"}
+{"cmd": "compute default integer {type:\"minecraft:add\",inputs:[3,4]}", "out": "Number provider returned value 7"}
+{"cmd": "compute default integer {type:\"minecraft:div\",left:7,right:0}", "out": "Number provider returned invalid value (/ by zero)"}
+{"cmd": "compute default integer {type:\"minecraft:add\",inputs:[2147483647,1]}", "out": "Number provider returned invalid value (Value 2147483648 can't be safely converted to int)"}
+{"cmd": "compute default float 2.5", "out": "Can't find element 'minecraft:2.5' in registry 'minecraft:context_float_provider'... float 2.5<--[HERE]"}
+{"cmd": "compute default float 2.5 10", "out": "Can't find element 'minecraft:2.5' in registry 'minecraft:context_float_provider'... float 2.5 10<--[HERE]"}
+{"cmd": "compute default float {type:\"minecraft:div\",left:1,right:0}", "out": "Number provider returned invalid value (Infinity)"}
+{"cmd": "compute default float cooking/fast_speed_multiplier", "out": "minecraft:cooking/fast_speed_multiplier returned value 2"}
+{"cmd": "compute default float nosuch/id", "out": "Can't find element 'minecraft:nosuch/id' in registry 'minecraft:context_float_provider'... nosuch/id<--[HERE]"}
+{"cmd": "compute default integer 7", "out": "Can't find element 'minecraft:7' in registry 'minecraft:context_int_provider'... integer 7<--[HERE]"}
+{"cmd": "compute default integer 7.5", "out": "Can't find element 'minecraft:7.5' in registry 'minecraft:context_int_provider'...nteger 7.5<--[HERE]"}
+{"cmd": "forceload add ~ ~", "out": "Marked chunk [0, 0] in minecraft:overworld to be force loaded"}
+{"cmd": "fillbiome ~ ~ ~ ~ ~ ~ minecraft:plains", "out": "1 biome entry/entries set between 8, 80, 8 and 8, 80, 8"}
+{"cmd": "fillbiome ~ ~ ~ ~ ~ ~ minecraft:plains", "out": "No biome entries were changed"}
+{"cmd": "fillbiome ~ ~ ~ ~ ~ ~ minecraft:desert replace minecraft:plains", "out": "1 biome entry/entries set between 8, 80, 8 and 8, 80, 8"}
+{"cmd": "fillbiome ~ ~ ~ ~ ~ ~ minecraft:desert replace minecraft:plains", "out": "No biome entries were changed"}
+{"cmd": "fillbiome ~ ~ ~ ~7 ~7 ~7 minecraft:the_void", "out": "18 biome entry/entries set between 8, 80, 8 and 16, 84, 16"}
+{"cmd": "fillbiome ~ ~ ~ ~ ~ ~ minecraft:nosuchbiome", "out": "Can't find element 'minecraft:nosuchbiome' of type 'minecraft:worldgen/biome'...osuchbiome<--[HERE]"}
+{"cmd": "fillbiome ~-1000000 ~ ~ ~1000000 ~ ~1000000 minecraft:plains", "out": "That position is not loaded"}
+{"cmd": "fillbiome ~10000000 ~ ~ ~10000000 ~ ~ minecraft:plains", "out": "That position is not loaded"}
+{"cmd": "fillbiome ~ ~ ~ ~ ~ ~ #minecraft:is_forest replace #minecraft:is_ocean", "out": "Can't find element 'minecraft:' of type 'minecraft:worldgen/biome'...~ ~ ~ ~ ~ #minecraft:is_forest replace #minecraft:is_ocean<--[HERE]"}
+{"cmd": "forceload remove all", "out": "Unmarked all force loaded chunks in minecraft:overworld"}
+{"cmd": "locate poi minecraft:armorer", "out": "Could not find a point of interest of type \"minecraft:armorer\" within a reasonable distance"}
+{"cmd": "locate poi #minecraft:village", "out": "Could not find a point of interest of type \"#minecraft:village\" within a reasonable distance"}
+{"cmd": "locate poi #minecraft:bee_home", "out": "Could not find a point of interest of type \"#minecraft:bee_home\" within a reasonable distance"}
+{"cmd": "locate poi minecraft:nosuch", "out": "Can't find element 'minecraft:nosuch' of type 'minecraft:point_of_interest_type'...aft:nosuch<--[HERE]"}
+{"cmd": "setblock ~ ~ ~ minecraft:bell", "out": "Changed the block at 10, 80, 10"}
+{"cmd": "locate poi minecraft:meeting", "out": "The nearest minecraft:meeting is at [10, ~, 10] (0 blocks away)"}
+{"cmd": "setblock ~ ~ ~ minecraft:air", "out": "Changed the block at 10, 80, 10"}
+{"cmd": "spectate", "out": "A player is required to run this command here"}
+{"cmd": "spectate @e[type=minecraft:pig,limit=1]", "out": "No entity was found"}
+{"cmd": "spectate @e[type=minecraft:pig,limit=1] @a", "out": "Only one player is allowed, but the provided selector allows more than onespectate @e[type=minecraft:pig,limit=1] @a<--[HERE]"}
+{"cmd": "spectate @e[type=minecraft:nosuch]", "out": "Invalid or unknown entity type 'minecraft:nosuch'...e @e[type=minecraft:nosuch]<--[HERE]"}

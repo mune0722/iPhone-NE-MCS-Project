@@ -14,6 +14,15 @@ func init() {
 	run := func(c *Ctx, filter func(string) bool) (int, error) {
 		q := func(v int) int { return (v >> 2) << 2 }
 		f, t := c.BlockPos("from"), c.BlockPos("to")
+		// BlockPosArgument.getLoadedBlockPos(from、to の順): 読み込みと高さの範囲を先に見る。
+		for _, p := range [][3]int{f, t} {
+			if !c.Src.Env.World().Loaded(p[0], p[2]) {
+				return 0, fail("argument.pos.unloaded")
+			}
+			if !c.Src.Env.World().InWorld(p[0], p[1], p[2]) {
+				return 0, fail("argument.pos.outofworld")
+			}
+		}
 		var lo, hi [3]int
 		for i := 0; i < 3; i++ {
 			a, b := q(f[i]), q(t[i])
